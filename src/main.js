@@ -1,0 +1,605 @@
+'use strict';
+
+const {
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net,
+} = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+// ---------------------------------------------------------------------------
+// Configuração persistente (config.json na pasta de dados do app)
+// ---------------------------------------------------------------------------
+
+const PARTITION_PREFIX = 'persist:painel-';
+
+const DEFAULT_CONFIG = {
+  panels: [],
+  games: [],
+  gamesSeeded: false,
+  selectedGame: 'all',
+  sidebarCollapsed: false,
+  layout: { auto: true, cols: 2, rows: 2 },
+  page: 0,
+  globalMuted: false,
+  trayHintShown: false,
+  settings: {
+    closeToTray: true,
+    startInTray: false,
+    launchAtStartup: false,
+    keepRunningInBackground: true,
+    ecoWhenHidden: true,
+    ecoOffscreen: true,
+    ecoRate: 4,
+    hardwareAcceleration: true,
+  },
+  window: { width: 1400, height: 900, maximized: false },
+};
+
+// Para testes: MULTIIDLE_DATA aponta para outra pasta de dados.
+if (process.env.MULTIIDLE_DATA) app.setPath('userData', process.env.MULTIIDLE_DATA);
+const DEBUG = !!process.env.MULTIIDLE_DEBUG;
+
+const configPath = path.join(app.getPath('userData'), 'config.json');
+
+function loadConfig() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    return {
+      ...DEFAULT_CONFIG,
+      ...raw,
+      layout: { ...DEFAULT_CONFIG.layout, ...(raw.layout || {}) },
+      settings: { ...DEFAULT_CONFIG.settings, ...(raw.settings || {}) },
+      window: { ...DEFAULT_CONFIG.window, ...(raw.window || {}) },
+      panels: Array.isArray(raw.panels) ? raw.panels : [],
+      games: Array.isArray(raw.games) ? raw.games : [],
+    };
+  } catch {
+    return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  }
+}
+
+let config = loadConfig();
+let saveTimer = null;
+
+function saveConfigSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveConfigNow, 400);
+}
+
+function saveConfigNow() {
+  clearTimeout(saveTimer);
+  try {
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    const tmp = `${configPath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(config, null, 2));
+    fs.renameSync(tmp, configPath);
+  } catch (err) {
+    console.error('Falha ao salvar a configuração:', err);
+  }
+}
+
+// Precisa ser decidido antes do app ficar pronto.
+if (!config.settings.hardwareAcceleration) app.disableHardwareAcceleration();
+
+// ---------------------------------------------------------------------------
+// Ícone gerado em código (quadrado roxo com uma grade 2x2)
+// ---------------------------------------------------------------------------
+
+function makeIcon(size) {
+  const buf = Buffer.alloc(size * size * 4);
+  const r = Math.round(size * 0.22); // raio do canto
+  const pad = Math.round(size * 0.2);
+  const gap = Math.max(1, Math.round(size * 0.08));
+  const cell = Math.floor((size - pad * 2 - gap) / 2);
+
+  const inRounded = (x, y) => {
+    const cx = x < r ? r : x > size - 1 - r ? size - 1 - r : x;
+    const cy = y < r ? r : y > size - 1 - r ? size - 1 - r : y;
+    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+  };
+  const inCell = (x, y) => {
+    for (const ox of [pad, pad + cell + gap]) {
+      for (const oy of [pad, pad + cell + gap]) {
+        if (x >= ox && x < ox + cell && y >= oy && y < oy + cell) return true;
+      }
+    }
+    return false;
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4; // BGRA
+      if (!inRounded(x, y)) continue;
+      if (inCell(x, y)) {
+        buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255;
+      } else {
+        buf[i] = 0xf2; buf[i + 1] = 0x5b; buf[i + 2] = 0x7c; // #7c5bf2
+      }
+      buf[i + 3] = 255;
+    }
+  }
+  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+}
+
+// ---------------------------------------------------------------------------
+// Janela principal e bandeja
+// ---------------------------------------------------------------------------
+
+let win = null;
+let tray = null;
+let isQuitting = false;
+let appIcon = null;
+
+function boundsAreVisible(b) {
+  if (typeof b.x !== 'number' || typeof b.y !== 'number') return false;
+  return screen.getAllDisplays().some(({ workArea: a }) => (
+    b.x + 100 > a.x && b.x < a.x + a.width - 100 && b.y >= a.y - 10 && b.y < a.y + a.height - 100
+  ));
+}
+
+function createWindow() {
+  const w = config.window;
+  const opts = {
+    width: w.width || 1400,
+    height: w.height || 900,
+    minWidth: 640,
+    minHeight: 420,
+    backgroundColor: '#0e1016',
+    title: 'MultiIdle',
+    icon: appIcon,
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: true,
+      backgroundThrottling: false,
+    },
+  };
+  if (boundsAreVisible(w)) { opts.x = w.x; opts.y = w.y; }
+
+  win = new BrowserWindow(opts);
+  win.removeMenu();
+  if (w.maximized) win.maximize();
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  if (DEBUG) {
+    win.webContents.on('console-message', (e) => console.log(`[ui:${e.level}] ${e.message}`));
+  }
+
+  const startHidden = config.settings.startInTray || process.argv.includes('--hidden');
+  win.once('ready-to-show', () => {
+    if (!startHidden) win.show();
+    notifyVisibility();
+  });
+
+  win.on('close', (e) => {
+    rememberBounds();
+    if (config.settings.closeToTray && !isQuitting) {
+      e.preventDefault();
+      hideWindow();
+    }
+  });
+
+  for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, notifyVisibility);
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, rememberBoundsSoon);
+
+  win.on('closed', () => { win = null; });
+}
+
+let boundsTimer = null;
+function rememberBoundsSoon() {
+  clearTimeout(boundsTimer);
+  boundsTimer = setTimeout(rememberBounds, 500);
+}
+function rememberBounds() {
+  if (!win || win.isDestroyed() || win.isMinimized()) return;
+  const maximized = win.isMaximized();
+  const b = maximized ? { ...config.window } : win.getBounds();
+  config.window = { width: b.width, height: b.height, x: b.x, y: b.y, maximized };
+  saveConfigSoon();
+}
+
+function isWindowHidden() {
+  return !win || win.isDestroyed() || !win.isVisible() || win.isMinimized();
+}
+
+function notifyVisibility() {
+  send('app:visibility', { hidden: isWindowHidden() });
+  refreshTrayMenu();
+}
+
+function showWindow() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function hideWindow() {
+  if (!win) return;
+  win.hide();
+  if (!config.trayHintShown && tray) {
+    tray.displayBalloon({
+      iconType: 'info',
+      title: 'O MultiIdle continua rodando',
+      content: 'Os jogos seguem ativos na bandeja. Clique no ícone para abrir de novo.',
+    });
+    config.trayHintShown = true;
+    saveConfigSoon();
+  }
+}
+
+function toggleWindow() {
+  if (isWindowHidden()) showWindow(); else hideWindow();
+}
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+function createTray() {
+  tray = new Tray(makeIcon(32).resize({ width: 16, height: 16 }));
+  tray.setToolTip('MultiIdle');
+  tray.on('click', toggleWindow);
+  refreshTrayMenu();
+}
+
+function refreshTrayMenu() {
+  if (!tray) return;
+  const count = config.panels.length;
+  tray.setToolTip(`MultiIdle — ${count} ${count === 1 ? 'conta' : 'contas'}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: isWindowHidden() ? 'Mostrar janela' : 'Ocultar janela', click: toggleWindow },
+    { type: 'separator' },
+    {
+      label: 'Mutar tudo',
+      type: 'checkbox',
+      checked: !!config.globalMuted,
+      click: (item) => send('tray:command', { cmd: 'mute-all', value: item.checked }),
+    },
+    { label: 'Modo eco em todas', click: () => send('tray:command', { cmd: 'cpu-all', value: 'eco' }) },
+    { label: 'Pausar todas', click: () => send('tray:command', { cmd: 'cpu-all', value: 'frozen' }) },
+    { label: 'Voltar todas ao normal', click: () => send('tray:command', { cmd: 'cpu-all', value: 'normal' }) },
+    { label: 'Recarregar todas', click: () => send('tray:command', { cmd: 'reload-all' }) },
+    { type: 'separator' },
+    { label: 'Sair do MultiIdle', click: quitApp },
+  ]));
+}
+
+function quitApp() {
+  isQuitting = true;
+  app.quit();
+}
+
+// ---------------------------------------------------------------------------
+// Painéis (webviews): segurança, pop-ups de login e atalhos
+// ---------------------------------------------------------------------------
+
+function isPanelPartition(p) {
+  return typeof p === 'string' && p.startsWith(PARTITION_PREFIX) && p.length < 80;
+}
+
+function guestContents() {
+  return webContents.getAllWebContents().filter((wc) => !wc.isDestroyed() && wc.getType() === 'webview');
+}
+
+function applyBackgroundThrottling() {
+  const allow = !config.settings.keepRunningInBackground;
+  for (const wc of guestContents()) wc.setBackgroundThrottling(allow);
+}
+
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.backgroundThrottling = !config.settings.keepRunningInBackground;
+    const srcOk = /^https?:\/\//i.test(params.src || '') || params.src === 'about:blank';
+    if (!isPanelPartition(params.partition) || !srcOk) event.preventDefault();
+  });
+
+  if (contents.getType() !== 'webview') return;
+
+  // Pop-ups (login com Google, Discord etc.) abrem numa janela própria que
+  // herda a sessão do painel, então o login fica nessa conta.
+  contents.setWindowOpenHandler(({ url }) => {
+    if (!/^https?:\/\//i.test(url)) return { action: 'deny' };
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        width: 1000, height: 760, autoHideMenuBar: true, icon: appIcon, backgroundColor: '#ffffff',
+      },
+    };
+  });
+
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = (input.key || '').toLowerCase();
+    if (key === 'f5' || (input.control && key === 'r')) {
+      event.preventDefault();
+      if (input.control && key === 'f5') contents.reloadIgnoringCache(); else contents.reload();
+    } else if (key === 'f12') {
+      event.preventDefault();
+      contents.openDevTools({ mode: 'detach' });
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Economia de CPU por painel (via protocolo de depuração do Chromium)
+//   normal  -> sem limite
+//   eco     -> CPU limitada (a página roda N vezes mais devagar)
+//   frozen  -> o JavaScript da página fica parado até retomar
+// Vale também para os iframes (muitos jogos rodam dentro de um), que o
+// Chromium trata como alvos separados: o depurador se anexa a cada um.
+// ---------------------------------------------------------------------------
+
+const cpuState = new Map(); // id do webContents -> { sessions, mode, throttle }
+const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true };
+
+function cpuStateFor(wc) {
+  const existing = cpuState.get(wc.id);
+  if (existing && wc.debugger.isAttached()) return existing;
+
+  const dbg = wc.debugger;
+  if (!dbg.isAttached()) dbg.attach('1.3');
+  const st = { sessions: new Set(), mode: 'normal', throttle: 1 };
+  cpuState.set(wc.id, st);
+
+  dbg.on('message', (_e, method, params) => {
+    if (method === 'Target.attachedToTarget') {
+      st.sessions.add(params.sessionId);
+      dbg.sendCommand('Target.setAutoAttach', AUTO_ATTACH, params.sessionId).catch(() => {});
+      applyCpuToTarget(wc, st, params.sessionId);
+    } else if (method === 'Target.detachedFromTarget') {
+      st.sessions.delete(params.sessionId);
+    }
+  });
+  dbg.on('detach', () => cpuState.delete(wc.id));
+  wc.once('destroyed', () => cpuState.delete(wc.id));
+  dbg.sendCommand('Target.setAutoAttach', AUTO_ATTACH).catch(() => {});
+  return st;
+}
+
+async function applyCpuToTarget(wc, st, sessionId) {
+  const send = (method, params = {}) => wc.debugger.sendCommand(method, params, sessionId);
+  await send('Emulation.setCPUThrottlingRate', { rate: st.throttle }).catch(() => {});
+  if (st.mode === 'frozen') {
+    await send('Debugger.enable').catch(() => {});
+    await send('Debugger.pause').catch(() => {});
+  } else {
+    await send('Debugger.resume').catch(() => {});
+    await send('Debugger.disable').catch(() => {});
+  }
+}
+
+async function setCpuMode(wc, mode, rate) {
+  let st;
+  try {
+    st = cpuStateFor(wc);
+  } catch (err) {
+    return { ok: false, error: `Não foi possível controlar a CPU: ${err.message}` };
+  }
+  st.mode = mode;
+  st.throttle = mode === 'eco' ? Math.min(Math.max(Number(rate) || 4, 2), 30) : 1;
+  // Uma mudança por vez: cliques rápidos (Eco → Pausado → Normal) não se
+  // misturam, e a última escolha é sempre a que vale no fim.
+  st.queue = (st.queue || Promise.resolve())
+    .then(() => Promise.all([undefined, ...st.sessions].map((sid) => applyCpuToTarget(wc, st, sid))))
+    .catch(() => {});
+  await st.queue;
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// IPC com a interface
+// ---------------------------------------------------------------------------
+
+function fromMainWindow(event) {
+  return win && !win.isDestroyed() && event.sender === win.webContents;
+}
+
+function guestById(id) {
+  const wc = webContents.fromId(Number(id));
+  return wc && !wc.isDestroyed() && wc.getType() === 'webview' ? wc : null;
+}
+
+function registerIpc() {
+  ipcMain.handle('config:get', (e) => (fromMainWindow(e) ? config : null));
+
+  ipcMain.on('config:save', (e, data) => {
+    if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
+    const prevSettings = config.settings;
+    for (const key of ['panels', 'games', 'gamesSeeded', 'selectedGame', 'sidebarCollapsed', 'layout', 'page', 'globalMuted']) {
+      if (key in data) config[key] = data[key];
+    }
+    if (data.settings) config.settings = { ...config.settings, ...data.settings };
+
+    if (prevSettings.keepRunningInBackground !== config.settings.keepRunningInBackground) {
+      applyBackgroundThrottling();
+    }
+    if (prevSettings.launchAtStartup !== config.settings.launchAtStartup && app.isPackaged) {
+      app.setLoginItemSettings({ openAtLogin: !!config.settings.launchAtStartup, args: ['--hidden'] });
+    }
+    saveConfigSoon();
+    refreshTrayMenu();
+  });
+
+  ipcMain.handle('panel:cpu', async (e, { wcId, mode, rate }) => {
+    if (!fromMainWindow(e)) return { ok: false };
+    const wc = guestById(wcId);
+    if (!wc) return { ok: false, error: 'Painel não encontrado' };
+    return setCpuMode(wc, ['eco', 'frozen'].includes(mode) ? mode : 'normal', rate);
+  });
+
+  ipcMain.handle('panel:clear-data', async (e, partition) => {
+    if (!fromMainWindow(e) || !isPanelPartition(partition)) return false;
+    const s = session.fromPartition(partition);
+    await s.clearStorageData();
+    await s.clearCache();
+    return true;
+  });
+
+  ipcMain.handle('panel:devtools', (e, wcId) => {
+    if (!fromMainWindow(e)) return;
+    const wc = guestById(wcId);
+    if (wc) wc.openDevTools({ mode: 'detach' });
+  });
+
+  // CPU e memória por painel, para mostrar no cabeçalho de cada um.
+  ipcMain.handle('app:metrics', (e) => {
+    if (!fromMainWindow(e)) return null;
+    const metrics = app.getAppMetrics();
+    const byPid = new Map(metrics.map((m) => [m.pid, m]));
+    const byWc = {};
+    for (const wc of guestContents()) {
+      const m = byPid.get(wc.getOSProcessId());
+      if (m) {
+        byWc[wc.id] = {
+          cpu: m.cpu.percentCPUUsage,
+          memMB: Math.round((m.memory.workingSetSize || 0) / 1024),
+        };
+      }
+    }
+    const total = metrics.reduce((acc, m) => ({
+      cpu: acc.cpu + m.cpu.percentCPUUsage,
+      memMB: acc.memMB + (m.memory.workingSetSize || 0) / 1024,
+    }), { cpu: 0, memMB: 0 });
+    total.memMB = Math.round(total.memMB);
+    return { total, byWc };
+  });
+
+  ipcMain.handle('app:relaunch', (e) => {
+    if (!fromMainWindow(e)) return;
+    isQuitting = true;
+    saveConfigNow();
+    app.relaunch();
+    app.exit(0);
+  });
+
+  ipcMain.handle('app:hide', (e) => { if (fromMainWindow(e)) hideWindow(); });
+
+  // ---------- Lives: quem está no ar e registro de resgates ----------
+
+  const validChannel = (c) => typeof c === 'string' && /^[a-z0-9_-]{2,40}$/.test(c);
+
+  ipcMain.handle('lives:status', async (e, { twitch = [], kick = [] } = {}) => {
+    if (!fromMainWindow(e)) return null;
+    const out = { twitch: {}, kick: {} };
+    const tw = [...new Set(twitch.filter(validChannel))].slice(0, 100);
+    if (tw.length) {
+      try {
+        // Consulta pública (a mesma que o site usa para quem não está logado).
+        const res = await net.fetch('https://gql.twitch.tv/gql', {
+          method: 'POST',
+          headers: { 'Client-Id': 'kimne78kx3ncx6brgo4mv6wki5h1ko', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: `query{users(logins:${JSON.stringify(tw)}){login stream{id}}}` }),
+        });
+        const j = await res.json();
+        for (const c of tw) out.twitch[c] = false;
+        for (const u of (j.data && j.data.users) || []) if (u) out.twitch[u.login.toLowerCase()] = !!u.stream;
+      } catch (err) {
+        if (DEBUG) console.log('[lives] twitch status falhou:', err.message);
+        for (const c of tw) out.twitch[c] = null;
+      }
+    }
+    const kk = [...new Set(kick.filter(validChannel))].slice(0, 50);
+    const ks = session.fromPartition('persist:lives-check');
+    await Promise.all(kk.map(async (c) => {
+      try {
+        const r = await ks.fetch(`https://kick.com/api/v2/channels/${c}`, { headers: { Accept: 'application/json' } });
+        if (!r.ok) { out.kick[c] = r.status === 404 ? false : null; return; }
+        const j = await r.json();
+        out.kick[c] = !!j.livestream;
+      } catch (err) {
+        if (DEBUG) console.log('[lives] kick status falhou:', c, err.message);
+        out.kick[c] = null;
+      }
+    }));
+    return out;
+  });
+
+  // Roda um script numa live. Pelo frame principal porque o executeJavaScript
+  // comum espera a página "terminar de carregar", o que uma live nunca faz.
+  ipcMain.handle('lives:exec', async (e, { wcId, code }) => {
+    if (!fromMainWindow(e) || typeof code !== 'string') throw new Error('pedido inválido');
+    const wc = guestById(wcId);
+    if (!wc || !wc.mainFrame) throw new Error('live não encontrada');
+    return wc.mainFrame.executeJavaScript(code, true);
+  });
+
+  const livesLogPath = path.join(app.getPath('userData'), 'lives.log');
+  ipcMain.handle('lives:log', (e, line) => {
+    if (!fromMainWindow(e) || typeof line !== 'string') return;
+    const stamp = new Date().toLocaleString('pt-BR');
+    fs.appendFile(livesLogPath, `${stamp}  ${line.slice(0, 500)}\n`, () => {});
+    if (DEBUG) console.log(`[lives] ${line}`);
+  });
+  ipcMain.handle('lives:read-log', (e) => {
+    if (!fromMainWindow(e)) return '';
+    try {
+      const lines = fs.readFileSync(livesLogPath, 'utf8').trim().split('\n');
+      return lines.slice(-400).reverse().join('\n');
+    } catch { return ''; }
+  });
+
+  // Janela avulsa (ex.: site de votação) usando o login de uma conta.
+  ipcMain.handle('app:open-window', (e, { url, partition }) => {
+    if (!fromMainWindow(e) || !/^https?:\/\//i.test(String(url || ''))) return false;
+    const w = new BrowserWindow({
+      width: 1100,
+      height: 800,
+      autoHideMenuBar: true,
+      icon: appIcon,
+      backgroundColor: '#ffffff',
+      webPreferences: {
+        partition: isPanelPartition(partition) ? partition : 'persist:votacao',
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    w.removeMenu();
+    w.loadURL(url);
+    return true;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Ciclo de vida
+// ---------------------------------------------------------------------------
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', showWindow);
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId('com.multiidle.app');
+    // Alguns sites bloqueiam o "Electron" no user agent; apresenta-se como Chrome.
+    app.userAgentFallback = app.userAgentFallback
+      .replace(/\sElectron\/\S+/i, '')
+      .replace(/\smultiidle\/\S+/i, '');
+
+    appIcon = makeIcon(64);
+    registerIpc();
+    createTray();
+    createWindow();
+    if (process.env.MULTIIDLE_SELFTEST) {
+      require(process.env.MULTIIDLE_SELFTEST)({ win, tray, quit: quitApp });
+    }
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+    rememberBounds();
+    saveConfigNow();
+  });
+
+  app.on('window-all-closed', () => {
+    if (!config.settings.closeToTray) app.quit();
+  });
+}

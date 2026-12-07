@@ -1,0 +1,50 @@
+# MultiIdle
+
+App Electron para Windows que mostra várias contas de jogos idle em painéis lado a lado.
+
+## Recursos
+
+- **Login separado por painel**: cada conta tem sua própria sessão (cookies e armazenamento). Dá para abrir várias contas do mesmo jogo ao mesmo tempo.
+- **Controles por painel**: voltar, recarregar (F5), página inicial, zoom (25% a 200%), mudo, modo de CPU, maximizar, DevTools (F12), sair da conta e remover.
+- **Layouts em grade**: de 1×1 até 4×4. Quando há mais contas que espaços na grade, elas vão para outras páginas (Ctrl+PageUp e Ctrl+PageDown). Para trocar dois painéis de lugar, arraste um pelo cabeçalho até o outro.
+- **Bandeja**: fechar a janela esconde o app na bandeja e os jogos continuam rodando. O menu da bandeja tem mutar tudo, eco, pausar, recarregar e sair.
+- **Economia de CPU**:
+  - *Eco*: limita a CPU do painel (de 2× a 20× mais lento, ajustável).
+  - *Pausado*: congela a página, que quase não usa CPU. Ao retomar, o jogo continua de onde parou.
+  - *Eco automático*: entra quando a janela está escondida ou minimizada, e nos painéis que estão em outra página.
+  - O uso de CPU e memória de cada painel aparece no cabeçalho dele.
+
+## Rodar em modo de desenvolvimento
+
+```powershell
+npm install
+npm start
+```
+
+## Gerar o instalador (.exe)
+
+```powershell
+npm run dist
+```
+
+O instalador fica na pasta `dist/`.
+
+Se a pasta do projeto tiver um caminho muito longo (mais de 260 caracteres), o NSIS não acha os próprios arquivos. Nesse caso, gere o instalador a partir de uma letra de unidade temporária:
+
+```powershell
+subst M: .
+cd M:\
+npm run dist
+cd C:\
+subst M: /D
+```
+
+## Teste automático
+
+```powershell
+.\test\run-selftest.ps1
+```
+
+Abre o app com uma pasta de dados temporária e quatro painéis de teste, clica nos controles e confere: login isolado, mudo, zoom, eco, pausa (inclusive dentro de iframes), layouts, páginas, maximizar, bandeja, novo painel e config salva.
+
+As configurações e os logins ficam em `%APPDATA%\MultiIdle`.

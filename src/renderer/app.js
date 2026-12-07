@@ -1,0 +1,1257 @@
+'use strict';
+
+/* global api */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+
+const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const ICONS = {
+  back: svg('<path d="M15 18l-6-6 6-6"/>'),
+  next: svg('<path d="M9 18l6-6-6-6"/>'),
+  reload: svg('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>'),
+  home: svg('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>'),
+  minus: svg('<path d="M5 12h14"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  volume: svg('<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
+  muted: svg('<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/>'),
+  max: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
+  restore: svg('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>'),
+  more: svg('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+  tray: svg('<path d="M4 14h4l2 3h4l2-3h4"/><path d="M4 14l2-9h12l2 9v5H4z"/>'),
+  note: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+  left: svg('<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>'),
+  right: svg('<path d="M13 17l5-5-5-5M6 17l5-5-5-5"/>'),
+  grid: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+  live: svg('<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>'),
+  vote: svg('<path d="M9 12l2 2 4-4"/><path d="M5 7h14l-1 13H6z"/><path d="M8 7V4h8v3"/>'),
+};
+
+// Jogos que já vêm no catálogo. Dá para remover; "Restaurar jogos padrão" traz de volta.
+const DEFAULT_GAMES = [
+  { id: 'pokeafk', name: 'PokeAFK', url: 'https://pokeafk.io/', color: '#10b981' },
+  { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/app', color: '#ef4444' },
+  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/', color: '#8b5cf6' },
+  { id: 'tibidle', name: 'Tibidle', url: 'https://tibidle.com/', color: '#f59e0b' },
+  { id: 'grandline', name: 'Grand Line IdleVerse', url: 'https://grandline.idleverse.online/play/', color: '#3b82f6' },
+];
+
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const LAYOUTS = [[1, 1], [2, 1], [1, 2], [3, 1], [2, 2], [3, 2], [2, 3], [4, 2], [3, 3], [4, 3], [5, 3], [4, 4]];
+const COLORS = ['#7c5bf2', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#a3a3a3'];
+const CPU_LABEL = { normal: 'Normal', eco: 'Eco', frozen: 'Pausado' };
+const CPU_NEXT = { normal: 'eco', eco: 'frozen', frozen: 'normal' };
+
+const grid = $('#grid');
+const views = new Map(); // id do painel -> estado do painel na tela
+let cfg = null;
+let maximizedId = null;
+let appHidden = false;
+let currentId = null; // última conta clicada na barra lateral
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function save() {
+  api.saveConfig({
+    panels: cfg.panels,
+    games: cfg.games,
+    gamesSeeded: cfg.gamesSeeded,
+    selectedGame: cfg.selectedGame,
+    sidebarCollapsed: cfg.sidebarCollapsed,
+    layout: cfg.layout,
+    page: cfg.page,
+    globalMuted: cfg.globalMuted,
+    settings: cfg.settings,
+  });
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+function normalizeUrl(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+function hashColor(text) {
+  let h = 0;
+  for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+
+// ---------------------------------------------------------------------------
+// Jogos e contas
+// ---------------------------------------------------------------------------
+
+const gameById = (id) => cfg.games.find((g) => g.id === id) || null;
+const accountsOf = (gameId) => cfg.panels.filter((p) => p.gameId === gameId);
+
+function visiblePanels() {
+  return cfg.selectedGame === 'all' ? cfg.panels : accountsOf(cfg.selectedGame);
+}
+
+function gameIcon(g, cls = 'game-icon') {
+  const span = document.createElement('span');
+  span.className = cls;
+  const letter = () => {
+    span.textContent = (g.name || '?').trim().charAt(0).toUpperCase();
+    span.style.background = g.color || hashColor(g.name);
+  };
+  if (g.icon) {
+    const img = document.createElement('img');
+    img.src = g.icon;
+    img.alt = '';
+    img.addEventListener('error', () => { img.remove(); letter(); });
+    span.appendChild(img);
+  } else {
+    letter();
+  }
+  return span;
+}
+
+function nextAccountName(gameId) {
+  const used = new Set(accountsOf(gameId).map((p) => p.name));
+  let n = accountsOf(gameId).length + 1;
+  while (used.has(`Conta ${n}`)) n += 1;
+  return `Conta ${n}`;
+}
+
+function createAccount(gameId, name, color) {
+  const g = gameById(gameId);
+  if (!g) return null;
+  const id = uid();
+  const p = {
+    id,
+    gameId,
+    name: name || nextAccountName(gameId),
+    url: g.url,
+    color: color || COLORS[accountsOf(gameId).length % COLORS.length],
+    partition: `persist:painel-${id}`,
+    muted: false,
+    zoom: 1,
+    cpu: 'normal',
+  };
+  cfg.panels.push(p);
+  createView(p);
+  return p;
+}
+
+// Abre mais uma conta do jogo sem perguntar nada e mostra o jogo na tela.
+function quickAdd(gameId) {
+  const p = createAccount(gameId);
+  if (!p) return;
+  cfg.selectedGame = gameId;
+  maximizedId = null;
+  const list = visiblePanels();
+  cfg.page = Math.floor(list.indexOf(p) / perPageFor(list.length));
+  currentId = p.id;
+  layout();
+  save();
+  toast(`${gameById(gameId).name}: ${p.name} aberta. Faça o login dentro do painel.`);
+}
+
+function selectGame(id) {
+  cfg.selectedGame = id === 'all' || gameById(id) ? id : 'all';
+  cfg.page = 0;
+  maximizedId = null;
+  layout();
+  save();
+}
+
+// ---------------------------------------------------------------------------
+// Barra lateral
+// ---------------------------------------------------------------------------
+
+let sidebarQueued = false;
+function scheduleSidebar() {
+  if (sidebarQueued) return;
+  sidebarQueued = true;
+  requestAnimationFrame(() => { sidebarQueued = false; renderSidebar(); });
+}
+
+function gameRow(g, { catalog = false } = {}) {
+  const b = document.createElement('button');
+  b.className = `game-row${catalog ? ' catalog' : ''}${cfg.selectedGame === g.id ? ' active' : ''}`;
+  b.dataset.game = g.id;
+  b.title = catalog ? `Abrir ${g.name} (cria a primeira conta)` : g.name;
+  b.appendChild(gameIcon(g));
+  const name = document.createElement('span');
+  name.className = 'game-name';
+  name.textContent = g.name;
+  b.appendChild(name);
+  if (catalog) {
+    const add = document.createElement('span');
+    add.className = 'add';
+    add.textContent = '+';
+    b.appendChild(add);
+    b.addEventListener('click', () => quickAdd(g.id));
+  } else {
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = accountsOf(g.id).length;
+    b.appendChild(badge);
+    b.addEventListener('click', () => selectGame(g.id));
+  }
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); openGameMenu(g, b); });
+  return b;
+}
+
+function statusOf(v) {
+  if (v.overlay === 'crash') return ['crash', 'Travou'];
+  if (v.p.cpu === 'frozen') return ['frozen', 'Pausado'];
+  if (v.p.cpu === 'eco') return ['eco', 'Eco'];
+  if (v.el.dataset.autoEco === '1') return ['eco', 'Eco automático'];
+  return ['normal', 'Rodando'];
+}
+
+function renderSidebar() {
+  const open = cfg.games.filter((g) => accountsOf(g.id).length > 0);
+  const catalog = cfg.games.filter((g) => accountsOf(g.id).length === 0);
+
+  const allBtn = $('#game-all');
+  allBtn.classList.toggle('active', cfg.selectedGame === 'all');
+  $('#count-all').textContent = cfg.panels.length;
+
+  // Cada jogo aberto; o selecionado mostra as contas dele logo abaixo.
+  const openNodes = [];
+  for (const g of open) {
+    openNodes.push(gameRow(g));
+    if (cfg.selectedGame === g.id) openNodes.push(accountsBlock(g));
+  }
+  $('#open-games').replaceChildren(...openNodes);
+  $('#open-empty').hidden = open.length > 0;
+  $('#catalog-games').replaceChildren(...catalog.map((g) => gameRow(g, { catalog: true })));
+
+  const sel = gameById(cfg.selectedGame);
+
+  // Título e botão de votar da área principal
+  const title = $('#view-title');
+  title.replaceChildren();
+  if (sel) {
+    title.appendChild(gameIcon(sel));
+    title.appendChild(document.createTextNode(sel.name));
+  } else {
+    title.textContent = 'Todas as contas';
+  }
+  const vote = $('#btn-vote');
+  vote.hidden = !sel;
+  if (sel) {
+    vote.innerHTML = `${ICONS.vote}<span>Votar</span>`;
+    vote.classList.toggle('unset', !sel.voteUrl);
+    vote.title = sel.voteUrl ? `Abrir a votação de ${sel.name}` : `Configurar o link de votação de ${sel.name}`;
+  }
+  const livesBtn = $('#btn-lives');
+  livesBtn.hidden = !sel;
+  if (sel) livesBtn.innerHTML = `ICONS_LIVE<span>Lives</span>`.replace('ICONS_LIVE', ICONS.live);
+}
+
+function accountsBlock(g) {
+  const wrap = document.createElement('div');
+  wrap.className = 'nested';
+  accountsOf(g.id).forEach((p, i) => {
+    const v = views.get(p.id);
+    const b = document.createElement('button');
+    b.className = `account-row${currentId === p.id ? ' current' : ''}`;
+    const [st, label] = v ? statusOf(v) : ['normal', ''];
+    b.dataset.st = st;
+    b.dataset.id = p.id;
+    b.innerHTML = '<span class="st"></span><span class="an"></span><span class="as"></span>';
+    $('.an', b).textContent = p.name;
+    $('.as', b).textContent = `Painel ${i + 1} · ${label}`;
+    b.title = 'Clique para ir até o painel. Clique duplo para maximizar. Botão direito para mais opções.';
+    b.addEventListener('click', () => focusPanel(p.id));
+    b.addEventListener('dblclick', () => toggleMaximize(p.id));
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (v) openPanelMenu(v, b); });
+    wrap.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'btn add-same';
+  add.textContent = '+ Outra conta deste jogo';
+  add.addEventListener('click', () => quickAdd(g.id));
+  wrap.appendChild(add);
+  return wrap;
+}
+
+// ---------------------------------------------------------------------------
+// Votar: abre o link de votação do jogo numa janela com o login da conta
+// ---------------------------------------------------------------------------
+
+function openVote(anchor) {
+  const g = gameById(cfg.selectedGame);
+  if (!g) return;
+  if (!g.voteUrl) {
+    toast(`Cole o link de votação de ${g.name} e salve.`);
+    openGameDialog(g, 'voteUrl');
+    return;
+  }
+  const accounts = accountsOf(g.id);
+  const open = (p) => api.openWindow(g.voteUrl, p ? p.partition : null);
+  if (accounts.length <= 1) { open(accounts[0]); return; }
+  openMenu(anchor, [
+    ...accounts.map((p) => ({ label: `Votar com ${p.name}`, run: () => open(p) })),
+    { label: 'Votar com todas (uma janela por conta)', run: () => accounts.forEach(open) },
+    '-',
+    { label: 'Mudar o link de votação…', run: () => openGameDialog(g, 'voteUrl') },
+  ]);
+}
+
+function focusPanel(id) {
+  const list = visiblePanels();
+  const idx = list.findIndex((p) => p.id === id);
+  if (idx < 0) return;
+  currentId = id;
+  if (maximizedId && maximizedId !== id) maximizedId = id;
+  if (!maximizedId) cfg.page = Math.floor(idx / perPageFor(list.length));
+  layout();
+  const v = views.get(id);
+  if (v) {
+    v.el.classList.add('flash');
+    setTimeout(() => v.el.classList.remove('flash'), 700);
+    if (v.ready) v.wv.focus();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Painéis
+// ---------------------------------------------------------------------------
+
+function createView(p) {
+  const el = document.createElement('section');
+  el.className = 'panel';
+  el.dataset.id = p.id;
+  el.innerHTML = `
+    <div class="panel-head" draggable="true" title="Arraste para trocar de lugar">
+      <span class="dot"></span>
+      <span class="name"></span>
+      <span class="audible" title="Tocando som">${ICONS.note}</span>
+      <span class="stats"></span>
+      <div class="tools">
+        <button data-act="back" title="Voltar">${ICONS.back}</button>
+        <button data-act="reload" title="Recarregar (F5)">${ICONS.reload}</button>
+        <button data-act="home" title="Voltar ao endereço do jogo">${ICONS.home}</button>
+        <span class="zoom">
+          <button data-act="zoom-out" title="Diminuir zoom">${ICONS.minus}</button>
+          <button data-act="zoom-reset" class="zoom-label" title="Zoom (clique para voltar a 100%)">100%</button>
+          <button data-act="zoom-in" title="Aumentar zoom">${ICONS.plus}</button>
+        </span>
+        <button data-act="lives" class="lives-badge" hidden></button>
+        <button data-act="mute" title="Mutar este painel"></button>
+        <button data-act="cpu" class="cpu-btn" title="Modo de CPU: Normal → Eco → Pausado"></button>
+        <button data-act="max" title="Maximizar"></button>
+        <button data-act="menu" title="Mais opções">${ICONS.more}</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="overlay" hidden>
+        <div class="title"></div>
+        <div class="msg"></div>
+        <button class="btn primary" data-act="overlay"></button>
+      </div>
+    </div>`;
+
+  const wv = document.createElement('webview');
+  wv.setAttribute('partition', p.partition);
+  wv.setAttribute('allowpopups', '');
+  wv.setAttribute('src', p.url);
+  $('.panel-body', el).prepend(wv);
+  grid.appendChild(el);
+
+  const v = {
+    p, el, wv, wcId: null, ready: false, applied: null, offscreen: false, overlay: null, title: '',
+  };
+  views.set(p.id, v);
+
+  el.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (btn) onPanelAction(v, btn.dataset.act, btn);
+  });
+  $('.name', el).addEventListener('dblclick', () => openPanelDialog(v.p));
+
+  wv.addEventListener('dom-ready', () => {
+    if (!v.ready) {
+      v.ready = true;
+      v.wcId = wv.getWebContentsId();
+    }
+    applyZoom(v);
+    applyMute(v);
+    v.applied = null; // a cada carregamento reaplica o modo de CPU
+    applyCpu(v);
+  });
+  wv.addEventListener('did-start-loading', () => {
+    el.classList.add('loading');
+    if (v.overlay === 'error' || v.overlay === 'crash') setOverlay(v, null);
+  });
+  wv.addEventListener('did-stop-loading', () => el.classList.remove('loading'));
+  wv.addEventListener('page-title-updated', (e) => { v.title = e.title; refreshHead(v); });
+  wv.addEventListener('page-favicon-updated', (e) => {
+    const g = gameById(v.p.gameId);
+    const icon = (e.favicons || []).find((u) => /^https:\/\//i.test(u));
+    if (g && icon && g.icon !== icon && hostOf(icon) && hostOf(wv.getURL()) === hostOf(g.url)) {
+      g.icon = icon;
+      save();
+      scheduleSidebar();
+    }
+  });
+  wv.addEventListener('did-fail-load', (e) => {
+    if (!e.isMainFrame || e.errorCode === -3) return; // -3 = carregamento cancelado
+    setOverlay(v, 'error');
+    $('.overlay .msg', el).textContent = `Não foi possível abrir a página (${e.errorDescription || e.errorCode}).`;
+  });
+  wv.addEventListener('render-process-gone', () => {
+    v.applied = null;
+    setOverlay(v, 'crash');
+  });
+  wv.addEventListener('media-started-playing', () => el.classList.add('is-audible'));
+  wv.addEventListener('media-paused', () => el.classList.remove('is-audible'));
+
+  // Arrastar para reorganizar (só muda a posição na grade, sem recarregar)
+  const head = $('.panel-head', el);
+  head.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData('text/x-panel', p.id);
+    e.dataTransfer.effectAllowed = 'move';
+    document.body.classList.add('dragging');
+  });
+  head.addEventListener('dragend', () => {
+    document.body.classList.remove('dragging');
+    for (const x of views.values()) x.el.classList.remove('drop-target');
+  });
+  el.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('text/x-panel')) return;
+    e.preventDefault();
+    el.classList.add('drop-target');
+  });
+  el.addEventListener('dragleave', (e) => {
+    if (!el.contains(e.relatedTarget)) el.classList.remove('drop-target');
+  });
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    el.classList.remove('drop-target');
+    const fromId = e.dataTransfer.getData('text/x-panel');
+    if (fromId && fromId !== v.p.id) swapPanels(fromId, v.p.id);
+  });
+
+  refreshHead(v);
+  return v;
+}
+
+function refreshHead(v) {
+  const { p, el } = v;
+  el.dataset.cpu = p.cpu;
+  $('.dot', el).style.background = p.color || COLORS[0];
+  const game = gameById(p.gameId);
+  const name = $('.name', el);
+  name.textContent = cfg.selectedGame === 'all' && game ? `${game.name} · ${p.name}` : p.name;
+  name.title = `${game ? `${game.name} — ` : ''}${p.name}${v.title ? `\n${v.title}` : ''}\n(clique duplo para renomear)`;
+  $('.zoom-label', el).textContent = `${Math.round((p.zoom || 1) * 100)}%`;
+
+  const mute = $('[data-act="mute"]', el);
+  const muted = p.muted || cfg.globalMuted;
+  mute.innerHTML = muted ? ICONS.muted : ICONS.volume;
+  mute.classList.toggle('on', muted);
+  mute.title = cfg.globalMuted ? 'Tudo está mutado (botão no topo)' : p.muted ? 'Desmutar este painel' : 'Mutar este painel';
+
+  $('.cpu-btn', el).textContent = CPU_LABEL[p.cpu];
+  const max = $('[data-act="max"]', el);
+  max.innerHTML = maximizedId === p.id ? ICONS.restore : ICONS.max;
+  max.title = maximizedId === p.id ? 'Voltar para a grade' : 'Maximizar';
+  scheduleSidebar();
+}
+
+function setOverlay(v, kind) {
+  v.overlay = kind;
+  const ov = $('.overlay', v.el);
+  ov.className = `overlay ${kind || ''}`;
+  ov.hidden = !kind;
+  scheduleSidebar();
+  if (!kind) return;
+  const btn = $('[data-act="overlay"]', ov);
+  const texts = {
+    frozen: ['Pausado', 'O jogo está congelado e quase não usa CPU. Ao retomar, ele continua de onde parou.', 'Retomar'],
+    crash: ['O painel travou', 'A página parou de responder ou ficou sem memória.', 'Recarregar'],
+    error: ['Falha ao carregar', '', 'Tentar de novo'],
+  };
+  const [title, msg, action] = texts[kind];
+  $('.title', ov).textContent = title;
+  if (msg) $('.msg', ov).textContent = msg;
+  btn.textContent = action;
+}
+
+function applyZoom(v) {
+  if (v.ready) v.wv.setZoomFactor(v.p.zoom || 1);
+  refreshHead(v);
+}
+
+function applyMute(v) {
+  if (v.ready) v.wv.setAudioMuted(!!(v.p.muted || cfg.globalMuted || v.p.cpu === 'frozen'));
+  refreshHead(v);
+}
+
+function effectiveMode(v) {
+  const s = cfg.settings;
+  if (v.p.cpu === 'frozen' || v.p.cpu === 'eco') return v.p.cpu;
+  if (appHidden && s.ecoWhenHidden) return 'eco';
+  if (v.offscreen && s.ecoOffscreen) return 'eco';
+  return 'normal';
+}
+
+async function applyCpu(v) {
+  const mode = effectiveMode(v);
+  const autoEco = v.p.cpu === 'normal' && mode === 'eco' ? '1' : '0';
+  if (v.el.dataset.autoEco !== autoEco) {
+    v.el.dataset.autoEco = autoEco;
+    scheduleSidebar();
+  }
+  if (v.p.cpu === 'frozen') setOverlay(v, 'frozen');
+  else if (v.overlay === 'frozen') setOverlay(v, null);
+
+  if (!v.ready) return;
+  const key = `${mode}:${cfg.settings.ecoRate}`;
+  if (v.applied === key) return;
+  v.applied = key;
+  const res = await api.setCpu(v.wcId, mode, cfg.settings.ecoRate);
+  if (!res || !res.ok) {
+    v.applied = null;
+    if (res && res.error) console.warn(`[${v.p.name}]`, res.error);
+  }
+}
+
+function applyAll() {
+  for (const v of views.values()) {
+    applyMute(v);
+    applyCpu(v);
+  }
+}
+
+function stepZoom(v, dir) {
+  const cur = v.p.zoom || 1;
+  let idx = ZOOM_STEPS.findIndex((z) => z >= cur - 0.001);
+  if (idx < 0) idx = ZOOM_STEPS.length - 1;
+  if (dir > 0 && ZOOM_STEPS[idx] <= cur + 0.001) idx += 1;
+  if (dir < 0) idx -= 1;
+  v.p.zoom = ZOOM_STEPS[Math.min(Math.max(idx, 0), ZOOM_STEPS.length - 1)];
+  applyZoom(v);
+  save();
+}
+
+function onPanelAction(v, act, btn) {
+  const { p, wv } = v;
+  switch (act) {
+    case 'back': if (v.ready && wv.canGoBack()) wv.goBack(); break;
+    case 'reload': reloadView(v); break;
+    case 'home': if (v.ready) wv.loadURL(p.url); break;
+    case 'zoom-in': stepZoom(v, 1); break;
+    case 'zoom-out': stepZoom(v, -1); break;
+    case 'zoom-reset': p.zoom = 1; applyZoom(v); save(); break;
+    case 'mute':
+      if (cfg.globalMuted) { toast('Tudo está mutado. Use o botão de som no topo.'); break; }
+      p.muted = !p.muted; applyMute(v); save();
+      break;
+    case 'cpu': setPanelCpu(v, CPU_NEXT[p.cpu] || 'normal'); break;
+    case 'max': toggleMaximize(p.id); break;
+    case 'lives': showLivesFor(p.id); break;
+    case 'menu': openPanelMenu(v, btn); break;
+    case 'overlay':
+      if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
+      else { setOverlay(v, null); wv.reload(); }
+      break;
+    default: break;
+  }
+}
+
+function setPanelCpu(v, mode) {
+  v.p.cpu = mode;
+  applyMute(v);
+  applyCpu(v);
+  save();
+}
+
+// Uma página pausada não consegue descarregar: retoma antes de recarregar.
+function reloadView(v) {
+  if (!v.ready) return;
+  if (v.p.cpu === 'frozen') setPanelCpu(v, 'normal');
+  v.wv.reload();
+}
+
+function swapPanels(idA, idB) {
+  const a = cfg.panels.findIndex((x) => x.id === idA);
+  const b = cfg.panels.findIndex((x) => x.id === idB);
+  if (a < 0 || b < 0) return;
+  [cfg.panels[a], cfg.panels[b]] = [cfg.panels[b], cfg.panels[a]];
+  layout();
+  save();
+}
+
+function toggleMaximize(id) {
+  maximizedId = maximizedId === id ? null : id;
+  if (maximizedId) currentId = id;
+  layout();
+}
+
+// ---------------------------------------------------------------------------
+// Grade e páginas
+// ---------------------------------------------------------------------------
+
+// No modo automático a grade cresce conforme o número de contas na tela.
+function autoDims(n) {
+  if (n <= 1) return [1, 1];
+  if (n === 2) return [2, 1];
+  if (n <= 4) return [2, 2];
+  if (n <= 6) return [3, 2];
+  if (n <= 9) return [3, 3];
+  if (n <= 12) return [4, 3];
+  return [4, 4];
+}
+
+function dimsFor(n) {
+  return cfg.layout.auto ? autoDims(n) : [cfg.layout.cols, cfg.layout.rows];
+}
+
+function perPageFor(n) {
+  const [c, r] = dimsFor(n);
+  return c * r;
+}
+
+function layout() {
+  const list = visiblePanels();
+  const [cols, rows] = dimsFor(list.length);
+  const perPage = cols * rows;
+  const pages = Math.max(1, Math.ceil(list.length / perPage));
+  cfg.page = Math.min(Math.max(cfg.page || 0, 0), pages - 1);
+  if (maximizedId && !list.some((p) => p.id === maximizedId)) maximizedId = null;
+
+  grid.style.gridTemplateColumns = maximizedId ? '1fr' : `repeat(${cols}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows = maximizedId ? '1fr' : `repeat(${rows}, minmax(0, 1fr))`;
+
+  const pos = new Map(list.map((p, i) => [p.id, i]));
+  for (const p of cfg.panels) {
+    const v = views.get(p.id);
+    if (!v) continue;
+    const i = pos.get(p.id);
+    let onscreen = false;
+    if (i === undefined) {
+      onscreen = false;
+    } else if (maximizedId) {
+      onscreen = p.id === maximizedId;
+      v.el.style.gridColumn = '1';
+      v.el.style.gridRow = '1';
+    } else {
+      const slot = i % perPage;
+      onscreen = Math.floor(i / perPage) === cfg.page;
+      v.el.style.gridColumn = String((slot % cols) + 1);
+      v.el.style.gridRow = String(Math.floor(slot / cols) + 1);
+    }
+    v.offscreen = !onscreen;
+    v.el.classList.toggle('offscreen', !onscreen);
+    refreshHead(v);
+    applyCpu(v);
+  }
+
+  $('#pager').hidden = pages <= 1 || !!maximizedId;
+  $('#page-label').textContent = `${cfg.page + 1} / ${pages}`;
+  $('#layout-select').value = cfg.layout.auto ? 'auto' : `${cfg.layout.cols}x${cfg.layout.rows}`;
+
+  const empty = $('#empty');
+  empty.hidden = list.length > 0;
+  const sel = gameById(cfg.selectedGame);
+  if (!list.length) {
+    $('#empty-title').textContent = sel ? `Nenhuma conta de ${sel.name}` : 'Nenhuma conta ainda';
+    $('#empty-msg').textContent = sel
+      ? 'Abra uma conta e faça o login dentro do painel. Cada painel tem login próprio.'
+      : 'Escolha um jogo em "Meus jogos", na barra lateral, para abrir a primeira conta. Cada painel tem login próprio.';
+    $('#btn-add-empty').textContent = sel ? `+ Abrir conta de ${sel.name}` : '+ Adicionar conta';
+  }
+  renderSidebar();
+}
+
+function goPage(delta) {
+  const list = visiblePanels();
+  const pages = Math.max(1, Math.ceil(list.length / perPageFor(list.length)));
+  cfg.page = (cfg.page + delta + pages) % pages;
+  layout();
+  save();
+}
+
+// ---------------------------------------------------------------------------
+// Diálogo de conta (sem endereço: o jogo já sabe o dele)
+// ---------------------------------------------------------------------------
+
+let editingId = null;
+
+function buildColorRow() {
+  const row = $('#color-row');
+  row.innerHTML = '';
+  COLORS.forEach((c, i) => {
+    const label = document.createElement('label');
+    label.innerHTML = `<input type="radio" name="color" value="${c}" ${i === 0 ? 'checked' : ''}><span></span>`;
+    $('span', label).style.background = c;
+    label.title = c;
+    row.appendChild(label);
+  });
+}
+
+function fillGameSelect(selected) {
+  const sel = $('#game-select');
+  sel.replaceChildren(...cfg.games.map((g) => {
+    const o = document.createElement('option');
+    o.value = g.id;
+    const n = accountsOf(g.id).length;
+    o.textContent = n ? `${g.name}  (${n} ${n === 1 ? 'conta' : 'contas'})` : g.name;
+    return o;
+  }));
+  if (selected && gameById(selected)) sel.value = selected;
+}
+
+function openPanelDialog(p = null, gameId = null) {
+  if (!p && !cfg.games.length) {
+    toast('Cadastre um jogo primeiro em "+ Adicionar jogo".');
+    openGameDialog();
+    return;
+  }
+  editingId = p ? p.id : null;
+  const form = $('#form-panel');
+  form.reset();
+  const gid = p ? p.gameId : gameId || (gameById(cfg.selectedGame) ? cfg.selectedGame : cfg.games[0].id);
+  fillGameSelect(gid);
+  $('#game-field').hidden = !!p;
+  form.pname.value = p ? p.name : nextAccountName(gid);
+  const color = p ? p.color : COLORS[accountsOf(gid).length % COLORS.length];
+  const radio = form.querySelector(`input[name="color"][value="${color}"]`) || form.querySelector('input[name="color"]');
+  radio.checked = true;
+
+  $('#dlg-panel-title').textContent = p ? 'Editar conta' : 'Nova conta';
+  $('#dlg-panel-ok').textContent = p ? 'Salvar' : 'Adicionar';
+  $('#dlg-panel-hint').textContent = p
+    ? 'O login salvo desta conta continua o mesmo.'
+    : 'O painel abre com uma sessão nova e vazia: faça o login da conta dentro dele.';
+  $('#dlg-panel').showModal();
+  form.pname.select();
+}
+
+$('#game-select').addEventListener('change', (e) => {
+  const form = $('#form-panel');
+  if (/^Conta \d+$/.test(form.pname.value)) form.pname.value = nextAccountName(e.target.value);
+});
+
+$('#form-panel').addEventListener('submit', (e) => {
+  const form = e.target;
+  const name = form.pname.value.trim() || 'Conta';
+  const color = (form.querySelector('input[name="color"]:checked') || {}).value || COLORS[0];
+
+  if (editingId) {
+    const v = views.get(editingId);
+    Object.assign(v.p, { name, color });
+    refreshHead(v);
+    save();
+    return;
+  }
+  const gameId = form.game.value;
+  const p = createAccount(gameId, name, color);
+  if (!p) return;
+  cfg.selectedGame = gameId;
+  maximizedId = null;
+  const list = visiblePanels();
+  cfg.page = Math.floor(list.indexOf(p) / perPageFor(list.length));
+  currentId = p.id;
+  layout();
+  save();
+});
+
+// ---------------------------------------------------------------------------
+// Diálogo de jogo (nome + endereço, uma vez só)
+// ---------------------------------------------------------------------------
+
+let editingGameId = null;
+
+function openGameDialog(g = null, focusField = 'gname') {
+  editingGameId = g ? g.id : null;
+  const form = $('#form-game');
+  form.reset();
+  form.gname.value = g ? g.name : '';
+  form.url.value = g ? g.url : '';
+  form.voteUrl.value = g && g.voteUrl ? g.voteUrl : '';
+  $('#dlg-game-title').textContent = g ? 'Editar jogo' : 'Adicionar jogo';
+  $('#dlg-game-ok').textContent = g ? 'Salvar' : 'Adicionar jogo';
+  $('#dlg-game-hint').textContent = g
+    ? 'O novo endereço vale para o botão "início" das contas deste jogo. Os logins continuam salvos.'
+    : 'Você cadastra o endereço uma vez só. Depois é só clicar no jogo para abrir contas.';
+  $('#dlg-game').showModal();
+  form[focusField].focus();
+}
+
+$('#form-game').addEventListener('submit', (e) => {
+  const form = e.target;
+  const url = normalizeUrl(form.url.value);
+  if (!url) {
+    e.preventDefault();
+    form.url.setCustomValidity('Digite um endereço válido, como https://exemplo.com');
+    form.url.reportValidity();
+    return;
+  }
+  const voteRaw = form.voteUrl.value.trim();
+  const voteUrl = voteRaw ? normalizeUrl(voteRaw) : '';
+  if (voteRaw && !voteUrl) {
+    e.preventDefault();
+    form.voteUrl.setCustomValidity('Digite um endereço válido, como https://site-de-votacao.com/...');
+    form.voteUrl.reportValidity();
+    return;
+  }
+  const name = form.gname.value.trim() || hostOf(url);
+  if (editingGameId) {
+    const g = gameById(editingGameId);
+    const oldUrl = g.url;
+    if (hostOf(oldUrl) !== hostOf(url)) delete g.icon;
+    Object.assign(g, { name, url, voteUrl });
+    for (const p of accountsOf(g.id)) if (p.url === oldUrl) p.url = url;
+  } else {
+    const dup = cfg.games.find((g) => normalizeUrl(g.url) === url);
+    if (dup) {
+      toast(`${dup.name} já está nos seus jogos.`);
+    } else {
+      cfg.games.push({ id: uid(), name, url, voteUrl, color: hashColor(name) });
+      toast(`${name} adicionado em "Meus jogos". Clique nele para abrir uma conta.`);
+    }
+  }
+  layout();
+  save();
+  if ($('#dlg-manage').open) renderManage();
+});
+$('#form-game').url.addEventListener('input', (e) => e.target.setCustomValidity(''));
+$('#form-game').voteUrl.addEventListener('input', (e) => e.target.setCustomValidity(''));
+
+// ---------------------------------------------------------------------------
+// Gerenciar jogos
+// ---------------------------------------------------------------------------
+
+function renderManage() {
+  const rows = cfg.games.map((g) => {
+    const row = document.createElement('div');
+    row.className = 'manage-row';
+    row.appendChild(gameIcon(g));
+    const info = document.createElement('div');
+    info.className = 'mi';
+    const n = accountsOf(g.id).length;
+    info.innerHTML = '<div class="n"></div><div class="u"></div>';
+    $('.n', info).textContent = `${g.name}${n ? `  ·  ${n} ${n === 1 ? 'conta' : 'contas'}` : ''}`;
+    $('.u', info).textContent = g.url;
+    row.appendChild(info);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'btn';
+    edit.textContent = 'Editar';
+    edit.addEventListener('click', () => openGameDialog(g));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn';
+    del.textContent = 'Remover';
+    del.addEventListener('click', () => removeGame(g));
+    row.append(edit, del);
+    return row;
+  });
+  $('#manage-list').replaceChildren(...rows);
+  if (!rows.length) $('#manage-list').textContent = 'Nenhum jogo cadastrado.';
+}
+
+async function removeGame(g) {
+  const accounts = accountsOf(g.id);
+  const r = await confirmBox({
+    title: `Remover ${g.name}?`,
+    message: accounts.length
+      ? `O jogo sai do catálogo e as ${accounts.length} contas abertas dele são fechadas.`
+      : 'O jogo sai do catálogo. Dá para cadastrar de novo quando quiser.',
+    ok: 'Remover',
+    danger: true,
+    checkbox: accounts.length ? 'Apagar também os logins salvos dessas contas' : null,
+    checked: true,
+  });
+  if (!r.ok) return;
+  for (const p of accounts) await closePanel(p, r.checked);
+  cfg.games = cfg.games.filter((x) => x.id !== g.id);
+  if (cfg.selectedGame === g.id) cfg.selectedGame = 'all';
+  layout();
+  save();
+  if ($('#dlg-manage').open) renderManage();
+}
+
+$('#btn-restore-defaults').addEventListener('click', () => {
+  let added = 0;
+  for (const d of DEFAULT_GAMES) {
+    if (!gameById(d.id)) { cfg.games.push({ ...d }); added += 1; }
+  }
+  toast(added ? `${added} jogo(s) padrão de volta.` : 'Todos os jogos padrão já estão no catálogo.');
+  layout();
+  save();
+  renderManage();
+});
+
+// ---------------------------------------------------------------------------
+// Remover e sair da conta
+// ---------------------------------------------------------------------------
+
+async function closePanel(p, clearData) {
+  closeLivesFor(p.id);
+  const v = views.get(p.id);
+  if (v) v.el.remove();
+  views.delete(p.id);
+  cfg.panels = cfg.panels.filter((x) => x.id !== p.id);
+  if (clearData) await api.clearData(p.partition);
+}
+
+async function removePanel(v) {
+  const r = await confirmBox({
+    title: `Remover "${v.p.name}"?`,
+    message: 'O painel desta conta é fechado.',
+    ok: 'Remover',
+    danger: true,
+    checkbox: 'Apagar também o login e os dados salvos desta conta',
+    checked: true,
+  });
+  if (!r.ok) return;
+  await closePanel(v.p, r.checked);
+  layout();
+  save();
+}
+
+async function logoutPanel(v) {
+  const r = await confirmBox({
+    title: `Sair da conta em "${v.p.name}"?`,
+    message: 'Apaga cookies, armazenamento e cache deste painel. Você vai precisar fazer login de novo. Os outros painéis não são afetados.',
+    ok: 'Limpar e recarregar',
+    danger: true,
+  });
+  if (!r.ok) return;
+  await api.clearData(v.p.partition);
+  if (v.ready) v.wv.loadURL(v.p.url);
+  toast('Dados do painel apagados.');
+}
+
+// ---------------------------------------------------------------------------
+// Menus suspensos
+// ---------------------------------------------------------------------------
+
+const popover = $('#popover');
+
+function openMenu(anchor, items) {
+  popover.innerHTML = '';
+  for (const it of items) {
+    if (it === '-') { popover.appendChild(document.createElement('hr')); continue; }
+    const b = document.createElement('button');
+    b.textContent = it.label;
+    if (it.danger) b.className = 'danger';
+    b.addEventListener('click', () => { closeMenu(); it.run(); });
+    popover.appendChild(b);
+  }
+  popover.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const w = popover.offsetWidth;
+  const h = popover.offsetHeight;
+  popover.style.left = `${Math.max(6, Math.min(r.right - w, innerWidth - w - 6))}px`;
+  popover.style.top = `${r.bottom + h + 4 > innerHeight ? Math.max(6, r.top - h - 4) : r.bottom + 4}px`;
+}
+
+function closeMenu() { popover.hidden = true; }
+
+document.addEventListener('mousedown', (e) => {
+  if (!popover.hidden && !popover.contains(e.target)) closeMenu();
+}, true);
+window.addEventListener('blur', closeMenu);
+
+function openPanelMenu(v, anchor) {
+  openMenu(anchor, [
+    { label: 'Renomear ou mudar a cor…', run: () => openPanelDialog(v.p) },
+    { label: 'Abrir outra conta deste jogo', run: () => quickAdd(v.p.gameId) },
+    { label: 'Mostrar lives desta conta', run: () => showLivesFor(v.p.id) },
+    { label: 'Abrir ferramentas do desenvolvedor (F12)', run: () => api.openDevTools(v.wcId) },
+    '-',
+    { label: 'Sair da conta (apagar login deste painel)…', danger: true, run: () => logoutPanel(v) },
+    { label: 'Remover conta…', danger: true, run: () => removePanel(v) },
+  ]);
+}
+
+function openGameMenu(g, anchor) {
+  openMenu(anchor, [
+    { label: `Abrir conta de ${g.name}`, run: () => quickAdd(g.id) },
+    { label: 'Editar jogo…', run: () => openGameDialog(g) },
+    '-',
+    { label: 'Remover jogo…', danger: true, run: () => removeGame(g) },
+  ]);
+}
+
+function setAllCpu(mode) {
+  for (const v of views.values()) {
+    v.p.cpu = mode;
+    applyMute(v);
+    applyCpu(v);
+  }
+  save();
+  toast({ normal: 'Todas as contas no modo normal.', eco: 'Modo eco ligado em todas.', frozen: 'Todas as contas pausadas.' }[mode]);
+}
+
+function reloadAll() {
+  for (const v of views.values()) reloadView(v);
+}
+
+function setGlobalMute(value) {
+  cfg.globalMuted = !!value;
+  applyAll();
+  refreshGlobalButtons();
+  save();
+}
+
+function refreshGlobalButtons() {
+  const b = $('#btn-mute-all');
+  b.innerHTML = cfg.globalMuted ? ICONS.muted : ICONS.volume;
+  b.classList.toggle('on', cfg.globalMuted);
+  b.title = cfg.globalMuted ? 'Desmutar tudo' : 'Mutar tudo';
+}
+
+function setCollapsed(value) {
+  cfg.sidebarCollapsed = !!value;
+  document.body.classList.toggle('collapsed', cfg.sidebarCollapsed);
+  const b = $('#btn-collapse');
+  b.innerHTML = cfg.sidebarCollapsed ? ICONS.right : ICONS.left;
+  b.title = cfg.sidebarCollapsed ? 'Abrir a barra lateral' : 'Recolher a barra lateral';
+}
+
+// ---------------------------------------------------------------------------
+// Diálogo de confirmação e configurações
+// ---------------------------------------------------------------------------
+
+function confirmBox({ title, message, ok = 'OK', danger = false, checkbox = null, checked = false }) {
+  return new Promise((resolve) => {
+    const dlg = $('#dlg-confirm');
+    $('#confirm-title').textContent = title;
+    $('#confirm-msg').textContent = message;
+    $('#confirm-check-row').hidden = !checkbox;
+    $('#confirm-check-label').textContent = checkbox || '';
+    $('#confirm-check').checked = checked;
+    const okBtn = $('#confirm-ok');
+    okBtn.textContent = ok;
+    okBtn.className = `btn ${danger ? 'danger' : 'primary'}`;
+    dlg.returnValue = '';
+    okBtn.value = 'ok';
+    dlg.addEventListener('close', () => {
+      resolve({ ok: dlg.returnValue === 'ok', checked: !!checkbox && $('#confirm-check').checked });
+    }, { once: true });
+    dlg.showModal();
+  });
+}
+
+const SETTINGS_BOOLS = ['closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
+
+function openSettings() {
+  const form = $('#form-settings');
+  for (const k of SETTINGS_BOOLS) form[k].checked = !!cfg.settings[k];
+  form.ecoRate.value = cfg.settings.ecoRate;
+  $('#eco-rate-label').textContent = `${cfg.settings.ecoRate}×`;
+  $('#dlg-settings').showModal();
+}
+
+$('#form-settings').ecoRate.addEventListener('input', (e) => {
+  $('#eco-rate-label').textContent = `${e.target.value}×`;
+});
+
+$('#form-settings').addEventListener('submit', async (e) => {
+  const form = e.target;
+  const before = cfg.settings.hardwareAcceleration;
+  const next = { ...cfg.settings, ecoRate: Number(form.ecoRate.value) };
+  for (const k of SETTINGS_BOOLS) next[k] = form[k].checked;
+  cfg.settings = next;
+  save();
+  applyAll();
+  if (before !== next.hardwareAcceleration) {
+    const r = await confirmBox({
+      title: 'Reiniciar o MultiIdle?',
+      message: 'A mudança na aceleração de hardware só vale depois de reiniciar. Os logins continuam salvos.',
+      ok: 'Reiniciar agora',
+    });
+    if (r.ok) api.relaunch();
+  }
+});
+
+for (const btn of document.querySelectorAll('[data-close]')) {
+  btn.addEventListener('click', () => btn.closest('dialog').close());
+}
+
+// ---------------------------------------------------------------------------
+// Uso de CPU e memória
+// ---------------------------------------------------------------------------
+
+async function pollMetrics() {
+  if (appHidden) return;
+  const m = await api.metrics().catch(() => null);
+  if (!m) return;
+  for (const v of views.values()) {
+    const s = $('.stats', v.el);
+    const d = v.wcId != null ? m.byWc[v.wcId] : null;
+    s.textContent = d ? `${d.cpu.toFixed(1)}% · ${d.memMB} MB` : '';
+  }
+  const mem = m.total.memMB >= 1024 ? `${(m.total.memMB / 1024).toFixed(1)} GB` : `${m.total.memMB} MB`;
+  $('#metrics-total').textContent = `CPU ${m.total.cpu.toFixed(1)}% · RAM ${mem}`;
+}
+
+// ---------------------------------------------------------------------------
+// Início: carrega a config, semeia o catálogo e migra contas antigas
+// ---------------------------------------------------------------------------
+
+function sanitizeGame(g) {
+  const url = normalizeUrl(g.url);
+  if (!url) return null;
+  return {
+    id: String(g.id || uid()),
+    name: String(g.name || hostOf(url)).slice(0, 40),
+    url,
+    color: /^#[0-9a-f]{6}$/i.test(g.color || '') ? g.color : hashColor(g.name || url),
+    voteUrl: normalizeUrl(g.voteUrl) || '',
+    liveChannels: sanitizeChannels(g.liveChannels),
+    livesGap: Number(g.livesGap) > 0 ? Number(g.livesGap) : 10,
+    ...(typeof g.icon === 'string' && /^https:\/\//i.test(g.icon) ? { icon: g.icon } : {}),
+  };
+}
+
+function sanitizePanel(p) {
+  const id = String(p.id || uid());
+  return {
+    id,
+    gameId: p.gameId ? String(p.gameId) : null,
+    name: String(p.name || 'Conta'),
+    url: normalizeUrl(p.url) || 'https://example.com/',
+    color: COLORS.includes(p.color) ? p.color : COLORS[0],
+    partition: /^persist:painel-[\w-]+$/.test(p.partition || '') ? p.partition : `persist:painel-${id}`,
+    muted: !!p.muted,
+    zoom: Number(p.zoom) > 0 ? Number(p.zoom) : 1,
+    cpu: ['normal', 'eco', 'frozen'].includes(p.cpu) ? p.cpu : 'normal',
+    lives: sanitizeLives(p.lives),
+  };
+}
+
+// Contas criadas antes do catálogo: liga cada uma ao jogo do mesmo site
+// (ou cadastra o site como jogo).
+function attachGame(p) {
+  if (p.gameId && gameById(p.gameId)) return;
+  const host = hostOf(p.url);
+  let g = cfg.games.find((x) => hostOf(x.url) === host);
+  if (!g) {
+    g = { id: uid(), name: host || 'Jogo', url: p.url, color: hashColor(host) };
+    cfg.games.push(g);
+  }
+  p.gameId = g.id;
+}
+
+async function init() {
+  cfg = await api.getConfig();
+  cfg.games = (cfg.games || []).map(sanitizeGame).filter(Boolean);
+  if (!cfg.gamesSeeded) {
+    for (const d of DEFAULT_GAMES) if (!gameById(d.id)) cfg.games.push({ ...d });
+    cfg.gamesSeeded = true;
+  }
+  cfg.panels = cfg.panels.map(sanitizePanel);
+  cfg.panels.forEach(attachGame);
+  if (cfg.selectedGame !== 'all' && !gameById(cfg.selectedGame)) cfg.selectedGame = 'all';
+  cfg.layout = { auto: cfg.layout.auto !== false, cols: cfg.layout.cols || 2, rows: cfg.layout.rows || 2 };
+  if (!LAYOUTS.some(([c, r]) => c === cfg.layout.cols && r === cfg.layout.rows)) Object.assign(cfg.layout, { cols: 2, rows: 2 });
+
+  const sel = $('#layout-select');
+  const auto = document.createElement('option');
+  auto.value = 'auto';
+  auto.textContent = 'Automático';
+  sel.appendChild(auto);
+  for (const [c, r] of LAYOUTS) {
+    const o = document.createElement('option');
+    o.value = `${c}x${r}`;
+    o.textContent = `${c} × ${r}  (${c * r})`;
+    sel.appendChild(o);
+  }
+  sel.addEventListener('change', () => {
+    if (sel.value === 'auto') {
+      cfg.layout.auto = true;
+    } else {
+      const [c, r] = sel.value.split('x').map(Number);
+      cfg.layout = { auto: false, cols: c, rows: r };
+    }
+    maximizedId = null;
+    layout();
+    save();
+  });
+
+  $('#page-prev').innerHTML = ICONS.back;
+  $('#page-next').innerHTML = ICONS.next;
+  $('#btn-settings').innerHTML = ICONS.gear;
+  $('#btn-tray').innerHTML = ICONS.tray;
+  $('#page-prev').addEventListener('click', () => goPage(-1));
+  $('#page-next').addEventListener('click', () => goPage(1));
+  $('#btn-add').addEventListener('click', () => openPanelDialog());
+  $('#btn-add-game').addEventListener('click', () => openGameDialog());
+  $('#game-all .all-icon').innerHTML = ICONS.grid;
+  $('#btn-vote').addEventListener('click', (e) => openVote(e.currentTarget));
+  $('#btn-add-empty').addEventListener('click', () => {
+    if (gameById(cfg.selectedGame)) quickAdd(cfg.selectedGame); else openPanelDialog();
+  });
+  $('#game-all').addEventListener('click', () => selectGame('all'));
+  $('#btn-manage').addEventListener('click', () => { renderManage(); $('#dlg-manage').showModal(); });
+  $('#btn-collapse').addEventListener('click', () => { setCollapsed(!cfg.sidebarCollapsed); save(); });
+  $('#btn-settings').addEventListener('click', openSettings);
+  $('#btn-tray').addEventListener('click', () => api.hideToTray());
+  $('#btn-mute-all').addEventListener('click', () => setGlobalMute(!cfg.globalMuted));
+  $('#btn-all').addEventListener('click', (e) => openMenu(e.currentTarget, [
+    { label: 'Recarregar todas', run: reloadAll },
+    '-',
+    { label: 'Modo eco em todas', run: () => setAllCpu('eco') },
+    { label: 'Pausar todas', run: () => setAllCpu('frozen') },
+    { label: 'Voltar todas ao normal', run: () => setAllCpu('normal') },
+  ]));
+
+  buildColorRow();
+  setCollapsed(cfg.sidebarCollapsed);
+  refreshGlobalButtons();
+  for (const p of cfg.panels) createView(p);
+  layout();
+  save();
+
+  api.onTrayCommand(({ cmd, value }) => {
+    if (cmd === 'mute-all') setGlobalMute(value);
+    else if (cmd === 'cpu-all') setAllCpu(value);
+    else if (cmd === 'reload-all') reloadAll();
+  });
+  api.onVisibility(({ hidden }) => {
+    appHidden = hidden;
+    for (const v of views.values()) applyCpu(v);
+    if (!hidden) pollMetrics();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); openPanelDialog(); }
+    if (e.key === 'Escape' && maximizedId && !document.querySelector('dialog[open]')) toggleMaximize(maximizedId);
+    if (e.ctrlKey && e.key === 'PageDown') goPage(1);
+    if (e.ctrlKey && e.key === 'PageUp') goPage(-1);
+  });
+
+  setInterval(pollMetrics, 2500);
+  pollMetrics();
+  startLives();
+}
+
+// Espera o lives.js carregar antes de iniciar.
+window.addEventListener('DOMContentLoaded', init);

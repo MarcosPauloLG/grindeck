@@ -1,0 +1,719 @@
+'use strict';
+
+/* global cfg, api, $, gameById, accountsOf, save, toast, ICONS */
+
+// ---------------------------------------------------------------------------
+// Lives da Twitch e da Kick
+//
+// Para cada conta com lives ligadas, abre (escondido, mudo e leve) os primeiros
+// canais da lista do jogo que estiverem ao vivo. Quando uma live acaba, abre o
+// próximo da lista. Na Twitch coleta o baú de bônus e resgata o prêmio de
+// pontos escolhido quando há pontos suficientes. Tudo com o login da própria
+// conta (a mesma sessão do painel do jogo).
+// ---------------------------------------------------------------------------
+
+const SITES = ['twitch', 'kick'];
+const SITE_NAME = { twitch: 'Twitch', kick: 'Kick' };
+const STATUS_EVERY = 2 * 60 * 1000; // quem está ao vivo
+const POINTS_EVERY = { twitch: 60 * 1000, kick: 60 * 1000 }; // baú e saldo
+const RETRY_AFTER_FAIL = 30 * 60 * 1000; // resgate que deu erro
+const FIRST_TICK = 40 * 1000;
+
+const liveViews = new Map(); // `${panelId}|${site}|${canal}` -> live aberta
+let liveStatus = { twitch: {}, kick: {} };
+let livesShownFor = null;
+let refreshing = false;
+const redeemLocks = new Set();
+const recentLog = [];
+
+// ---------------------------------------------------------------------------
+// Dados
+// ---------------------------------------------------------------------------
+
+function normChannel(s) {
+  return String(s || '').trim().toLowerCase()
+    .replace(/^https?:\/\/(www\.)?(twitch\.tv|kick\.com|player\.kick\.com)\//, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^@/, '')
+    .replace(/[^a-z0-9_-]/g, '');
+}
+
+function cleanList(list) {
+  const arr = Array.isArray(list) ? list : String(list || '').split(/[\s,;]+/);
+  return [...new Set(arr.map(normChannel).filter((c) => c.length >= 2))].slice(0, 50);
+}
+
+function sanitizeChannels(obj) {
+  const o = obj || {};
+  return { twitch: cleanList(o.twitch), kick: cleanList(o.kick) };
+}
+
+function sanitizeLives(l) {
+  const o = l || {};
+  const num = (v, d) => {
+    const x = parseInt(v, 10);
+    return Number.isFinite(x) ? Math.min(Math.max(x, 0), 5) : d;
+  };
+  return {
+    on: !!o.on,
+    twitch: num(o.twitch, 2),
+    kick: num(o.kick, 2),
+    chest: o.chest !== false,
+    rewardTwitch: String(o.rewardTwitch || '').slice(0, 200),
+    rewardKick: String(o.rewardKick || '').slice(0, 200),
+    loginFrom: typeof o.loginFrom === 'string' ? o.loginFrom.slice(0, 64) : '',
+    lastRedeem: { twitch: Number((o.lastRedeem || {}).twitch) || 0, kick: Number((o.lastRedeem || {}).kick) || 0 },
+  };
+}
+
+// Login da Twitch/Kick: o da própria conta ou o de outra conta escolhida
+// (quem usa o mesmo e-mail em vários jogos entra uma vez só).
+function loginSource(p) {
+  let cur = p;
+  for (let i = 0; i < 5; i++) {
+    const from = cur.lives && cur.lives.loginFrom;
+    const next = from && from !== cur.id ? cfg.panels.find((x) => x.id === from) : null;
+    if (!next || next === p) break;
+    cur = next;
+  }
+  return cur;
+}
+const livesPartition = (p) => loginSource(p).partition;
+const accountLabel = (p) => { const g = gameById(p.gameId); return g ? `${g.name} · ${p.name}` : p.name; };
+
+// Bônus de 1 hora de cada jogo (nomes como aparecem nas recompensas da Twitch e da Kick).
+// O primeiro de cada lista é o preferido (XP).
+const BONUS_1H = {
+  pokeafk: ['pokeAFK +10% XP · 1h', 'pokeAFK +10% Drop · 1h', 'pokeAFK +10% Captura · 1h'],
+  pokeidle: ['Bônus +15% XP PokeIdle', 'Bônus de +15% Capture Boost', 'Bônus de +15% Shiny Boost'],
+};
+const bonusListOf = (g) => (g && (BONUS_1H[g.id] || BONUS_1H[Object.keys(BONUS_1H).find((k) => (g.url || '').includes(k))])) || [];
+
+// Escolha da recompensa pelo nome, usada dentro da página da live.
+// Nome igual vale primeiro; "contém" só vale se a sobra não for outra duração
+// ("Bônus +15% XP PokeIdle" não pode pegar "Bônus +15% XP PokeIdle (5h)").
+// Pontuação não conta: "XP - 1h" é o mesmo que "XP · 1h".
+const MATCH_SRC = `
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9%+]+/g, ' ').trim();
+  const pickReward = (cards, titles) => {
+    for (const t of titles) {
+      const nt = norm(t); if (!nt) continue;
+      let c = cards.find((x) => norm(x.name) === nt);
+      if (!c) c = cards.find((x) => { const nn = norm(x.name); return nn.includes(nt) && !/\\b\\d+ ?h\\b/.test(nn.replace(nt, ' ')); });
+      if (c) return { c, t };
+    }
+    return null;
+  };`;
+
+const titlesOf = (text) => String(text || '').split('|').map((s) => s.trim()).filter(Boolean);
+const liveKey = (panelId, site, channel) => `${panelId}|${site}|${channel}`;
+const liveUrl = (site, channel) => (site === 'twitch' ? `https://www.twitch.tv/${channel}` : `https://kick.com/${channel}`);
+
+// Roda um script na live sem nunca ficar preso esperando a página.
+function runIn(lv, code, ms = 20000) {
+  if (!lv.ready || lv.wcId == null) return Promise.reject(new Error('a live ainda está abrindo'));
+  return Promise.race([
+    api.livesExec(lv.wcId, code),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('a página não respondeu')), ms)),
+  ]);
+}
+
+function log(line) {
+  const stamp = new Date().toLocaleTimeString('pt-BR');
+  recentLog.unshift(`${stamp}  ${line}`);
+  recentLog.length = Math.min(recentLog.length, 300);
+  api.livesLog(line);
+}
+
+function parsePoints(text) {
+  if (!text) return null;
+  let s = String(text).toLowerCase().replace(/\s/g, '');
+  const m = s.match(/[\d.,]+(mil|mi|k|m)?/);
+  if (!m) return null;
+  s = m[0];
+  let mult = 1;
+  if (/mil$|k$/.test(s)) { mult = 1000; s = s.replace(/mil$|k$/, ''); } else if (/mi$|m$/.test(s)) { mult = 1e6; s = s.replace(/mi$|m$/, ''); }
+  // "1,2 mil" / "1.2K" têm decimal; "1.250" / "1,250" são milhar
+  s = mult > 1 ? s.replace(',', '.') : s.replace(/[.,]/g, '');
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? Math.round(n * mult) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Scripts que rodam dentro da página da live
+// ---------------------------------------------------------------------------
+
+// Estado da live na Twitch: login, vídeo rodando, saldo e baú.
+const TWITCH_STATE = (claimChest) => `(() => {
+  const out = { loggedIn: document.querySelector('[data-a-target="login-button"]') ? false : (document.querySelector('[data-a-target="user-menu-toggle"]') ? true : null), points: false, claimed: false, balanceText: '', playing: false };
+  for (const sel of ['[data-a-target="content-classification-gate-overlay-start-watching-button"]', '[data-a-target="player-overlay-mature-accept"]']) {
+    const b = document.querySelector(sel); if (b) b.click();
+  }
+  const v = document.querySelector('video');
+  if (v) { v.muted = true; if (v.paused) v.play().catch(() => {}); out.playing = !v.paused; }
+  const s = document.querySelector('[data-test-selector="community-points-summary"]');
+  if (s) {
+    out.points = true;
+    if (${claimChest ? 'true' : 'false'}) {
+      const icon = s.querySelector('.claimable-bonus__icon');
+      const btn = icon ? icon.closest('button')
+        : [...s.querySelectorAll('button')].find((b) => /b[ôo]nus|claim/i.test(b.getAttribute('aria-label') || ''));
+      if (btn) { btn.click(); out.claimed = true; }
+    }
+    const bal = s.querySelector('[data-test-selector="copo-balance-string"], [data-test-selector="balance-string"]');
+    out.balanceText = bal && out.loggedIn !== false ? bal.textContent.trim() : '';
+  }
+  return out;
+})()`;
+
+// Resgata o primeiro prêmio da lista que estiver disponível.
+// Na janela "Power-ups e recompensas" cada cartão tem o nome e um botão com o preço.
+// dry = true só procura e confere o preço, sem clicar.
+const TWITCH_REDEEM = (titles, dry) => `(async (titles, dry) => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, t = 6000) => { const end = Date.now() + t; while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(200); } return null; };
+${MATCH_SRC}
+  const num = (s) => { const t = String(s || '').trim().toLowerCase(); const m = t.match(/^([\\d.,]+)\\s*(mil|k)?$/); if (!m) return null; return m[2] ? Math.round(parseFloat(m[1].replace(',', '.')) * 1000) : Number(m[1].replace(/[.,]/g, '')); };
+  const summary = document.querySelector('[data-test-selector="community-points-summary"]');
+  if (!summary) return { ok: false, reason: 'canal sem pontos do canal (ou sem login)' };
+  const balEl = summary.querySelector('[data-test-selector="copo-balance-string"]');
+  const balance = balEl ? num(balEl.textContent.trim()) : null;
+  const opener = [...summary.querySelectorAll('button')].find((b) => !b.querySelector('.claimable-bonus__icon') && !/b[ôo]nus|claim/i.test(b.getAttribute('aria-label') || '')) || summary.querySelector('button');
+  const tabSel = '[data-a-target="reward-filter-rewards"]';
+  const popup = () => { const t = document.querySelector(tabSel); if (!t) return null; let e = t; for (let i = 0; i < 10 && e; i++, e = e.parentElement) if (e.querySelector('button[aria-label="Fechar"], button[aria-label="Close"]')) return e; return null; };
+  const close = () => { const d = [...document.querySelectorAll('[role="dialog"]')].find((e) => e.getBoundingClientRect().width > 0); const p = popup() || d; const x = p && p.querySelector('button[aria-label="Fechar"], button[aria-label="Close"]'); if (x) x.click(); };
+  if (!popup()) opener.click();
+  const box = await waitFor(popup);
+  if (!box) return { ok: false, reason: 'a janela de recompensas não abriu' };
+  document.querySelector(tabSel).click();
+  await sleep(1200);
+  const cards = [...box.querySelectorAll('button')].filter((b) => num((b.innerText || '').trim()) != null && !b.closest('[data-test-selector="community-points-summary"]'))
+    .map((b) => { const card = b.parentElement; const img = card.querySelector('img'); const cost = num(b.innerText.trim()); return { b, cost, name: ((img && img.alt) || card.innerText.replace(b.innerText, '')).replace(/\\s+/g, ' ').trim() }; });
+  const found = pickReward(cards, titles);
+  const pick = found && found.c; const title = found && found.t;
+  if (!pick) { const seen = cards.map((c) => c.name + ' (' + c.cost + ')').slice(0, 25); close(); return { ok: false, reason: 'prêmio não encontrado', seen }; }
+  const info = { title, name: pick.name, cost: pick.cost, balance };
+  if (pick.b.disabled || pick.b.getAttribute('aria-disabled') === 'true') { close(); return { ok: false, reason: 'prêmio pausado ou em espera', wait: true, ...info }; }
+  if (balance != null && pick.cost > balance) { close(); return { ok: false, reason: 'pontos insuficientes (' + balance + ' de ' + pick.cost + ')', wait: true, ...info }; }
+  if (dry) { close(); return { ok: false, dry: true, reason: 'ensaio: encontrado e dá para pagar', wait: true, ...info }; }
+  // Ao clicar no cartão abre uma janelinha (role=dialog) com o nome do bônus;
+  // o botão de confirmar mostra o preço ("300", ou "300 Saldo necessário" se faltar ponto).
+  pick.b.click();
+  const dlg = await waitFor(() => [...document.querySelectorAll('[role="dialog"]')].find((d) => d.getBoundingClientRect().width > 0 && norm(d.innerText).includes(norm(pick.name))), 6000);
+  if (!dlg) { close(); return { ok: false, reason: 'a tela de confirmar não abriu', ...info }; }
+  if (dlg.querySelector('textarea, input[type="text"]')) { close(); return { ok: false, reason: 'esse prêmio pede um texto; escolha outro', ...info }; }
+  const lead = (s) => num(String(s || '').trim().split(/\\s+/)[0]);
+  const isConfirm = (b) => b.getBoundingClientRect().width > 0 && !b.getAttribute('aria-label') && (lead(b.innerText) === pick.cost || /^(resgatar|redeem)/i.test((b.innerText || '').trim()));
+  const confirm = await waitFor(() => [...dlg.querySelectorAll('button')].find(isConfirm), 5000);
+  if (!confirm) { const seen = [...dlg.querySelectorAll('button')].map((b) => (b.innerText || b.getAttribute('aria-label') || '').trim()).filter(Boolean).slice(0, 15); close(); return { ok: false, reason: 'o botão de confirmar não apareceu', seen, ...info }; }
+  if (confirm.disabled || confirm.getAttribute('aria-disabled') === 'true' || /saldo necess|insuficiente|not enough/i.test(confirm.innerText || '')) { close(); return { ok: false, reason: 'confirmação bloqueada (pontos ou espera)', wait: true, ...info }; }
+  const label = (confirm.innerText || '').trim();
+  confirm.click();
+  await sleep(2500);
+  const after = norm((popup() || document.body).innerText).slice(0, 3000);
+  const balAfter = balEl ? num(balEl.textContent.trim()) : null;
+  close();
+  return { ok: true, label, confirmed: /resgatad|redeemed|sucesso|aproveite|enjoy/.test(after) || (balance != null && balAfter != null && balAfter < balance), balAfter, ...info };
+})(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'})`;
+
+// Kick: o saldo fica no botão "channel-points-button" (embaixo do chat). Ele abre
+// o painel "Pontos do canal": cada recompensa é um botão com o preço e um <p title="nome">.
+// Ao lado existe o botão de KICKs (moeda paga): nunca é tocado.
+const KICK_FIND = `
+  const kNum = (s) => { const t = String(s || '').trim().toLowerCase(); const m = t.match(/^([\\d.,]+)\\s*(mil|k)?$/); if (!m) return null; return m[2] ? Math.round(parseFloat(m[1].replace(',', '.')) * 1000) : Number(m[1].replace(/[.,]/g, '')); };
+  const kLogged = () => (document.querySelector('[data-testid="login"]') ? false : (document.querySelector('video') ? true : null));
+  const kPointsBtn = () => document.querySelector('[data-testid="channel-points-button"]');`;
+
+const KICK_STATE = () => `(() => { ${KICK_FIND}
+  const v = document.querySelector('video');
+  if (v) { v.muted = true; if (v.paused) v.play().catch(() => {}); }
+  const b = kPointsBtn();
+  return { playing: !!v && !v.paused, loggedIn: kLogged(), points: !!b, balanceText: b ? b.innerText.trim() : '' };
+})()`;
+
+const KICK_REDEEM = (titles, dry) => `(async (titles, dry) => { ${KICK_FIND} ${MATCH_SRC}
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, t = 6000) => { const end = Date.now() + t; while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(200); } return null; };
+  // Medido: o botão de pontos aparece de 6 a 32 s depois de abrir a live; espera até 45 s.
+  const opener = await waitFor(kPointsBtn, 45000);
+  if (!opener) return { ok: false, reason: 'canal sem pontos do canal (ou sem login)' };
+  const balance = kNum(opener.innerText);
+  // Raiz do painel aberto (lista "Pontos do canal" ou a tela "Resgate sua recompensa")
+  const root = (rx) => { const h = [...document.querySelectorAll('h1,h2,h3,h4')].find((e) => rx.test(e.textContent.trim()) && e.getBoundingClientRect().width > 0); if (!h) return null; let e = h; for (let i = 0; i < 6 && e.parentElement; i++) { e = e.parentElement; if (e.querySelectorAll('button').length >= 2) return e; } return e; };
+  const listRoot = () => root(/^(pontos do canal|channel points)$/i);
+  const isOpen = () => opener.getAttribute('data-state') === 'open' || !!listRoot();
+  const close = () => { if (isOpen()) opener.click(); };
+  // Medido: os cartões chegam 1 a 3 s depois do clique, mas com a página ainda montando o
+  // clique pode ser ignorado. Então espera abrir: clica, confere a cada 4 s e clica de novo
+  // se continuar fechado, por até 70 s.
+  let box = null;
+  const until = Date.now() + 70000;
+  while (!box && Date.now() < until) {
+    const b = kPointsBtn();
+    if (b && b.getAttribute('data-state') !== 'open' && !listRoot()) b.click();
+    box = await waitFor(() => { const r = listRoot(); return r && r.querySelector('button p[title]') ? r : null; }, 4000);
+  }
+  if (!box) { close(); return { ok: false, reason: 'o painel de pontos não abriu' }; }
+  const cards = [...box.querySelectorAll('button')].filter((b) => b.querySelector('p[title]')).map((b) => {
+    const costEl = [...b.querySelectorAll('*')].find((x) => x.childElementCount === 0 && kNum(x.textContent) != null);
+    return { el: b, name: b.querySelector('p[title]').getAttribute('title'), cost: costEl ? kNum(costEl.textContent) : null, disabled: b.disabled || b.getAttribute('aria-disabled') === 'true' };
+  });
+  const found = pickReward(cards, titles);
+  if (!found) { const seen = cards.map((x) => x.name + ' (' + x.cost + ')').slice(0, 25); close(); return { ok: false, reason: 'prêmio não encontrado', seen }; }
+  const pick = found.c;
+  const info = { title: found.t, name: pick.name, cost: pick.cost, balance };
+  if (pick.disabled) { close(); return { ok: false, reason: 'prêmio pausado ou em espera', wait: true, ...info }; }
+  if (balance != null && pick.cost != null && pick.cost > balance) { close(); return { ok: false, reason: 'pontos insuficientes (' + balance + ' de ' + pick.cost + ')', wait: true, ...info }; }
+  if (dry) { close(); return { ok: false, dry: true, reason: 'ensaio: encontrado e dá para pagar', wait: true, ...info }; }
+  // Ao clicar no cartão aparece o nome do bônus (h4 title="nome") e o botão "Resgatar".
+  pick.el.click();
+  const okBtn = (b) => b.getBoundingClientRect().width > 0 && !/kick/i.test(b.innerText || '') && !/gift|kick/i.test(b.getAttribute('data-testid') || '') && /^(resgatar|redeem)$/i.test((b.innerText || '').trim());
+  const confirmRoot = await waitFor(() => {
+    const h = [...document.querySelectorAll('h1,h2,h3,h4,h5')].find((e) => e.getAttribute('title') === pick.name && e.getBoundingClientRect().width > 0 && !e.closest('button'));
+    if (!h) return null;
+    let e = h; for (let i = 0; i < 8 && e.parentElement; i++) { e = e.parentElement; if ([...e.querySelectorAll('button')].some(okBtn)) return e; }
+    return null;
+  }, 6000);
+  if (!confirmRoot) { close(); return { ok: false, reason: 'a tela de confirmar não abriu', ...info }; }
+  if (confirmRoot.querySelector('textarea, input[type="text"]')) { close(); return { ok: false, reason: 'esse prêmio pede um texto; escolha outro', ...info }; }
+  const confirm = await waitFor(() => [...confirmRoot.querySelectorAll('button')].find(okBtn), 4000);
+  if (!confirm) { const seen = [...confirmRoot.querySelectorAll('button')].map((b) => (b.innerText || b.getAttribute('aria-label') || '').trim()).filter(Boolean).slice(0, 15); close(); return { ok: false, reason: 'o botão de confirmar não apareceu', seen, ...info }; }
+  if (confirm.disabled || confirm.getAttribute('aria-disabled') === 'true') { close(); return { ok: false, reason: 'confirmação bloqueada (pontos ou espera)', wait: true, ...info }; }
+  const label = (confirm.innerText || '').trim();
+  confirm.click();
+  await sleep(3000);
+  const balAfter = kNum(opener.innerText);
+  const after = norm(document.body.innerText).slice(0, 20000);
+  close();
+  return { ok: true, label, confirmed: (balance != null && balAfter != null && balAfter < balance) || /resgatad|redeemed|sucesso/.test(after), balAfter, ...info };
+})(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'})`;
+
+// Twitch: vídeo na menor qualidade e mudo, gravado no próprio site.
+const TWITCH_PREPARE = `(() => {
+  let changed = false;
+  const set = (k, v) => { if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); changed = true; } };
+  set('video-quality', '{"default":"160p30"}');
+  set('video-muted', '{"default":true}');
+  set('volume', '0');
+  return changed;
+})()`;
+
+// ---------------------------------------------------------------------------
+// Abrir, fechar e acompanhar lives
+// ---------------------------------------------------------------------------
+
+function openLive(p, site, channel) {
+  const key = liveKey(p.id, site, channel);
+  const el = document.createElement('div');
+  el.className = 'live';
+  el.dataset.panel = p.id;
+  el.innerHTML = `<div class="live-cap"><span class="site ${site}">${SITE_NAME[site]}</span><b class="ch"></b><span class="info"></span></div>`;
+  $('.ch', el).textContent = channel;
+  const wv = document.createElement('webview');
+  wv.setAttribute('partition', livesPartition(p));
+  wv.setAttribute('src', liveUrl(site, channel));
+  el.appendChild(wv);
+  $('#lives-body').appendChild(el);
+
+  const lv = {
+    key, p, site, channel, el, wv,
+    ready: false, wcId: null, prepared: false, busy: false,
+    loggedIn: null, points: null, balance: null, balanceText: '', playing: false,
+    lastChest: 0, note: 'abrindo…', blockedUntil: 0, timer: null,
+  };
+  liveViews.set(key, lv);
+
+  wv.addEventListener('dom-ready', async () => {
+    if (!lv.ready) { lv.ready = true; lv.wcId = wv.getWebContentsId(); }
+    wv.setAudioMuted(true);
+    // Sem limite de CPU nas lives: com ele a Twitch para de contar o tempo assistido
+    // (e a live já gasta menos de 1% de CPU na menor qualidade).
+    if (site === 'twitch' && !lv.prepared) {
+      lv.prepared = true;
+      const changed = await runIn(lv, TWITCH_PREPARE, 10000).catch(() => false);
+      if (changed) wv.reload();
+    }
+  });
+  wv.addEventListener('render-process-gone', () => {
+    lv.note = 'a página travou; recarregando';
+    renderLive(lv);
+    setTimeout(() => { if (liveViews.has(key)) wv.reload(); }, 5000);
+  });
+
+  lv.timer = setInterval(() => pointsTick(lv), POINTS_EVERY[site]);
+  setTimeout(() => pointsTick(lv), FIRST_TICK);
+  log(`${p.name}: abriu a live de ${channel} (${SITE_NAME[site]})`);
+  applyShownFilter();
+  renderLive(lv);
+  return lv;
+}
+
+function closeLive(lv, why) {
+  clearInterval(lv.timer);
+  lv.el.remove();
+  liveViews.delete(lv.key);
+  if (why) log(`${lv.p.name}: fechou a live de ${lv.channel} (${SITE_NAME[lv.site]}): ${why}`);
+}
+
+function closeLivesFor(panelId) {
+  for (const lv of [...liveViews.values()]) if (lv.p.id === panelId) closeLive(lv, 'conta removida');
+  renderLivesUi();
+}
+
+async function refreshLives() {
+  if (refreshing || !cfg) return;
+  refreshing = true;
+  try {
+    const want = { twitch: new Set(), kick: new Set() };
+    for (const p of cfg.panels) {
+      const g = gameById(p.gameId);
+      if (!p.lives || !p.lives.on || !g) continue;
+      for (const site of SITES) if (p.lives[site] > 0) g.liveChannels[site].forEach((c) => want[site].add(c));
+    }
+    if (want.twitch.size || want.kick.size) {
+      const st = await api.livesStatus({ twitch: [...want.twitch], kick: [...want.kick] }).catch(() => null);
+      if (st) liveStatus = st;
+    }
+
+    const keep = new Set();
+    for (const p of cfg.panels) {
+      const g = gameById(p.gameId);
+      if (!p.lives || !p.lives.on || !g) continue;
+      for (const site of SITES) {
+        const isOn = (c) => liveStatus[site][c] === true
+          || (liveStatus[site][c] == null && liveViews.has(liveKey(p.id, site, c))); // sem resposta: mantém
+        g.liveChannels[site].filter(isOn).slice(0, p.lives[site]).forEach((c) => keep.add(liveKey(p.id, site, c)));
+      }
+    }
+    for (const lv of [...liveViews.values()]) {
+      if (!keep.has(lv.key)) {
+        const off = liveStatus[lv.site][lv.channel] === false;
+        closeLive(lv, off ? 'a live acabou' : 'saiu da lista ou passou do limite');
+      }
+    }
+    for (const key of keep) {
+      if (liveViews.has(key)) continue;
+      const [panelId, site, channel] = key.split('|');
+      const p = cfg.panels.find((x) => x.id === panelId);
+      if (p) openLive(p, site, channel);
+    }
+  } finally {
+    refreshing = false;
+    renderLivesUi();
+  }
+}
+
+async function pointsTick(lv) {
+  if (!liveViews.has(lv.key) || lv.busy) return;
+  // Página ainda abrindo (a Kick pode passar de 40 s): tenta de novo logo, sem esperar a próxima rodada.
+  if (!lv.ready) {
+    if (!lv.retrySoon) lv.retrySoon = setTimeout(() => { lv.retrySoon = null; pointsTick(lv); }, 15000);
+    return;
+  }
+  lv.busy = true;
+  try {
+    const L = lv.p.lives;
+    if (lv.site === 'twitch') {
+      const s = await runIn(lv, TWITCH_STATE(L.chest));
+      lv.loggedIn = s.loggedIn;
+      lv.points = s.points;
+      lv.playing = s.playing;
+      lv.balanceText = s.balanceText;
+      lv.balance = parsePoints(s.balanceText);
+      if (s.claimed) {
+        lv.lastChest = Date.now();
+        log(`${lv.p.name}: coletou o baú em ${lv.channel} (Twitch)`);
+      }
+      if (s.loggedIn === null) lv.note = 'carregando';
+      else if (!s.loggedIn) lv.note = 'sem login: use "Entrar na Twitch"';
+      else if (!s.points) lv.note = 'sem pontos do canal aqui (ou carregando)';
+      else lv.note = '';
+      await maybeRedeem(lv);
+    } else {
+      const s = await runIn(lv, KICK_STATE());
+      lv.playing = s.playing;
+      lv.loggedIn = s.loggedIn;
+      lv.points = s.points;
+      lv.balanceText = s.balanceText;
+      lv.balance = parsePoints(s.balanceText);
+      if (s.loggedIn === null) lv.note = 'carregando';
+      else if (!s.loggedIn) lv.note = 'sem login: use "Entrar na Kick"';
+      else if (!s.playing) lv.note = 'vídeo parado';
+      else if (!s.points) lv.note = 'sem pontos do canal aqui (ou carregando)';
+      else lv.note = '';
+      await maybeRedeem(lv);
+    }
+  } catch (err) {
+    lv.note = `não consegui ler a página (${err.message})`;
+    console.warn('[lives]', lv.key, err);
+  } finally {
+    lv.busy = false;
+    renderLive(lv);
+    renderBadges();
+  }
+}
+
+async function maybeRedeem(lv) {
+  const L = lv.p.lives;
+  const titles = titlesOf(lv.site === 'twitch' ? L.rewardTwitch : L.rewardKick);
+  if (!titles.length || !lv.loggedIn || !lv.points) return;
+  const g = gameById(lv.p.gameId);
+  const gap = ((g && g.livesGap) || 10) * 60 * 1000;
+  const lock = `${lv.p.id}|${lv.site}`;
+  if (Date.now() - (L.lastRedeem[lv.site] || 0) < gap || Date.now() < lv.blockedUntil || redeemLocks.has(lock)) return;
+  // Sem pontos para o prêmio: só volta a abrir a janela quando o saldo alcançar o preço.
+  if (lv.needCost && lv.balance != null && lv.balance < lv.needCost) { lv.lastRedeemMsg = `juntando pontos (${lv.balance} de ${lv.needCost})`; return; }
+
+  redeemLocks.add(lock);
+  try {
+    const r = await runIn(lv, (lv.site === 'twitch' ? TWITCH_REDEEM : KICK_REDEEM)(titles), lv.site === 'kick' ? 150000 : 40000).catch((err) => ({ ok: false, reason: err.message }));
+    if (r && r.ok) {
+      L.lastRedeem[lv.site] = Date.now();
+      save();
+      lv.lastRedeemMsg = `resgatou "${r.title}" às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}`;
+      lv.needCost = 0;
+      log(`${lv.p.name}: RESGATOU "${r.name || r.title}" (${r.cost} pontos) em ${lv.channel} (${SITE_NAME[lv.site]})${r.confirmed ? '' : ' (sem confirmação na tela)'}`);
+      toast(`${lv.p.name}: resgatou "${r.name || r.title}" em ${lv.channel}`);
+    } else if (r) {
+      lv.lastRedeemMsg = r.reason;
+      lv.needCost = r.cost && r.balance != null && r.cost > r.balance ? r.cost : 0;
+      // Página ainda carregando (painel não abriu, página lenta): tenta de novo na próxima
+      // rodada, sem registrar. Só vira erro depois de 5 vezes seguidas.
+      const soft = /não abriu|não respondeu|ainda está abrindo|never sent|destroyed|navigat/i.test(r.reason || '');
+      lv.softFails = soft ? (lv.softFails || 0) + 1 : 0;
+      if (soft && lv.softFails < 5) { lv.lastRedeemMsg = 'carregando os pontos; tento de novo já já'; return; }
+      if (soft) lv.softFails = 0;
+      if (!r.wait) {
+        lv.blockedUntil = Date.now() + RETRY_AFTER_FAIL;
+        log(`${lv.p.name}: não resgatou em ${lv.channel}: ${r.reason}${r.seen ? `. Vi: ${r.seen.join(' / ')}` : ''}`);
+      }
+    }
+  } finally {
+    redeemLocks.delete(lock);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Interface: selo no painel, camada "Mostrar lives", configuração e registro
+// ---------------------------------------------------------------------------
+
+function livesOfPanel(panelId) {
+  return [...liveViews.values()].filter((lv) => lv.p.id === panelId);
+}
+
+function renderLive(lv) {
+  const parts = [];
+  if (lv.balanceText) parts.push(`${lv.balanceText} pontos`);
+  if (lv.lastChest) parts.push(`baú às ${new Date(lv.lastChest).toLocaleTimeString('pt-BR').slice(0, 5)}`);
+  if (lv.lastRedeemMsg) parts.push(lv.lastRedeemMsg);
+  if (lv.note) parts.push(lv.note);
+  const info = $('.info', lv.el);
+  info.textContent = parts.join(' · ');
+  lv.el.classList.toggle('warn', lv.loggedIn === false);
+}
+
+function renderBadges() {
+  if (typeof views === 'undefined') return;
+  for (const v of views.values()) {
+    const b = $('.lives-badge', v.el);
+    if (!b) continue;
+    const L = v.p.lives;
+    const mine = livesOfPanel(v.p.id);
+    b.hidden = !L || !L.on;
+    if (b.hidden) continue;
+    const noLogin = mine.some((lv) => lv.loggedIn === false);
+    b.innerHTML = `${ICONS.live}<span>${mine.length}</span>`;
+    b.classList.toggle('warn', noLogin);
+    b.title = mine.length
+      ? `Lives abertas: ${mine.map((lv) => `${lv.channel} (${SITE_NAME[lv.site]})`).join(', ')}${noLogin ? '\nAlguma live está sem login.' : ''}\nClique para ver.`
+      : 'Lives ligadas, mas nenhum canal da lista está ao vivo agora. Clique para ver.';
+  }
+}
+
+function applyShownFilter() {
+  const layer = $('#lives-layer');
+  layer.classList.toggle('shown', !!livesShownFor);
+  for (const lv of liveViews.values()) lv.el.classList.toggle('other', !!livesShownFor && lv.p.id !== livesShownFor);
+}
+
+function renderLayer() {
+  if (!livesShownFor) return;
+  const p = cfg.panels.find((x) => x.id === livesShownFor);
+  if (!p) { hideLives(); return; }
+  const g = gameById(p.gameId);
+  $('#lives-title').textContent = `Lives de ${p.name}${g ? ` (${g.name})` : ''}`;
+  const mine = livesOfPanel(p.id);
+  const src = loginSource(p);
+  $('#lives-sub').textContent = [mine.length ? `${mine.length} aberta(s)` : '', src !== p ? `login da Twitch/Kick de ${accountLabel(src)}` : ''].filter(Boolean).join(' · ');
+  const empty = $('#lives-empty');
+  empty.hidden = mine.length > 0;
+  if (!mine.length) {
+    const L = p.lives;
+    const total = g ? g.liveChannels.twitch.length + g.liveChannels.kick.length : 0;
+    empty.textContent = !L.on
+      ? 'As lives estão desligadas para esta conta. Ligue em "Lives" no topo (com o jogo selecionado).'
+      : !total
+        ? 'Nenhum canal cadastrado para este jogo. Cadastre em "Lives" no topo.'
+        : 'Nenhum canal da lista está ao vivo agora. O MultiIdle confere a cada 2 minutos.';
+  }
+}
+
+function renderLivesUi() {
+  renderBadges();
+  applyShownFilter();
+  renderLayer();
+  const sel = typeof gameById === 'function' && cfg ? gameById(cfg.selectedGame) : null;
+  const btn = $('#btn-lives');
+  if (sel && btn) {
+    const open = [...liveViews.values()].filter((lv) => lv.p.gameId === sel.id).length;
+    btn.innerHTML = `${ICONS.live}<span>Lives${open ? ` (${open})` : ''}</span>`;
+  }
+}
+
+function showLivesFor(panelId) {
+  livesShownFor = panelId;
+  renderLivesUi();
+}
+
+function hideLives() {
+  livesShownFor = null;
+  renderLivesUi();
+}
+
+// ---------- Configuração por jogo ----------
+
+// Campo do prêmio: lista com os bônus de 1h do jogo, "nenhum" e "Outro…" (texto livre).
+function rewardField(field, list, value) {
+  const box = document.createElement('div');
+  box.className = 'rw-field';
+  const sel = document.createElement('select');
+  sel.dataset.f = field;
+  const add = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; sel.appendChild(o); };
+  add('', '— nenhum —');
+  list.forEach((b, i) => add(b, i === 0 ? `${b}  ★` : b));
+  add('__outro', 'Outro (escrever o nome)…');
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.dataset.f = `${field}Text`;
+  input.placeholder = 'nome do prêmio; vários: A | B';
+  const known = !value || list.includes(value);
+  sel.value = known ? value : '__outro';
+  input.value = known ? '' : value;
+  input.hidden = sel.value !== '__outro';
+  sel.addEventListener('change', () => { input.hidden = sel.value !== '__outro'; if (!input.hidden) input.focus(); });
+  box.append(sel, input);
+  return box;
+}
+
+function rewardValue(tr, field) {
+  const sel = $(`select[data-f="${field}"]`, tr);
+  return sel.value === '__outro' ? $(`input[data-f="${field}Text"]`, tr).value.trim() : sel.value;
+}
+
+let livesCfgGame = null;
+
+function openLivesConfig(gameId) {
+  const g = gameById(gameId);
+  if (!g) return;
+  livesCfgGame = g.id;
+  const form = $('#form-lives');
+  $('#lives-dlg-title').textContent = `Lives de ${g.name}`;
+  form.twitch.value = g.liveChannels.twitch.join('\n');
+  form.kick.value = g.liveChannels.kick.join('\n');
+  form.gap.value = g.livesGap || 10;
+  const rows = accountsOf(g.id).map((p) => {
+    const L = p.lives;
+    const tr = document.createElement('tr');
+    tr.dataset.id = p.id;
+    tr.innerHTML = `
+      <td><input type="checkbox" data-f="on"></td>
+      <td class="acc"></td>
+      <td><input type="number" min="0" max="5" data-f="twitch"></td>
+      <td><input type="number" min="0" max="5" data-f="kick"></td>
+      <td><input type="checkbox" data-f="chest"></td>
+      <td class="rw" data-site="rewardTwitch"></td>
+      <td class="rw" data-site="rewardKick"></td>
+      <td><select data-f="loginFrom" class="login-from"></select></td>`;
+    $('.acc', tr).textContent = p.name;
+    const lf = $('[data-f="loginFrom"]', tr);
+    const addOpt = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; lf.appendChild(o); };
+    addOpt('', 'Próprio (desta conta)');
+    for (const other of cfg.panels) if (other.id !== p.id && other.gameId !== p.gameId) addOpt(other.id, `Igual a ${accountLabel(other)}`);
+    lf.value = [...lf.options].some((o) => o.value === L.loginFrom) ? L.loginFrom : '';
+    $('[data-f="on"]', tr).checked = L.on;
+    $('[data-f="twitch"]', tr).value = L.twitch;
+    $('[data-f="kick"]', tr).value = L.kick;
+    $('[data-f="chest"]', tr).checked = L.chest;
+    for (const f of ['rewardTwitch', 'rewardKick']) $(`td[data-site="${f}"]`, tr).appendChild(rewardField(f, bonusListOf(g), L[f]));
+    return tr;
+  });
+  $('#lives-accounts').replaceChildren(...rows);
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="8" class="muted">Este jogo ainda não tem contas abertas.</td>';
+    $('#lives-accounts').appendChild(tr);
+  }
+  $('#dlg-lives').showModal();
+}
+
+function startLives() {
+  $('#btn-lives').addEventListener('click', () => openLivesConfig(cfg.selectedGame));
+  $('#lives-close').addEventListener('click', hideLives);
+  $('#lives-login-twitch').addEventListener('click', () => {
+    const p = cfg.panels.find((x) => x.id === livesShownFor);
+    if (p) api.openWindow('https://www.twitch.tv/login', livesPartition(p));
+  });
+  $('#lives-login-kick').addEventListener('click', () => {
+    const p = cfg.panels.find((x) => x.id === livesShownFor);
+    if (p) api.openWindow('https://kick.com/', livesPartition(p));
+  });
+  $('#lives-check-now').addEventListener('click', async () => {
+    // Recarrega as lives desta conta (pega o login novo) e confere tudo.
+    for (const lv of livesOfPanel(livesShownFor)) { lv.blockedUntil = 0; if (lv.ready) lv.wv.reload(); }
+    await refreshLives();
+    setTimeout(() => livesOfPanel(livesShownFor).forEach(pointsTick), 12000);
+    toast('Conferindo as lives…');
+  });
+  $('#lives-open-log').addEventListener('click', async () => {
+    const text = await api.livesReadLog();
+    $('#lives-log-text').textContent = text || 'Nada registrado ainda.';
+    $('#dlg-lives-log').showModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && livesShownFor && !document.querySelector('dialog[open]')) hideLives();
+  });
+
+  $('#form-lives').addEventListener('submit', () => {
+    const g = gameById(livesCfgGame);
+    if (!g) return;
+    const form = $('#form-lives');
+    g.liveChannels = { twitch: cleanList(form.twitch.value), kick: cleanList(form.kick.value) };
+    g.livesGap = Math.min(Math.max(parseInt(form.gap.value, 10) || 10, 1), 1440);
+    for (const tr of document.querySelectorAll('#lives-accounts tr[data-id]')) {
+      const p = cfg.panels.find((x) => x.id === tr.dataset.id);
+      if (!p) continue;
+      const val = (f) => $(`[data-f="${f}"]`, tr);
+      p.lives = sanitizeLives({
+        ...p.lives,
+        on: val('on').checked,
+        twitch: val('twitch').value,
+        kick: val('kick').value,
+        chest: val('chest').checked,
+        rewardTwitch: rewardValue(tr, 'rewardTwitch'),
+        rewardKick: rewardValue(tr, 'rewardKick'),
+        loginFrom: val('loginFrom').value,
+      });
+      for (const lv of livesOfPanel(p.id)) lv.blockedUntil = 0;
+    }
+    // Mudou de qual conta vem o login: reabre essas lives com o login certo.
+    for (const lv of [...liveViews.values()]) {
+      if (lv.wv.getAttribute('partition') !== livesPartition(lv.p)) closeLive(lv, 'trocou o login da Twitch/Kick');
+    }
+    save();
+    toast('Lives salvas. Conferindo quem está ao vivo…');
+    refreshLives();
+  });
+
+  setInterval(refreshLives, STATUS_EVERY);
+  refreshLives();
+}

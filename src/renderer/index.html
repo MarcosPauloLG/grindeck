@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:">
+  <title>MultiIdle</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside id="sidebar" class="sidebar">
+    <div class="side-top">
+      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">MultiIdle</span></div>
+      <button id="btn-collapse" class="collapse" title="Recolher a barra lateral"></button>
+    </div>
+
+    <div class="side-scroll">
+      <button id="game-all" class="game-row all" title="Ver todas as contas">
+        <span class="game-icon all-icon"></span>
+        <span class="game-name">Todas as contas</span>
+        <span class="badge" id="count-all">0</span>
+      </button>
+
+      <div class="side-title">Jogos abertos</div>
+      <div id="open-games" class="game-list"></div>
+      <p id="open-empty" class="side-hint">Nenhum jogo aberto. Escolha um em "Meus jogos".</p>
+
+      <div class="side-sep"></div>
+
+      <div class="side-title">Meus jogos <button id="btn-manage" class="link" title="Editar ou remover jogos">Gerenciar</button></div>
+      <div id="catalog-games" class="game-list"></div>
+    </div>
+
+    <div class="side-bottom">
+      <button id="btn-add-game" class="btn wide" title="Cadastrar um jogo uma vez só (nome e endereço)">+ Adicionar jogo</button>
+      <button id="btn-add" class="btn wide primary" title="Adicionar conta (Ctrl+N)">+ Adicionar conta</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="toolbar">
+      <div id="view-title" class="view-title"></div>
+      <button id="btn-vote" class="btn vote" title="Abrir a votação deste jogo" hidden></button>
+      <button id="btn-lives" class="btn lives" title="Lives da Twitch e da Kick deste jogo" hidden></button>
+      <div class="sep"></div>
+      <label class="field-inline">Layout
+        <select id="layout-select"></select>
+      </label>
+      <div id="pager" class="pager" hidden>
+        <button id="page-prev" class="btn icon" title="Página anterior"></button>
+        <span id="page-label">1 / 1</span>
+        <button id="page-next" class="btn icon" title="Próxima página"></button>
+      </div>
+      <div class="spacer"></div>
+      <span id="metrics-total" class="metrics" title="Uso total do MultiIdle"></span>
+      <button id="btn-mute-all" class="btn icon" title="Mutar tudo"></button>
+      <button id="btn-all" class="btn">Todas ▾</button>
+      <button id="btn-settings" class="btn icon" title="Configurações"></button>
+      <button id="btn-tray" class="btn icon" title="Esconder na bandeja"></button>
+    </header>
+
+    <main id="grid" class="grid"></main>
+
+    <div id="empty" class="empty" hidden>
+      <div class="empty-card">
+        <span class="logo big" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <h1 id="empty-title">Nenhuma conta ainda</h1>
+        <p id="empty-msg">Escolha um jogo em "Meus jogos", na barra lateral, para abrir a primeira conta. Cada painel tem login próprio.</p>
+        <button id="btn-add-empty" class="btn primary">+ Adicionar conta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lives: ficam sempre aqui (fora da tela); "Mostrar lives" traz para a frente -->
+  <div id="lives-layer" class="lives-layer">
+    <div class="lives-bar">
+      <b id="lives-title">Lives</b>
+      <span class="muted" id="lives-sub"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="lives-login-twitch" title="Abre a Twitch com o login desta conta">Entrar na Twitch</button>
+      <button class="btn" id="lives-login-kick" title="Abre a Kick com o login desta conta">Entrar na Kick</button>
+      <button class="btn" id="lives-check-now" title="Confere agora quem está ao vivo, coleta baús e tenta resgatar">Verificar agora</button>
+      <button class="btn" id="lives-open-log">Registro</button>
+      <button class="btn primary" id="lives-close">Fechar</button>
+    </div>
+    <div id="lives-body" class="lives-body"></div>
+    <p id="lives-empty" class="lives-empty" hidden></p>
+  </div>
+
+  <dialog id="dlg-lives" class="wide">
+    <form method="dialog" id="form-lives">
+      <h2 id="lives-dlg-title">Lives</h2>
+      <p class="hint">Um canal por linha, do mais importante para o menos. O MultiIdle abre os primeiros que estiverem ao vivo; quando uma live acaba, abre o próximo da lista.</p>
+      <div class="two-col">
+        <label class="field">Canais da Twitch
+          <textarea name="twitch" rows="7" spellcheck="false" placeholder="canal1&#10;canal2"></textarea>
+        </label>
+        <label class="field">Canais da Kick
+          <textarea name="kick" rows="7" spellcheck="false" placeholder="canal1&#10;canal2"></textarea>
+        </label>
+      </div>
+      <h3>Por conta</h3>
+      <div class="lives-table-wrap">
+        <table class="lives-table">
+          <thead>
+            <tr>
+              <th>Ativar</th><th>Conta</th><th title="Quantas lives da Twitch abrir">Twitch</th><th title="Quantas lives da Kick abrir">Kick</th>
+              <th title="Coletar o baú de bônus da Twitch sozinho">Baú</th>
+              <th title="Bônus de 1h a resgatar com os pontos do canal na Twitch. ★ = XP (o preferido).">Bônus na Twitch</th>
+              <th title="Bônus de 1h a resgatar com os pontos do canal na Kick. ★ = XP (o preferido).">Bônus na Kick</th>
+              <th title="De qual conta usar o login da Twitch e da Kick. Quem usa o mesmo e-mail em vários jogos entra uma vez só.">Login Twitch/Kick</th>
+            </tr>
+          </thead>
+          <tbody id="lives-accounts"></tbody>
+        </table>
+      </div>
+      <label class="field inline-num">Esperar no mínimo <input type="number" name="gap" min="1" max="1440" step="1"> minutos entre um resgate e outro na mesma conta</label>
+      <p class="hint">A conta da Twitch/Kick usada é a que você entrar em "Mostrar lives" de cada conta, e ela precisa estar vinculada à conta do jogo. O dono do canal não ganha pontos no próprio canal.</p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-lives-log" class="wide">
+    <form method="dialog">
+      <h2>Registro das lives</h2>
+      <pre id="lives-log-text" class="log"></pre>
+      <div class="actions">
+        <button type="submit" class="btn primary">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-panel">
+    <form method="dialog" id="form-panel">
+      <h2 id="dlg-panel-title">Nova conta</h2>
+      <label class="field" id="game-field">Jogo
+        <select name="game" id="game-select"></select>
+      </label>
+      <label class="field">Nome da conta
+        <input name="pname" maxlength="40" placeholder="Ex.: Conta principal" required>
+      </label>
+      <div class="field">Cor
+        <div id="color-row" class="color-row"></div>
+      </div>
+      <p class="hint" id="dlg-panel-hint">O painel abre com uma sessão nova e vazia: faça o login da conta dentro dele.</p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary" id="dlg-panel-ok">Adicionar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-game">
+    <form method="dialog" id="form-game">
+      <h2 id="dlg-game-title">Adicionar jogo</h2>
+      <label class="field">Nome do jogo
+        <input name="gname" maxlength="40" placeholder="Ex.: Meu jogo idle" required>
+      </label>
+      <label class="field">Endereço
+        <input name="url" placeholder="https://..." required>
+      </label>
+      <label class="field">Link de votação <span class="muted">(opcional, usado pelo botão "Votar")</span>
+        <input name="voteUrl" placeholder="https://...">
+      </label>
+      <p class="hint" id="dlg-game-hint">Você cadastra o endereço uma vez só. Depois é só clicar no jogo para abrir contas.</p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary" id="dlg-game-ok">Adicionar jogo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-manage">
+    <form method="dialog">
+      <h2>Gerenciar jogos</h2>
+      <div id="manage-list" class="manage-list"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="btn-restore-defaults" title="Coloca de volta os jogos padrão que foram removidos">Restaurar jogos padrão</button>
+        <div class="spacer"></div>
+        <button type="submit" class="btn primary">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-settings">
+    <form method="dialog" id="form-settings">
+      <h2>Configurações</h2>
+
+      <h3>Bandeja e janela</h3>
+      <label class="check"><input type="checkbox" name="closeToTray"> <span>Fechar a janela esconde na bandeja (os jogos continuam)</span></label>
+      <label class="check"><input type="checkbox" name="startInTray"> <span>Iniciar escondido na bandeja</span></label>
+      <label class="check"><input type="checkbox" name="launchAtStartup"> <span>Abrir junto com o Windows <span class="muted">(só na versão instalada)</span></span></label>
+
+      <h3>Economia de CPU</h3>
+      <label class="check"><input type="checkbox" name="ecoWhenHidden"> <span>Modo eco em todos quando a janela estiver escondida ou minimizada</span></label>
+      <label class="check"><input type="checkbox" name="ecoOffscreen"> <span>Modo eco nos painéis que não estão na tela (outro jogo ou outra página)</span></label>
+      <label class="field"><span>Força do modo eco: <b id="eco-rate-label">4×</b> mais lento</span>
+        <input type="range" name="ecoRate" min="2" max="20" step="1">
+      </label>
+      <label class="check"><input type="checkbox" name="keepRunningInBackground"> <span>Manter os jogos rodando em segundo plano <span class="muted">(desligado, o Chromium reduz os timers dos painéis escondidos)</span></span></label>
+      <label class="check"><input type="checkbox" name="hardwareAcceleration"> <span>Aceleração de hardware (GPU) <span class="muted">(exige reiniciar)</span></span></label>
+
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-confirm">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-msg"></p>
+      <label class="check" id="confirm-check-row"><input type="checkbox" id="confirm-check"> <span id="confirm-check-label"></span></label>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary" id="confirm-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="popover" class="popover" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+  <script src="lives.js"></script>
+</body>
+</html>

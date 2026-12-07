@@ -1,0 +1,35 @@
+{
+  "name": "multiidle",
+  "productName": "MultiIdle",
+  "version": "0.1.0",
+  "description": "Várias contas de jogos idle em painéis, cada uma com login separado.",
+  "main": "src/main.js",
+  "author": "MultiIdle",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.multiidle.app",
+    "productName": "MultiIdle",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "MultiIdle",
+      "include": "build/installer.nsh"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
