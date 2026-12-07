@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   hideToTray: () => ipcRenderer.invoke('app:hide'),
   dataInfo: () => ipcRenderer.invoke('app:data-info'),
   openDataFolder: () => ipcRenderer.invoke('app:open-data'),
-  openWindow: (url, partition) => ipcRenderer.invoke('app:open-window', { url, partition }),
+  openWindow: (url, partition, opts) => ipcRenderer.invoke('app:open-window', { url, partition, opts }),
   livesStatus: (channels) => ipcRenderer.invoke('lives:status', channels),
   livesExec: (wcId, code) => ipcRenderer.invoke('lives:exec', { wcId, code }),
   livesLog: (line) => ipcRenderer.invoke('lives:log', line),

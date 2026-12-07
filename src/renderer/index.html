@@ -45,6 +45,14 @@
       <label class="field-inline">Layout
         <select id="layout-select"></select>
       </label>
+      <label class="field-inline" title="Muda todas as contas de uma vez (cada conta também tem o seu botão). Normal: jogos aparecendo como sempre. Eco: PokeAFK em economia de bateria, PokeIdle no modo Ultra e Idle Pokemoon com resumo no lugar da tela (gasta bem menos CPU; os jogos continuam rodando).">Modo
+        <select id="mode-select">
+          <option value="normal">Normal</option>
+          <option value="eco">Eco (pouca CPU)</option>
+          <option value="frozen">Pausado</option>
+          <option value="mixed" hidden>Misto</option>
+        </select>
+      </label>
       <div id="pager" class="pager" hidden>
         <button id="page-prev" class="btn icon" title="Página anterior"></button>
         <span id="page-label">1 / 1</span>
@@ -78,6 +86,7 @@
       <span class="spacer"></span>
       <button class="btn" id="lives-login-twitch" title="Abre a Twitch com o login desta conta">Entrar na Twitch</button>
       <button class="btn" id="lives-login-kick" title="Abre a Kick com o login desta conta">Entrar na Kick</button>
+      <button class="btn" id="lives-follow" title="Abre cada live que esta conta está assistindo agora, com o login dela, para você clicar em Seguir">Seguir lives</button>
       <button class="btn" id="lives-check-now" title="Confere agora quem está ao vivo, coleta baús e tenta resgatar">Verificar agora</button>
       <button class="btn" id="lives-open-log">Registro</button>
       <button class="btn primary" id="lives-close">Fechar</button>
@@ -198,7 +207,7 @@
       <label class="check"><input type="checkbox" name="launchAtStartup"> <span>Abrir junto com o Windows <span class="muted">(só na versão instalada)</span></span></label>
 
       <h3>Economia de CPU</h3>
-      <label class="check"><input type="checkbox" name="gameLite"> <span>Modo leve nos jogos <span class="muted">(PokeAFK em economia de bateria, PokeIdle no Ultra, Idle Pokemoon com a tela coberta e um resumo no lugar; o jogo continua rodando)</span></span></label>
+      <label class="check"><input type="checkbox" name="gameLite"> <span>Modo leve dos jogos nas contas em Eco <span class="muted">(PokeAFK em economia de bateria, PokeIdle no Ultra, Idle Pokemoon com a tela coberta e um resumo no lugar; o jogo continua rodando. Contas em Normal ficam com a tela completa)</span></span></label>
       <label class="check"><input type="checkbox" name="ecoWhenHidden"> <span>Modo eco em todos quando a janela estiver escondida ou minimizada</span></label>
       <label class="check"><input type="checkbox" name="ecoOffscreen"> <span>Modo eco nos painéis que não estão na tela (outro jogo ou outra página)</span></label>
       <label class="field"><span>Força do modo eco: <b id="eco-rate-label">4×</b> mais lento</span>

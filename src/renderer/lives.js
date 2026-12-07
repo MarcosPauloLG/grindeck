@@ -169,7 +169,7 @@ const TWITCH_STATE = (claimChest) => `(() => {
 // Resgata o primeiro prêmio da lista que estiver disponível.
 // Na janela "Power-ups e recompensas" cada cartão tem o nome e um botão com o preço.
 // dry = true só procura e confere o preço, sem clicar.
-const TWITCH_REDEEM = (titles, dry) => `(async (titles, dry) => {
+const TWITCH_REDEEM = (titles, dry, known) => `(async (titles, dry, known) => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (fn, t = 6000) => { const end = Date.now() + t; while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(200); } return null; };
 ${MATCH_SRC}
@@ -177,13 +177,19 @@ ${MATCH_SRC}
   const summary = document.querySelector('[data-test-selector="community-points-summary"]');
   if (!summary) return { ok: false, reason: 'canal sem pontos do canal (ou sem login)' };
   const balEl = summary.querySelector('[data-test-selector="copo-balance-string"]');
-  const balance = balEl ? num(balEl.textContent.trim()) : null;
+  // Saldo: o da API (o app já sabe); a página às vezes mostra 0 antes de carregar.
+  const domBalance = balEl ? num(balEl.textContent.trim()) : null;
+  const balance = typeof known === "number" ? known : domBalance;
   const opener = [...summary.querySelectorAll('button')].find((b) => !b.querySelector('.claimable-bonus__icon') && !/b[ôo]nus|claim/i.test(b.getAttribute('aria-label') || '')) || summary.querySelector('button');
   const tabSel = '[data-a-target="reward-filter-rewards"]';
   const popup = () => { const t = document.querySelector(tabSel); if (!t) return null; let e = t; for (let i = 0; i < 10 && e; i++, e = e.parentElement) if (e.querySelector('button[aria-label="Fechar"], button[aria-label="Close"]')) return e; return null; };
   const close = () => { const d = [...document.querySelectorAll('[role="dialog"]')].find((e) => e.getBoundingClientRect().width > 0); const p = popup() || d; const x = p && p.querySelector('button[aria-label="Fechar"], button[aria-label="Close"]'); if (x) x.click(); };
+  // Contas que nunca abriram os pontos veem antes uma tela de boas-vindas
+  // ("Power-ups e recompensas ... Comece agora mesmo!"): passa por ela.
+  const intro = () => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.getBoundingClientRect().width > 0 && /comece|come[çc]ar|get started|let.s go|empezar/i.test(b.innerText || ''));
   if (!popup()) opener.click();
-  const box = await waitFor(popup);
+  let box = await waitFor(() => popup() || intro());
+  if (box && !popup()) { box.click(); box = await waitFor(popup); }
   if (!box) return { ok: false, reason: 'a janela de recompensas não abriu' };
   document.querySelector(tabSel).click();
   await sleep(1200);
@@ -214,7 +220,7 @@ ${MATCH_SRC}
   const balAfter = balEl ? num(balEl.textContent.trim()) : null;
   close();
   return { ok: true, label, confirmed: /resgatad|redeemed|sucesso|aproveite|enjoy/.test(after) || (balance != null && balAfter != null && balAfter < balance), balAfter, ...info };
-})(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'})`;
+})(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'}, ${typeof known === 'number' ? known : 'null'})`;
 
 // Kick: o saldo fica no botão "channel-points-button" (embaixo do chat). Ele abre
 // o painel "Pontos do canal": cada recompensa é um botão com o preço e um <p title="nome">.
@@ -579,7 +585,7 @@ async function doRedeem(lv) {
   if (redeemLocks.has(lock)) return;
   redeemLocks.add(lock);
   try {
-    const r = await runIn(lv, (lv.site === 'twitch' ? TWITCH_REDEEM : KICK_REDEEM)(titles), lv.site === 'kick' ? 150000 : 40000).catch((err) => ({ ok: false, reason: err.message }));
+    const r = await runIn(lv, lv.site === 'twitch' ? TWITCH_REDEEM(titles, false, lv.balance) : KICK_REDEEM(titles), lv.site === 'kick' ? 150000 : 40000).catch((err) => ({ ok: false, reason: err.message }));
     if (r && r.cost) { lv.cost = r.cost; rememberCost(lv, r.title, r.cost); }
     if (r && r.ok) {
       L.lastRedeem[lv.site] = Date.now();
@@ -779,6 +785,15 @@ function startLives() {
     const p = cfg.panels.find((x) => x.id === livesShownFor);
     if (p) api.openWindow('https://kick.com/', livesPartition(p));
   });
+  // Abre as lives que a conta está assistindo agora, uma janela cada, com o login dela.
+  $('#lives-follow').addEventListener('click', () => {
+    const p = cfg.panels.find((x) => x.id === livesShownFor);
+    const mine = p ? livesOfPanel(p.id) : [];
+    if (!mine.length) { toast('Esta conta não está assistindo nenhuma live agora.'); return; }
+    mine.forEach((lv, i) => api.openWindow(liveUrl(lv.site, lv.channel), lv.partition, { muted: true, offset: i }));
+    toast(`${mine.length} live(s) aberta(s) com o login de ${accountLabel(loginSource(p))}. Clique em "Seguir" em cada uma.`);
+  });
+
   $('#lives-check-now').addEventListener('click', async () => {
     // Recarrega as lives desta conta (pega o login novo) e confere tudo.
     for (const lv of livesOfPanel(livesShownFor)) { lv.blockedUntil = 0; lv.rewardsAt = 0; await api.liteRefresh(lv.key).catch(() => {}); }

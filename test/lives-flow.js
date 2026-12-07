@@ -60,6 +60,19 @@ module.exports = async function livesFlow({ win, quit }) {
     await shot('lives-01-mostrar');
     const shown = await ui('document.getElementById("lives-layer").classList.contains("shown")');
     check('Mostrar lives traz a camada para a frente', shown);
+
+    // Seguir lives: uma janela por live, com o login da conta e sem som
+    const { BrowserWindow } = require('electron');
+    const before = new Set(BrowserWindow.getAllWindows());
+    await ui('document.getElementById("lives-follow").click()');
+    await sleep(4000);
+    const fw = BrowserWindow.getAllWindows().filter((w) => !before.has(w));
+    const part = await ui('livesPartition(cfg.panels[0])');
+    const urls = fw.map((w) => w.webContents.getURL());
+    check('Seguir lives abre uma janela por live', fw.length === 2 && urls.some((u) => /twitch\.tv\/gaules/.test(u)) && urls.some((u) => /kick\.com\//.test(u)), urls.join(' , '));
+    check('Seguir lives usa o login da conta e abre sem som',
+      fw.every((w) => w.webContents.session === session.fromPartition(part) && w.webContents.isAudioMuted()));
+    fw.forEach((w) => w.close());
     await ui('hideLives()');
 
     await ui('selectGame(cfg.panels[0].gameId); document.getElementById("btn-lives").click()');

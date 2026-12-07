@@ -12,7 +12,8 @@
 //   Idle Pokemoon modo leve do jogo, mundo coberto (o jogo para de desenhar)
 //                 e um cartão com os dados da caçada no lugar da tela
 // O jogo continua rodando normalmente; só a parte visual fica econômica.
-// Desliga em Configurações > "Modo leve nos jogos".
+// Liga/desliga no seletor "Modo" (Normal / Eco) da barra de cima ou em
+// Configurações > "Modo leve nos jogos". No Normal o jogo volta como estava.
 // ---------------------------------------------------------------------------
 
 const SUMMARY_EVERY = 5000;
@@ -25,33 +26,74 @@ function gameKind(p) {
   return null;
 }
 
-const liteOn = () => !cfg || !cfg.settings || cfg.settings.gameLite !== false;
+// Modo leve só nas contas em Eco (botão da conta ou seletor "Modo" de cima).
+const liteOn = (v) => !!v && v.p.cpu === 'eco' && !(cfg && cfg.settings && cfg.settings.gameLite === false);
 
-// Cada script devolve true quando mudou uma opção que o jogo só lê ao carregar.
-const PREPARE = {
-  pokeafk: `(() => {
-    if (location.hostname !== 'pokeafk.io') return false;
-    const k = 'pokeafk.ui.settings';
-    let s = {};
-    try { s = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { s = {}; }
-    if (s.perf === 'battery') return false;
-    s.perf = 'battery';
-    localStorage.setItem(k, JSON.stringify(s));
-    return true;
-  })()`,
-  pokeidle: `(() => {
-    if (location.hostname !== 'pokeidle.io') return false;
-    let changed = false;
-    for (const k of ['cfg-ultra', 'cfg-economia']) if (localStorage.getItem(k) !== '1') { localStorage.setItem(k, '1'); changed = true; }
-    return changed;
-  })()`,
-  pokemoon: `(() => {
-    if (location.hostname !== 'idlepokemoon.com.br') return false;
-    if (localStorage.getItem('pmi_cfg_leve') === '1') return false;
-    localStorage.setItem('pmi_cfg_leve', '1');
-    return true;
-  })()`,
+// Opções econômicas de cada jogo. "get"/"set" leem e gravam a opção no
+// localStorage do jogo; o valor de antes fica guardado em BACKUP_KEY para o
+// modo Normal devolver o jogo como estava.
+const BACKUP_KEY = 'multiidle.liteBackup';
+const OPTS = {
+  pokeafk: {
+    host: 'pokeafk.io',
+    opts: [{
+      id: 'perf', want: 'battery',
+      get: `(() => { try { return (JSON.parse(localStorage.getItem('pokeafk.ui.settings') || '{}') || {}).perf ?? null; } catch { return null; } })()`,
+      set: `((v) => { let s = {}; try { s = JSON.parse(localStorage.getItem('pokeafk.ui.settings') || '{}') || {}; } catch { s = {}; }
+        if (v == null) delete s.perf; else s.perf = v; localStorage.setItem('pokeafk.ui.settings', JSON.stringify(s)); })`,
+    }],
+  },
+  pokeidle: {
+    host: 'pokeidle.io',
+    opts: ['cfg-ultra', 'cfg-economia'].map((k) => ({
+      id: k, want: '1',
+      get: `localStorage.getItem('${k}')`,
+      set: `((v) => { if (v == null) localStorage.removeItem('${k}'); else localStorage.setItem('${k}', v); })`,
+    })),
+  },
+  pokemoon: {
+    host: 'idlepokemoon.com.br',
+    opts: [{
+      id: 'pmi_cfg_leve', want: '1',
+      get: `localStorage.getItem('pmi_cfg_leve')`,
+      set: `((v) => { if (v == null) localStorage.removeItem('pmi_cfg_leve'); else localStorage.setItem('pmi_cfg_leve', v); })`,
+    }],
+  },
 };
+
+// Liga (on=true) ou devolve (on=false) as opções econômicas do jogo.
+// Devolve true quando mudou alguma opção que o jogo só lê ao carregar.
+function liteScript(kind, on) {
+  const g = OPTS[kind];
+  const list = g.opts.map((o) => `{ id: ${JSON.stringify(o.id)}, want: ${JSON.stringify(o.want)}, get: () => ${o.get}, set: ${o.set} }`).join(',\n');
+  return `(() => {
+    if (location.hostname !== ${JSON.stringify(g.host)}) return false;
+    const opts = [${list}];
+    let bk = {};
+    try { bk = JSON.parse(localStorage.getItem(${JSON.stringify(BACKUP_KEY)}) || '{}') || {}; } catch { bk = {}; }
+    // A versão 0.2.0 trocava as opções sem guardar o valor de antes:
+    // na primeira vez, o que estiver no valor econômico conta como trocado por nós.
+    const legacy = localStorage.getItem('multiidle.liteDone') !== '1';
+    localStorage.setItem('multiidle.liteDone', '1');
+    let changed = false;
+    for (const o of opts) {
+      const cur = o.get();
+      if (legacy && !(o.id in bk) && cur === o.want) bk[o.id] = null;
+      if (${on ? 'true' : 'false'}) {
+        if (cur === o.want) continue;
+        if (!(o.id in bk)) bk[o.id] = cur;
+        o.set(o.want); changed = true;
+      } else {
+        if (!(o.id in bk)) continue;
+        if (cur === o.want && bk[o.id] !== o.want) { o.set(bk[o.id]); changed = true; }
+        delete bk[o.id];
+      }
+    }
+    if (Object.keys(bk).length) localStorage.setItem(${JSON.stringify(BACKUP_KEY)}, JSON.stringify(bk));
+    else localStorage.removeItem(${JSON.stringify(BACKUP_KEY)});
+    return changed;
+  })()`;
+}
 
 // Pokemoon: cobre o mundo (ou descobre) e lê o resumo da caçada.
 const MOON_READ = (cover) => `(() => {
@@ -158,7 +200,7 @@ function paintSummary(box, d) {
 }
 
 async function renderMoon(v) {
-  const on = liteOn() && gameKind(v.p) === 'pokemoon';
+  const on = liteOn(v) && gameKind(v.p) === 'pokemoon';
   const box = on ? summaryEl(v) : $('.game-summary', v.el);
   const cover = on && !v.showGame;
   v.el.classList.toggle('gs-on', cover);
@@ -175,10 +217,12 @@ async function applyGameLite(v) {
   if (!kind) return;
   clearInterval(v.moonTimer);
   v.moonTimer = null;
-  if (!liteOn()) { if (kind === 'pokemoon') renderMoon(v); return; }
-  const changed = await v.wv.executeJavaScript(PREPARE[kind]).catch(() => false);
+  const on = liteOn(v);
+  v.liteState = on;
+  const changed = await v.wv.executeJavaScript(liteScript(kind, on)).catch(() => false);
   // Opção que o jogo só lê ao abrir: recarrega uma vez.
   if (changed && !v.liteReloaded) { v.liteReloaded = true; v.wv.reload(); return; }
+  if (!on) { if (kind === 'pokemoon') renderMoon(v); return; }
   if (kind === 'pokemoon') {
     renderMoon(v);
     v.moonTimer = setInterval(() => renderMoon(v), SUMMARY_EVERY);
@@ -188,5 +232,12 @@ async function applyGameLite(v) {
 // Ligou/desligou nas Configurações: reaplica em todos os painéis.
 function applyGameLiteAll() {
   if (typeof views === 'undefined') return;
-  for (const v of views.values()) { v.liteReloaded = false; if (v.ready) applyGameLite(v); }
+  for (const v of views.values()) { v.liteReloaded = false; if (v.ready && v.p.cpu !== 'frozen') applyGameLite(v); }
+}
+
+// A conta mudou de Normal para Eco (ou o contrário): troca o modo do jogo.
+function syncGameLite(v) {
+  if (!gameKind(v.p) || !v.ready || v.p.cpu === 'frozen' || v.liteState === liteOn(v)) return;
+  v.liteReloaded = false;
+  applyGameLite(v);
 }

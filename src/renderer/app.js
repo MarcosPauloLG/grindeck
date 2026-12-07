@@ -586,7 +586,9 @@ function setPanelCpu(v, mode) {
   v.p.cpu = mode;
   applyMute(v);
   applyCpu(v);
+  syncGameLite(v);
   save();
+  updateModeSelect();
 }
 
 // Uma página pausada não consegue descarregar: retoma antes de recarregar.
@@ -1005,9 +1007,25 @@ function setAllCpu(mode) {
     v.p.cpu = mode;
     applyMute(v);
     applyCpu(v);
+    syncGameLite(v);
   }
   save();
-  toast({ normal: 'Todas as contas no modo normal.', eco: 'Modo eco ligado em todas.', frozen: 'Todas as contas pausadas.' }[mode]);
+  updateModeSelect();
+  toast({
+    normal: 'Todas as contas no modo Normal (os jogos recarregam uma vez com a tela completa).',
+    eco: 'Modo Eco em todas (os jogos recarregam uma vez no modo econômico).',
+    frozen: 'Todas as contas pausadas.',
+  }[mode]);
+}
+
+// Seletor "Modo" da barra de cima: Normal, Eco ou Misto (cada conta num modo).
+function updateModeSelect() {
+  const sel = $('#mode-select');
+  if (!sel) return;
+  const modes = new Set(cfg.panels.map((p) => p.cpu));
+  const one = modes.size === 1 ? [...modes][0] : 'mixed';
+  sel.value = ['normal', 'eco', 'frozen'].includes(one) ? one : 'mixed';
+  $('option[value="mixed"]', sel).hidden = sel.value !== 'mixed';
 }
 
 function reloadAll() {
@@ -1211,6 +1229,14 @@ async function init() {
     maximizedId = null;
     layout();
     save();
+  });
+
+  // Modo de todas as contas de uma vez (o mesmo botão Normal/Eco/Pausado de cada conta)
+  const modeSel = $('#mode-select');
+  updateModeSelect();
+  modeSel.addEventListener('change', () => {
+    if (modeSel.value === 'mixed') return;
+    setAllCpu(modeSel.value);
   });
 
   $('#page-prev').innerHTML = ICONS.back;

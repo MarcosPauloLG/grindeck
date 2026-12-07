@@ -588,11 +588,15 @@ function registerIpc() {
   });
 
   // Janela avulsa (ex.: site de votação) usando o login de uma conta.
-  ipcMain.handle('app:open-window', (e, { url, partition }) => {
+  ipcMain.handle('app:open-window', (e, { url, partition, opts }) => {
     if (!fromMainWindow(e) || !/^https?:\/\//i.test(String(url || ''))) return false;
+    const o = opts && typeof opts === 'object' ? opts : {};
+    // Várias janelas de uma vez (ex.: "Seguir lives"): uma um pouco abaixo da outra.
+    const step = Math.max(0, Math.min(20, Number(o.offset) || 0)) * 32;
     const w = new BrowserWindow({
       width: 1100,
       height: 800,
+      ...(step ? { x: 80 + step, y: 60 + step } : {}),
       autoHideMenuBar: true,
       icon: appIcon,
       backgroundColor: '#ffffff',
@@ -604,6 +608,7 @@ function registerIpc() {
       },
     });
     w.removeMenu();
+    if (o.muted) w.webContents.setAudioMuted(true);
     w.loadURL(url);
     return true;
   });
