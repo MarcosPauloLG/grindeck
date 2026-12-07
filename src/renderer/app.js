@@ -29,9 +29,9 @@ const ICONS = {
 
 // Jogos que já vêm no catálogo. Dá para remover; "Restaurar jogos padrão" traz de volta.
 const DEFAULT_GAMES = [
-  { id: 'pokeafk', name: 'PokeAFK', url: 'https://pokeafk.io/', color: '#10b981' },
-  { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/app', color: '#ef4444' },
-  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/', color: '#8b5cf6' },
+  { id: 'pokeafk', name: 'PokeAFK', url: 'https://pokeafk.io/', color: '#10b981', voteUrl: 'https://topidle.com/jogo/pokeafk-445391' },
+  { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/app', color: '#ef4444', voteUrl: 'https://topidle.com/jogo/pokeidle-io-5f9969' },
+  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/', color: '#8b5cf6', voteUrl: 'https://topidle.com/jogo/idle-pokemoon-43659f' },
   { id: 'tibidle', name: 'Tibidle', url: 'https://tibidle.com/', color: '#f59e0b' },
   { id: 'grandline', name: 'Grand Line IdleVerse', url: 'https://grandline.idleverse.online/play/', color: '#3b82f6' },
 ];
@@ -399,6 +399,7 @@ function createView(p) {
     applyMute(v);
     v.applied = null; // a cada carregamento reaplica o modo de CPU
     applyCpu(v);
+    applyGameLite(v);
   });
   wv.addEventListener('did-start-loading', () => {
     el.classList.add('loading');
@@ -1059,7 +1060,7 @@ function confirmBox({ title, message, ok = 'OK', danger = false, checkbox = null
   });
 }
 
-const SETTINGS_BOOLS = ['closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
+const SETTINGS_BOOLS = ['gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
 
 function openSettings() {
   const form = $('#form-settings');
@@ -1085,11 +1086,13 @@ $('#form-settings').ecoRate.addEventListener('input', (e) => {
 $('#form-settings').addEventListener('submit', async (e) => {
   const form = e.target;
   const before = cfg.settings.hardwareAcceleration;
+  const liteBefore = cfg.settings.gameLite !== false;
   const next = { ...cfg.settings, ecoRate: Number(form.ecoRate.value) };
   for (const k of SETTINGS_BOOLS) next[k] = form[k].checked;
   cfg.settings = next;
   save();
   applyAll();
+  if (liteBefore !== (next.gameLite !== false)) applyGameLiteAll();
   if (before !== next.hardwareAcceleration) {
     const r = await confirmBox({
       title: 'Reiniciar o MultiIdle?',
@@ -1175,6 +1178,11 @@ async function init() {
   if (!cfg.gamesSeeded) {
     for (const d of DEFAULT_GAMES) if (!gameById(d.id)) cfg.games.push({ ...d });
     cfg.gamesSeeded = true;
+  }
+  // Link de votação padrão nos jogos do catálogo que ainda estão sem link.
+  for (const d of DEFAULT_GAMES) {
+    const g = gameById(d.id);
+    if (g && !g.voteUrl && d.voteUrl) g.voteUrl = d.voteUrl;
   }
   cfg.panels = cfg.panels.map(sanitizePanel);
   cfg.panels.forEach(attachGame);

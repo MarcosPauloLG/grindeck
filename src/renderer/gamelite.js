@@ -1,0 +1,192 @@
+'use strict';
+
+/* global cfg, $ */
+
+// ---------------------------------------------------------------------------
+// Modo leve dos jogos
+//
+// Usa o modo econômico que cada jogo já tem, em vez de deixar o jogo
+// desenhando a tela toda a 60 quadros por segundo:
+//   PokeAFK       opção "economia de bateria" do próprio jogo
+//   PokeIdle      modo Ultra (tela de resumo do próprio jogo) e economia
+//   Idle Pokemoon modo leve do jogo, mundo coberto (o jogo para de desenhar)
+//                 e um cartão com os dados da caçada no lugar da tela
+// O jogo continua rodando normalmente; só a parte visual fica econômica.
+// Desliga em Configurações > "Modo leve nos jogos".
+// ---------------------------------------------------------------------------
+
+const SUMMARY_EVERY = 5000;
+
+function gameKind(p) {
+  const u = String(p.url || '');
+  if (p.gameId === 'pokeafk' || /pokeafk\.io/.test(u)) return 'pokeafk';
+  if (p.gameId === 'pokeidle' || /pokeidle\.io/.test(u)) return 'pokeidle';
+  if (p.gameId === 'pokemoon' || /idlepokemoon\.com\.br/.test(u)) return 'pokemoon';
+  return null;
+}
+
+const liteOn = () => !cfg || !cfg.settings || cfg.settings.gameLite !== false;
+
+// Cada script devolve true quando mudou uma opção que o jogo só lê ao carregar.
+const PREPARE = {
+  pokeafk: `(() => {
+    if (location.hostname !== 'pokeafk.io') return false;
+    const k = 'pokeafk.ui.settings';
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { s = {}; }
+    if (s.perf === 'battery') return false;
+    s.perf = 'battery';
+    localStorage.setItem(k, JSON.stringify(s));
+    return true;
+  })()`,
+  pokeidle: `(() => {
+    if (location.hostname !== 'pokeidle.io') return false;
+    let changed = false;
+    for (const k of ['cfg-ultra', 'cfg-economia']) if (localStorage.getItem(k) !== '1') { localStorage.setItem(k, '1'); changed = true; }
+    return changed;
+  })()`,
+  pokemoon: `(() => {
+    if (location.hostname !== 'idlepokemoon.com.br') return false;
+    if (localStorage.getItem('pmi_cfg_leve') === '1') return false;
+    localStorage.setItem('pmi_cfg_leve', '1');
+    return true;
+  })()`,
+};
+
+// Pokemoon: cobre o mundo (ou descobre) e lê o resumo da caçada.
+const MOON_READ = (cover) => `(() => {
+  if (location.hostname !== 'idlepokemoon.com.br' || !/^\\/play/.test(location.pathname)) return { ok: false, where: location.pathname };
+  if (typeof window.IPM_COBRE === 'function') window.IPM_COBRE('multiidle', ${cover ? 'true' : 'false'});
+  const s = typeof window.IPM_ESTADO === 'function' ? window.IPM_ESTADO() : null;
+  if (!s || !s.player) return { ok: false, where: 'carregando' };
+  const p = s.player;
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const team = Array.isArray(s.team) ? s.team : [];
+  const a = s.active || team.find((x) => s.activeId != null && String(x.id) === String(s.activeId)) || team.find((x) => x.active) || null;
+  const h = s.hunt && typeof s.hunt === 'object' ? s.hunt : null;
+  const secs = h ? (n(h.secs) != null ? h.secs : (n(h.t0) != null ? (Date.now() - h.t0) / 1000 : null)) : null;
+  const loot = h && Array.isArray(h.loot) ? h.loot.reduce((t, i) => t + (n(i.gold) || 0), 0) : 0;
+  const zone = (s.inst && (s.inst.nome || s.inst.name)) || (s.zone && (s.zone.name || s.zone.nome)) || '';
+  return {
+    ok: true,
+    trainer: String(p.name || ''), trainerLevel: n(p.level), xpPct: n(p.xpPct), gold: n(p.gold), catches: n(p.catches),
+    pokemon: a ? String(a.nick || a.name || a.nome || a.n || '') : '', level: a ? n(a.level) : null,
+    rarity: a ? String(a.rarity || '') : '', stars: a ? n(a.estrelas) : null, boost: a ? n(a.boost) : null, boostMax: a ? n(a.boostMax) : null,
+    hp: a ? n(a.hp) : null, maxHp: a ? n(a.maxHp) : null, dps: a ? n(a.dps) : null, shiny: !!(a && a.shiny),
+    hunt: String(zone || ''), secs,
+    xpHour: h && secs > 0 && n(h.xp) != null ? h.xp * 3600 / secs : null,
+    kills: h ? n(h.kills) : null, shinies: h ? n(h.shinies) : null,
+    goldHour: h && secs > 0 ? ((n(h.gold) || 0) + loot + (n(h.catchGold) || 0) - (n(h.supplyGold) || 0)) * 3600 / secs : null,
+    fainted: !!s.fainted,
+  };
+})()`;
+
+const fmt = (v) => (v == null ? '—' : Math.round(v).toLocaleString('pt-BR'));
+const short = (v) => {
+  if (v == null) return '—';
+  const a = Math.abs(v);
+  if (a >= 1e9) return `${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} bi`;
+  if (a >= 1e6) return `${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi`;
+  if (a >= 1e4) return `${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
+  return fmt(v);
+};
+const dur = (s) => (s == null ? '—' : `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`);
+
+function summaryEl(v) {
+  let box = $('.game-summary', v.el);
+  if (box) return box;
+  box = document.createElement('div');
+  box.className = 'game-summary';
+  box.innerHTML = `
+    <div class="gs-head">
+      <div><b class="gs-trainer">—</b><small class="gs-sub">Lendo o jogo…</small></div>
+      <button class="btn" data-gs="show">Ver jogo</button>
+    </div>
+    <div class="gs-poke"><b class="gs-pokemon">Aguardando Pokémon</b><small class="gs-level">Nível —</small></div>
+    <div class="gs-hp"><span>Vida</span><span class="gs-hptext">—</span><i><em class="gs-hpbar"></em></i></div>
+    <div class="gs-grid">
+      <div><span>Hunt</span><b data-k="hunt">—</b></div>
+      <div><span>XP do treinador</span><b data-k="xpPct">—</b></div>
+      <div><span>XP/h</span><b data-k="xpHour">—</b></div>
+      <div><span>DPS</span><b data-k="dps">—</b></div>
+      <div><span>Sessão</span><b data-k="secs">—</b></div>
+      <div><span>Abates</span><b data-k="kills">—</b></div>
+      <div><span>Capturas totais</span><b data-k="catches">—</b></div>
+      <div><span>Ouro</span><b data-k="gold">—</b></div>
+      <div><span>Shinies</span><b data-k="shinies">—</b></div>
+      <div><span>Saldo por hora</span><b data-k="goldHour">—</b></div>
+    </div>
+    <small class="gs-foot">Modo leve: o jogo continua caçando sem desenhar a tela.</small>`;
+  $('[data-gs="show"]', box).addEventListener('click', () => { v.showGame = true; renderMoon(v); });
+  $('.panel-body', v.el).appendChild(box);
+  // Botão para voltar ao resumo quando o jogo estiver à mostra.
+  const back = document.createElement('button');
+  back.className = 'btn gs-back';
+  back.textContent = 'Mostrar resumo';
+  back.addEventListener('click', () => { v.showGame = false; renderMoon(v); });
+  $('.panel-body', v.el).appendChild(back);
+  return box;
+}
+
+function paintSummary(box, d) {
+  if (!d || !d.ok) {
+    $('.gs-sub', box).textContent = d && d.where === '/' ? 'Entre no jogo (Jogar) para ver o resumo' : 'Lendo o jogo…';
+    return;
+  }
+  $('.gs-trainer', box).textContent = d.trainer || '—';
+  $('.gs-sub', box).textContent = d.trainerLevel != null ? `Treinador nível ${fmt(d.trainerLevel)}${d.fainted ? ' · Pokémon desmaiado' : ''}` : '';
+  $('.gs-pokemon', box).textContent = d.pokemon ? `${d.pokemon}${d.shiny ? ' ✨' : ''}` : 'Aguardando Pokémon';
+  // No Pokemoon o Pokémon não tem nível: mostra raridade, estrelas e boost.
+  $('.gs-level', box).textContent = d.level != null ? `Nível ${fmt(d.level)}`
+    : [d.rarity, d.stars != null ? `★${d.stars}` : '', d.boost != null ? `Boost ${d.boost}/${d.boostMax != null ? d.boostMax : '?'}` : ''].filter(Boolean).join(' · ') || '—';
+  const pct = d.hp != null && d.maxHp ? Math.max(0, Math.min(100, (d.hp / d.maxHp) * 100)) : 0;
+  $('.gs-hptext', box).textContent = d.hp != null && d.maxHp ? `${fmt(d.hp)} / ${fmt(d.maxHp)}` : '—';
+  $('.gs-hpbar', box).style.width = `${pct}%`;
+  const val = {
+    hunt: d.hunt || '—',
+    xpPct: d.xpPct != null ? `${d.xpPct}%` : '—',
+    xpHour: d.xpHour != null ? `${short(d.xpHour)}/h` : '—',
+    dps: short(d.dps),
+    secs: dur(d.secs),
+    kills: fmt(d.kills),
+    catches: fmt(d.catches),
+    gold: short(d.gold),
+    shinies: fmt(d.shinies),
+    goldHour: d.goldHour != null ? `${short(d.goldHour)}/h` : '—',
+  };
+  for (const [k, t] of Object.entries(val)) $(`[data-k="${k}"]`, box).textContent = t;
+}
+
+async function renderMoon(v) {
+  const on = liteOn() && gameKind(v.p) === 'pokemoon';
+  const box = on ? summaryEl(v) : $('.game-summary', v.el);
+  const cover = on && !v.showGame;
+  v.el.classList.toggle('gs-on', cover);
+  v.el.classList.toggle('gs-game', on && !!v.showGame);
+  if (box) box.hidden = !cover;
+  if (!v.ready) return;
+  const d = await v.wv.executeJavaScript(MOON_READ(cover)).catch(() => null);
+  if (box && cover) paintSummary(box, d);
+}
+
+// Chamado a cada carregamento do painel.
+async function applyGameLite(v) {
+  const kind = gameKind(v.p);
+  if (!kind) return;
+  clearInterval(v.moonTimer);
+  v.moonTimer = null;
+  if (!liteOn()) { if (kind === 'pokemoon') renderMoon(v); return; }
+  const changed = await v.wv.executeJavaScript(PREPARE[kind]).catch(() => false);
+  // Opção que o jogo só lê ao abrir: recarrega uma vez.
+  if (changed && !v.liteReloaded) { v.liteReloaded = true; v.wv.reload(); return; }
+  if (kind === 'pokemoon') {
+    renderMoon(v);
+    v.moonTimer = setInterval(() => renderMoon(v), SUMMARY_EVERY);
+  }
+}
+
+// Ligou/desligou nas Configurações: reaplica em todos os painéis.
+function applyGameLiteAll() {
+  if (typeof views === 'undefined') return;
+  for (const v of views.values()) { v.liteReloaded = false; if (v.ready) applyGameLite(v); }
+}

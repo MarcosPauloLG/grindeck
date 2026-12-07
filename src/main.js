@@ -27,6 +27,7 @@ const DEFAULT_CONFIG = {
     startInTray: false,
     launchAtStartup: false,
     keepRunningInBackground: true,
+    gameLite: true,
     ecoWhenHidden: true,
     ecoOffscreen: true,
     ecoRate: 4,
@@ -38,6 +39,7 @@ const DEFAULT_CONFIG = {
 // Pasta de dados: a padrão do Windows, ou a pasta "dados" ao lado do .exe (modo
 // portátil, ver portable.js). Para testes: MULTIIDLE_DATA aponta para outra pasta.
 const portable = require('./portable');
+const lite = require('./lite');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -379,6 +381,24 @@ async function applyCpuToTarget(wc, st, sessionId) {
 }
 
 async function setCpuMode(wc, mode, rate) {
+  // Eco e Normal não usam a limitação de CPU do DevTools: no Windows ela mesma
+  // gasta CPU (pausa e retoma o jogo o tempo todo). Medido com 11 jogos: 69% da
+  // máquina com ela, 27% sem. O Eco deixa o Chromium economizar o painel
+  // escondido (como numa aba de fundo); o depurador só é usado para Pausar.
+  if (mode !== 'frozen') {
+    wc.setBackgroundThrottling(mode === 'eco' || !config.settings.keepRunningInBackground);
+    const old = cpuState.get(wc.id);
+    if (!old) return { ok: true };
+    old.mode = 'normal';
+    old.throttle = 1;
+    old.queue = (old.queue || Promise.resolve())
+      .then(() => Promise.all([undefined, ...old.sessions].map((sid) => applyCpuToTarget(wc, old, sid))))
+      .catch(() => {});
+    await old.queue;
+    cpuState.delete(wc.id);
+    try { if (wc.debugger.isAttached()) wc.debugger.detach(); } catch { /* já saiu */ }
+    return { ok: true };
+  }
   let st;
   try {
     st = cpuStateFor(wc);
@@ -525,7 +545,7 @@ function registerIpc() {
         const r = await ks.fetch(`https://kick.com/api/v2/channels/${c}`, { headers: { Accept: 'application/json' } });
         if (!r.ok) { out.kick[c] = r.status === 404 ? false : null; return; }
         const j = await r.json();
-        out.kick[c] = !!j.livestream;
+        out.kick[c] = !!(j.livestream && j.livestream.is_live !== false);
       } catch (err) {
         if (DEBUG) console.log('[lives] kick status falhou:', c, err.message);
         out.kick[c] = null;
@@ -544,6 +564,15 @@ function registerIpc() {
   });
 
   const livesLogPath = path.join(app.getPath('userData'), 'lives.log');
+  // Lives leves (sem página): ver src/lite.js
+  ipcMain.handle('lite:sync', (e, list) => {
+    if (!fromMainWindow(e) || !Array.isArray(list)) return 0;
+    return lite.sync(list.filter((it) => it && isPanelPartition(it.partition)));
+  });
+  ipcMain.handle('lite:states', (e) => (fromMainWindow(e) ? lite.states() : null));
+  ipcMain.handle('lite:refresh', (e, key) => (fromMainWindow(e) && typeof key === 'string' ? lite.refresh(key) : null));
+  ipcMain.handle('lite:rewards', (e, key) => (fromMainWindow(e) && typeof key === 'string' ? lite.rewards(key) : []));
+
   ipcMain.handle('lives:log', (e, line) => {
     if (!fromMainWindow(e) || typeof line !== 'string') return;
     const stamp = new Date().toLocaleString('pt-BR');
@@ -601,6 +630,7 @@ if (!app.requestSingleInstanceLock()) {
     const panelPartitions = () => (config.panels || []).map((p) => p.partition).filter(isPanelPartition);
     const port = await portable.afterReady(session, panelPartitions).catch((err) => { console.warn('[portátil]', err); return portable.state; });
     if (DEBUG && port.portable) console.log(`[portátil] pasta=${port.dir} outroPC=${port.newMachine} logins restaurados=${port.imported}`);
+    lite.init((p) => session.fromPartition(p));
     registerIpc();
     createTray();
     createWindow();
@@ -611,6 +641,7 @@ if (!app.requestSingleInstanceLock()) {
 
   let loginsSaved = false;
   app.on('before-quit', (e) => {
+    lite.stopAll();
     isQuitting = true;
     rememberBounds();
     saveConfigNow();

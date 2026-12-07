@@ -39,22 +39,20 @@ module.exports = async function livesFlow({ win, quit }) {
       && keys.some((k) => k.endsWith(`|kick|${kickLive}`)), keys.join(' , '));
     const badge = await ui('(() => { const b = document.querySelector(".panel .lives-badge"); return b && !b.hidden ? b.textContent.trim() : null; })()');
     check('Selo de lives no painel', badge === '2', String(badge));
-    const muted = webContents.getAllWebContents().filter((w) => w.getType() === 'webview' && /twitch\.tv|kick\.com/.test(w.getURL()));
-    check('Lives mudas', muted.length === 2 && muted.every((w) => w.isAudioMuted()), `${muted.length} lives`);
+    const pages = webContents.getAllWebContents().filter((w) => w.getType() === 'webview' && /twitch.tv|kick.com/.test(w.getURL()));
+    check('Modo leve: nenhuma página de live aberta só para assistir', pages.length === 0, `${pages.length} páginas`);
 
-    // Primeira leitura da página (40 s após abrir); espera mais um pouco
-    await sleep(45000);
-    const st = JSON.parse(await ui(`JSON.stringify([...liveViews.values()].map(lv => ({ site: lv.site, ch: lv.channel, loggedIn: lv.loggedIn, playing: lv.playing, note: lv.note, info: lv.el.querySelector('.info').textContent })))`));
+    // Estado lido sem página (API), sem login nesta sessão de teste
+    await ui('stateTick()');
+    await sleep(20000);
+    await ui('stateTick()');
+    await sleep(3000);
+    const st = JSON.parse(await ui(`JSON.stringify([...liveViews.values()].map(lv => ({ site: lv.site, ch: lv.channel, loggedIn: lv.loggedIn, note: lv.note, info: lv.el.querySelector('.info').textContent })))`));
     console.log(JSON.stringify(st, null, 2));
     const tw = st.find((x) => x.site === 'twitch');
-    check('Twitch sem login é detectado', tw && tw.loggedIn === false && /sem login/.test(tw.note), tw && tw.note);
-    check('Área de pontos do canal encontrada', tw && /sem login|pontos/.test(tw.info), tw && tw.info);
-    check('Vídeo da Twitch rodando', tw && tw.playing);
+    check('Twitch sem login é detectado (sem página)', tw && tw.loggedIn === false && /sem login/.test(tw.note), tw && tw.note);
     const kk = st.find((x) => x.site === 'kick');
-    check('Vídeo da Kick rodando', kk && kk.playing, kk && kk.note);
-
-    const q = await ui(`(async () => { const lv = [...liveViews.values()].find(l => l.site === 'twitch'); return runIn(lv, 'localStorage.getItem("video-quality")', 8000).catch(e => 'erro: ' + e.message); })()`);
-    check('Twitch na menor qualidade', /160p/.test(q || ''), q);
+    check('Kick sem login é detectado (sem página)', kk && kk.loggedIn === false && /sem login/.test(kk.note), kk && kk.note);
 
     // Mostrar lives
     await ui('showLivesFor(cfg.panels[0].id)');
@@ -64,13 +62,6 @@ module.exports = async function livesFlow({ win, quit }) {
     check('Mostrar lives traz a camada para a frente', shown);
     await ui('hideLives()');
 
-    // CPU das lives
-    const m = await ui('api.metrics()');
-    const lw = JSON.parse(await ui('JSON.stringify([...liveViews.values()].map(lv => lv.wcId))'));
-    const cpu = lw.map((id) => m.byWc[id]).filter(Boolean).map((d) => `${d.cpu.toFixed(1)}% ${d.memMB}MB`);
-    console.log('CPU/RAM das lives:', cpu.join(' | '));
-
-    // Tela de configuração
     await ui('selectGame(cfg.panels[0].gameId); document.getElementById("btn-lives").click()');
     await sleep(800);
     await shot('lives-02-config');
@@ -83,7 +74,7 @@ module.exports = async function livesFlow({ win, quit }) {
     check('Twitch = 0 fecha a live da Twitch', keys.length === 1 && keys[0].includes('|kick|'), keys.join(' , '));
 
     const logText = await ui('api.livesReadLog()');
-    check('Registro grava aberturas e fechamentos', /abriu a live de gaules/.test(logText) && /fechou a live de gaules/.test(logText));
+    check('Registro grava aberturas e fechamentos', /começou a assistir gaules/.test(logText) && /parou de assistir gaules/.test(logText));
     console.log('\n--- registro ---\n' + logText.split('\n').slice(0, 8).join('\n'));
   } catch (err) {
     check('Erro inesperado', false, err.stack);

@@ -5,19 +5,16 @@
 // ---------------------------------------------------------------------------
 // Lives da Twitch e da Kick
 //
-// Para cada conta com lives ligadas, abre (escondido, mudo e leve) os primeiros
-// canais da lista do jogo que estiverem ao vivo. Quando uma live acaba, abre o
-// próximo da lista. Na Twitch coleta o baú de bônus e resgata o prêmio de
-// pontos escolhido quando há pontos suficientes. Tudo com o login da própria
-// conta (a mesma sessão do painel do jogo).
+// Para cada conta com lives ligadas, assiste (no modo leve, sem vídeo) os
+// primeiros canais da lista do jogo que estiverem ao vivo. Quando uma live
+// acaba, passa para o próximo da lista. Pega o baú da Twitch e resgata o prêmio
+// escolhido quando há pontos suficientes. Tudo com o login da própria conta.
 // ---------------------------------------------------------------------------
 
 const SITES = ['twitch', 'kick'];
 const SITE_NAME = { twitch: 'Twitch', kick: 'Kick' };
 const STATUS_EVERY = 2 * 60 * 1000; // quem está ao vivo
-const POINTS_EVERY = { twitch: 60 * 1000, kick: 60 * 1000 }; // baú e saldo
 const RETRY_AFTER_FAIL = 30 * 60 * 1000; // resgate que deu erro
-const FIRST_TICK = 40 * 1000;
 
 const liveViews = new Map(); // `${panelId}|${site}|${canal}` -> live aberta
 let liveStatus = { twitch: {}, kick: {} };
@@ -93,17 +90,20 @@ const bonusListOf = (g) => (g && (BONUS_1H[g.id] || BONUS_1H[Object.keys(BONUS_1
 // Nome igual vale primeiro; "contém" só vale se a sobra não for outra duração
 // ("Bônus +15% XP PokeIdle" não pode pegar "Bônus +15% XP PokeIdle (5h)").
 // Pontuação não conta: "XP - 1h" é o mesmo que "XP · 1h".
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%+]+/g, ' ').trim();
+const pickReward = (cards, titles) => {
+  for (const t of titles) {
+    const nt = norm(t); if (!nt) continue;
+    let c = cards.find((x) => norm(x.name) === nt);
+    if (!c) c = cards.find((x) => { const nn = norm(x.name); return nn.includes(nt) && !/\b\d+ ?h\b/.test(nn.replace(nt, ' ')); });
+    if (c) return { c, t };
+  }
+  return null;
+};
+// As mesmas funções, para rodar dentro da página da live.
 const MATCH_SRC = `
-  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9%+]+/g, ' ').trim();
-  const pickReward = (cards, titles) => {
-    for (const t of titles) {
-      const nt = norm(t); if (!nt) continue;
-      let c = cards.find((x) => norm(x.name) === nt);
-      if (!c) c = cards.find((x) => { const nn = norm(x.name); return nn.includes(nt) && !/\\b\\d+ ?h\\b/.test(nn.replace(nt, ' ')); });
-      if (c) return { c, t };
-    }
-    return null;
-  };`;
+  const norm = ${norm.toString()};
+  const pickReward = ${pickReward.toString()};`;
 
 const titlesOf = (text) => String(text || '').split('|').map((s) => s.trim()).filter(Boolean);
 const liveKey = (panelId, site, channel) => `${panelId}|${site}|${channel}`;
@@ -288,76 +288,131 @@ const KICK_REDEEM = (titles, dry) => `(async (titles, dry) => { ${KICK_FIND} ${M
   return { ok: true, label, confirmed: (balance != null && balAfter != null && balAfter < balance) || /resgatad|redeemed|sucesso/.test(after), balAfter, ...info };
 })(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'})`;
 
-// Twitch: vídeo na menor qualidade e mudo, gravado no próprio site.
-const TWITCH_PREPARE = `(() => {
-  let changed = false;
-  const set = (k, v) => { if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); changed = true; } };
-  set('video-quality', '{"default":"160p30"}');
-  set('video-muted', '{"default":true}');
-  set('volume', '0');
-  return changed;
-})()`;
+// ---------------------------------------------------------------------------
+// Lives leves
+//
+// Assistir não abre página nenhuma: o processo principal (src/lite.js) mantém
+// a presença de espectador com o login da conta e lê saldo e baú pela API.
+// Só quando há algo a fazer (pegar o baú da Twitch ou resgatar um prêmio) o
+// app abre a página escondida, faz e fecha. No máximo PAGES_AT_ONCE ao mesmo tempo.
+// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// Abrir, fechar e acompanhar lives
-// ---------------------------------------------------------------------------
+const PAGES_AT_ONCE = 2;
+const STATE_EVERY = 60 * 1000;
+const REWARDS_EVERY = 30 * 60 * 1000;
+const pageQueue = [];
+// Preço de cada prêmio por canal (o mesmo para todas as contas), guardado entre aberturas
+// para não abrir página só para descobrir o preço.
+const COSTS_KEY = 'multiidle.rewardCosts';
+let rewardCosts = {};
+try { rewardCosts = JSON.parse(localStorage.getItem(COSTS_KEY) || '{}') || {}; } catch { rewardCosts = {}; }
+const costKey = (lv, title) => `${lv.site}|${lv.channel}|${norm(title)}`;
+const knownCost = (lv, titles) => { for (const t of titles) { const c = rewardCosts[costKey(lv, t)]; if (c) return c; } return 0; };
+function rememberCost(lv, title, cost) {
+  if (!title || !cost) return;
+  rewardCosts[costKey(lv, title)] = cost;
+  try { localStorage.setItem(COSTS_KEY, JSON.stringify(rewardCosts)); } catch { /* ignora */ }
+}
+const discovering = new Set(); // canal cujo preço uma conta está descobrindo agora
+let pagesOpen = 0;
+
+// Página usada em cada ação: na Twitch o chat popout (leve, tem os pontos e o baú);
+// na Kick a página da live (os prêmios só aparecem nela).
+const actionUrl = (site, channel) => (site === 'twitch' ? `https://www.twitch.tv/popout/${channel}/chat?popout=` : `https://kick.com/${channel}`);
 
 function openLive(p, site, channel) {
   const key = liveKey(p.id, site, channel);
   const el = document.createElement('div');
   el.className = 'live';
   el.dataset.panel = p.id;
-  el.innerHTML = `<div class="live-cap"><span class="site ${site}">${SITE_NAME[site]}</span><b class="ch"></b><span class="info"></span></div>`;
+  el.innerHTML = `<div class="live-cap"><span class="site ${site}">${SITE_NAME[site]}</span><b class="ch"></b><span class="info"></span></div><div class="lite-note">Assistindo no modo leve (sem vídeo). A página só abre para pegar o baú ou resgatar.</div>`;
   $('.ch', el).textContent = channel;
-  const wv = document.createElement('webview');
-  wv.setAttribute('partition', livesPartition(p));
-  wv.setAttribute('src', liveUrl(site, channel));
-  el.appendChild(wv);
   $('#lives-body').appendChild(el);
 
   const lv = {
-    key, p, site, channel, el, wv,
-    ready: false, wcId: null, prepared: false, busy: false,
-    loggedIn: null, points: null, balance: null, balanceText: '', playing: false,
-    lastChest: 0, note: 'abrindo…', blockedUntil: 0, timer: null,
+    key, p, site, channel, el, wv: null, partition: livesPartition(p),
+    ready: false, wcId: null, busy: false,
+    loggedIn: null, points: null, balance: null, balanceText: '', claimId: null,
+    lastChest: 0, note: 'conectando…', blockedUntil: 0, cost: 0, rewardsAt: 0,
   };
   liveViews.set(key, lv);
-
-  wv.addEventListener('dom-ready', async () => {
-    if (!lv.ready) { lv.ready = true; lv.wcId = wv.getWebContentsId(); }
-    wv.setAudioMuted(true);
-    // Sem limite de CPU nas lives: com ele a Twitch para de contar o tempo assistido
-    // (e a live já gasta menos de 1% de CPU na menor qualidade).
-    if (site === 'twitch' && !lv.prepared) {
-      lv.prepared = true;
-      const changed = await runIn(lv, TWITCH_PREPARE, 10000).catch(() => false);
-      if (changed) wv.reload();
-    }
-  });
-  wv.addEventListener('render-process-gone', () => {
-    lv.note = 'a página travou; recarregando';
-    renderLive(lv);
-    setTimeout(() => { if (liveViews.has(key)) wv.reload(); }, 5000);
-  });
-
-  lv.timer = setInterval(() => pointsTick(lv), POINTS_EVERY[site]);
-  setTimeout(() => pointsTick(lv), FIRST_TICK);
-  log(`${p.name}: abriu a live de ${channel} (${SITE_NAME[site]})`);
+  log(`${p.name}: começou a assistir ${channel} (${SITE_NAME[site]}, modo leve)`);
   applyShownFilter();
   renderLive(lv);
   return lv;
 }
 
 function closeLive(lv, why) {
-  clearInterval(lv.timer);
+  if (lv.wv) lv.wv.remove();
   lv.el.remove();
   liveViews.delete(lv.key);
-  if (why) log(`${lv.p.name}: fechou a live de ${lv.channel} (${SITE_NAME[lv.site]}): ${why}`);
+  if (why) log(`${lv.p.name}: parou de assistir ${lv.channel} (${SITE_NAME[lv.site]}): ${why}`);
 }
 
 function closeLivesFor(panelId) {
   for (const lv of [...liveViews.values()]) if (lv.p.id === panelId) closeLive(lv, 'conta removida');
+  syncLite();
   renderLivesUi();
+}
+
+function syncLite() {
+  return api.liteSync([...liveViews.values()].map((lv) => ({ key: lv.key, partition: lv.partition, site: lv.site, channel: lv.channel }))).catch(() => {});
+}
+
+// Abre a página da live escondida, roda fn e fecha. Espera vaga se já houver páginas abertas.
+function withPage(lv, fn) {
+  return new Promise((resolve, reject) => {
+    pageQueue.push({ lv, fn, resolve, reject });
+    pumpPages();
+  });
+}
+
+function pumpPages() {
+  while (pagesOpen < PAGES_AT_ONCE && pageQueue.length) {
+    const job = pageQueue.shift();
+    if (!liveViews.has(job.lv.key)) { job.reject(new Error('a live foi fechada')); continue; }
+    pagesOpen++;
+    runPage(job).finally(() => { pagesOpen--; pumpPages(); });
+  }
+}
+
+async function runPage({ lv, fn, resolve, reject }) {
+  const wv = document.createElement('webview');
+  wv.setAttribute('partition', lv.partition);
+  wv.setAttribute('src', actionUrl(lv.site, lv.channel));
+  lv.wv = wv;
+  lv.el.classList.add('open');
+  lv.el.appendChild(wv);
+  try {
+    await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('a página não abriu')), 60000);
+      wv.addEventListener('dom-ready', () => { clearTimeout(t); res(); }, { once: true });
+      wv.addEventListener('render-process-gone', () => { clearTimeout(t); rej(new Error('a página travou')); }, { once: true });
+    });
+    wv.setAudioMuted(true);
+    lv.wcId = wv.getWebContentsId();
+    lv.ready = true;
+    resolve(await fn());
+  } catch (err) {
+    reject(err);
+  } finally {
+    lv.ready = false;
+    lv.wcId = null;
+    lv.wv = null;
+    wv.remove();
+    lv.el.classList.remove('open');
+  }
+}
+
+// Espera a parte dos pontos aparecer na página (o chat da Twitch monta em alguns segundos).
+async function waitTwitchPoints(lv) {
+  const end = Date.now() + 45000;
+  while (Date.now() < end) {
+    const ok = await runIn(lv, '!!document.querySelector(\'[data-test-selector="community-points-summary"]\')', 5000).catch(() => false);
+    if (ok) return true;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return false;
 }
 
 async function refreshLives() {
@@ -397,89 +452,145 @@ async function refreshLives() {
       const p = cfg.panels.find((x) => x.id === panelId);
       if (p) openLive(p, site, channel);
     }
+    await syncLite();
   } finally {
     refreshing = false;
     renderLivesUi();
   }
 }
 
-async function pointsTick(lv) {
-  if (!liveViews.has(lv.key) || lv.busy) return;
-  // Página ainda abrindo (a Kick pode passar de 40 s): tenta de novo logo, sem esperar a próxima rodada.
-  if (!lv.ready) {
-    if (!lv.retrySoon) lv.retrySoon = setTimeout(() => { lv.retrySoon = null; pointsTick(lv); }, 15000);
-    return;
+// A cada minuto: lê o estado de todas as lives (sem página) e faz o que estiver pendente.
+async function stateTick() {
+  if (!liveViews.size) return;
+  const all = await api.liteStates().catch(() => null);
+  if (!all) return;
+  let ended = false;
+  for (const lv of liveViews.values()) {
+    const s = all[lv.key];
+    if (!s) continue;
+    lv.loggedIn = s.loggedIn;
+    lv.points = s.points;
+    lv.balance = s.balance;
+    lv.balanceText = s.balance != null ? s.balance.toLocaleString('pt-BR') : '';
+    lv.claimId = s.claimId || null;
+    lv.note = s.note || '';
+    if (s.live === false && liveStatus[lv.site]) { liveStatus[lv.site][lv.channel] = false; ended = true; }
+    renderLive(lv);
   }
+  renderBadges();
+  // Alguma live acabou: troca para o próximo canal da lista agora.
+  if (ended) await refreshLives();
+  for (const lv of [...liveViews.values()]) act(lv).catch((err) => console.warn('[lives]', lv.key, err));
+}
+
+// Baú da Twitch e resgate: só abre a página quando há algo a fazer.
+async function act(lv) {
+  if (lv.busy || !lv.loggedIn || !lv.points) return;
+  const L = lv.p.lives;
+  const chest = lv.site === 'twitch' && L.chest && !!lv.claimId;
+  const redeem = await redeemDue(lv);
+  if (!chest && !redeem) return;
   lv.busy = true;
   try {
-    const L = lv.p.lives;
-    if (lv.site === 'twitch') {
-      const s = await runIn(lv, TWITCH_STATE(L.chest));
-      lv.loggedIn = s.loggedIn;
-      lv.points = s.points;
-      lv.playing = s.playing;
-      lv.balanceText = s.balanceText;
-      lv.balance = parsePoints(s.balanceText);
-      if (s.claimed) {
-        lv.lastChest = Date.now();
-        log(`${lv.p.name}: coletou o baú em ${lv.channel} (Twitch)`);
+    await withPage(lv, async () => {
+      if (lv.site === 'twitch') {
+        if (!(await waitTwitchPoints(lv))) throw new Error('os pontos não apareceram no chat');
+        if (chest) await claimChest(lv);
       }
-      if (s.loggedIn === null) lv.note = 'carregando';
-      else if (!s.loggedIn) lv.note = 'sem login: use "Entrar na Twitch"';
-      else if (!s.points) lv.note = 'sem pontos do canal aqui (ou carregando)';
-      else lv.note = '';
-      await maybeRedeem(lv);
-    } else {
-      const s = await runIn(lv, KICK_STATE());
-      lv.playing = s.playing;
-      lv.loggedIn = s.loggedIn;
-      lv.points = s.points;
-      lv.balanceText = s.balanceText;
-      lv.balance = parsePoints(s.balanceText);
-      if (s.loggedIn === null) lv.note = 'carregando';
-      else if (!s.loggedIn) lv.note = 'sem login: use "Entrar na Kick"';
-      else if (!s.playing) lv.note = 'vídeo parado';
-      else if (!s.points) lv.note = 'sem pontos do canal aqui (ou carregando)';
-      else lv.note = '';
-      await maybeRedeem(lv);
-    }
+      if (redeem) await doRedeem(lv);
+    });
   } catch (err) {
-    lv.note = `não consegui ler a página (${err.message})`;
-    console.warn('[lives]', lv.key, err);
+    lv.note = `não consegui abrir a página (${err.message}); tento de novo no próximo minuto`;
   } finally {
+    if (lv.discovering) { discovering.delete(lv.discovering); lv.discovering = null; }
     lv.busy = false;
     renderLive(lv);
     renderBadges();
   }
 }
 
-async function maybeRedeem(lv) {
+// Baú: o ícone aparece no resumo de pontos do chat alguns segundos depois de abrir.
+// Clica só nele e confere pela API se o baú sumiu mesmo.
+const CHEST_CLICK = `(() => { const i = document.querySelector('[data-test-selector="community-points-summary"] .claimable-bonus__icon'); const b = i && i.closest('button'); if (b) { b.click(); return true; } return false; })()`;
+async function claimChest(lv) {
+  const before = lv.balance;
+  let clicked = false;
+  for (let i = 0; i < 12 && !clicked; i++) {
+    clicked = await runIn(lv, CHEST_CLICK, 5000).catch(() => false);
+    if (!clicked) await new Promise((r) => setTimeout(r, 1500));
+  }
+  if (!clicked) { lv.note = 'o baú não apareceu no chat; tento de novo no próximo minuto'; return; }
+  await new Promise((r) => setTimeout(r, 2500));
+  const s = await api.liteRefresh(lv.key).catch(() => null);
+  if (s && !s.claimId) {
+    lv.claimId = null;
+    lv.lastChest = Date.now();
+    lv.balance = s.balance;
+    lv.balanceText = s.balance != null ? s.balance.toLocaleString('pt-BR') : lv.balanceText;
+    const gain = before != null && s.balance != null ? ` (+${s.balance - before}, saldo ${s.balance})` : '';
+    log(`${lv.p.name}: pegou o baú em ${lv.channel} (Twitch)${gain}`);
+  } else {
+    lv.note = 'cliquei no baú mas ele continua lá; tento de novo no próximo minuto';
+  }
+}
+
+// Precisa resgatar agora? Confere tudo sem abrir página.
+async function redeemDue(lv) {
   const L = lv.p.lives;
   const titles = titlesOf(lv.site === 'twitch' ? L.rewardTwitch : L.rewardKick);
-  if (!titles.length || !lv.loggedIn || !lv.points) return;
+  if (!titles.length) return false;
   const g = gameById(lv.p.gameId);
   const gap = ((g && g.livesGap) || 10) * 60 * 1000;
-  const lock = `${lv.p.id}|${lv.site}`;
-  if (Date.now() - (L.lastRedeem[lv.site] || 0) < gap || Date.now() < lv.blockedUntil || redeemLocks.has(lock)) return;
-  // Sem pontos para o prêmio: só volta a abrir a janela quando o saldo alcançar o preço.
-  if (lv.needCost && lv.balance != null && lv.balance < lv.needCost) { lv.lastRedeemMsg = `juntando pontos (${lv.balance} de ${lv.needCost})`; return; }
+  if (Date.now() - (L.lastRedeem[lv.site] || 0) < gap || Date.now() < lv.blockedUntil || redeemLocks.has(`${lv.p.id}|${lv.site}`)) return false;
+  // Twitch: preço dos prêmios pela API (sem página).
+  if (lv.site === 'twitch' && Date.now() - lv.rewardsAt > REWARDS_EVERY) {
+    const list = await api.liteRewards(lv.key).catch(() => []);
+    if (list.length) {
+      lv.rewardsAt = Date.now();
+      const found = pickReward(list.filter((r) => r.ok), titles);
+      lv.cost = found ? found.c.cost : 0;
+      if (found) rememberCost(lv, found.t, found.c.cost);
+      if (!found) {
+        lv.lastRedeemMsg = 'prêmio não encontrado ou pausado neste canal';
+        lv.blockedUntil = Date.now() + RETRY_AFTER_FAIL;
+        return false;
+      }
+    }
+  }
+  if (!lv.cost) lv.cost = knownCost(lv, titles);
+  // Preço ainda desconhecido (Kick): só uma conta por canal abre a página para descobrir.
+  if (!lv.cost) {
+    const ch = `${lv.site}|${lv.channel}`;
+    if (discovering.has(ch)) return false;
+    discovering.add(ch);
+    lv.discovering = ch;
+  }
+  if (lv.cost && lv.balance != null && lv.balance < lv.cost) {
+    lv.lastRedeemMsg = `juntando pontos (${lv.balance} de ${lv.cost})`;
+    return false;
+  }
+  return true;
+}
 
+async function doRedeem(lv) {
+  const L = lv.p.lives;
+  const titles = titlesOf(lv.site === 'twitch' ? L.rewardTwitch : L.rewardKick);
+  const lock = `${lv.p.id}|${lv.site}`;
+  if (redeemLocks.has(lock)) return;
   redeemLocks.add(lock);
   try {
     const r = await runIn(lv, (lv.site === 'twitch' ? TWITCH_REDEEM : KICK_REDEEM)(titles), lv.site === 'kick' ? 150000 : 40000).catch((err) => ({ ok: false, reason: err.message }));
+    if (r && r.cost) { lv.cost = r.cost; rememberCost(lv, r.title, r.cost); }
     if (r && r.ok) {
       L.lastRedeem[lv.site] = Date.now();
       save();
       lv.lastRedeemMsg = `resgatou "${r.title}" às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}`;
-      lv.needCost = 0;
       log(`${lv.p.name}: RESGATOU "${r.name || r.title}" (${r.cost} pontos) em ${lv.channel} (${SITE_NAME[lv.site]})${r.confirmed ? '' : ' (sem confirmação na tela)'}`);
       toast(`${lv.p.name}: resgatou "${r.name || r.title}" em ${lv.channel}`);
     } else if (r) {
       lv.lastRedeemMsg = r.reason;
-      lv.needCost = r.cost && r.balance != null && r.cost > r.balance ? r.cost : 0;
-      // Página ainda carregando (painel não abriu, página lenta): tenta de novo na próxima
-      // rodada, sem registrar. Só vira erro depois de 5 vezes seguidas.
-      const soft = /não abriu|não respondeu|ainda está abrindo|never sent|destroyed|navigat/i.test(r.reason || '');
+      // Página lenta: tenta de novo no próximo minuto, sem registrar. Erro só depois de 5 seguidas.
+      const soft = /não abriu|não respondeu|não apareceram|ainda está abrindo|never sent|destroyed|navigat|travou/i.test(r.reason || '');
       lv.softFails = soft ? (lv.softFails || 0) + 1 : 0;
       if (soft && lv.softFails < 5) { lv.lastRedeemMsg = 'carregando os pontos; tento de novo já já'; return; }
       if (soft) lv.softFails = 0;
@@ -490,6 +601,7 @@ async function maybeRedeem(lv) {
     }
   } finally {
     redeemLocks.delete(lock);
+    if (lv.discovering) { discovering.delete(lv.discovering); lv.discovering = null; }
   }
 }
 
@@ -669,9 +781,9 @@ function startLives() {
   });
   $('#lives-check-now').addEventListener('click', async () => {
     // Recarrega as lives desta conta (pega o login novo) e confere tudo.
-    for (const lv of livesOfPanel(livesShownFor)) { lv.blockedUntil = 0; if (lv.ready) lv.wv.reload(); }
+    for (const lv of livesOfPanel(livesShownFor)) { lv.blockedUntil = 0; lv.rewardsAt = 0; await api.liteRefresh(lv.key).catch(() => {}); }
     await refreshLives();
-    setTimeout(() => livesOfPanel(livesShownFor).forEach(pointsTick), 12000);
+    stateTick();
     toast('Conferindo as lives…');
   });
   $('#lives-open-log').addEventListener('click', async () => {
@@ -707,7 +819,7 @@ function startLives() {
     }
     // Mudou de qual conta vem o login: reabre essas lives com o login certo.
     for (const lv of [...liveViews.values()]) {
-      if (lv.wv.getAttribute('partition') !== livesPartition(lv.p)) closeLive(lv, 'trocou o login da Twitch/Kick');
+      if (lv.partition !== livesPartition(lv.p)) closeLive(lv, 'trocou o login da Twitch/Kick');
     }
     save();
     toast('Lives salvas. Conferindo quem está ao vivo…');
@@ -715,5 +827,6 @@ function startLives() {
   });
 
   setInterval(refreshLives, STATUS_EVERY);
-  refreshLives();
+  setInterval(stateTick, STATE_EVERY);
+  refreshLives().then(() => setTimeout(stateTick, 15000));
 }

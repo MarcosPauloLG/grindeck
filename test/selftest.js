@@ -66,20 +66,17 @@ module.exports = async function selftest({ win, tray, quit }) {
     await sleep(300);
     check('Zoom volta a 100%', Math.abs(w2.getZoomFactor() - 1) < 0.01);
 
-    // Eco: o mesmo cálculo pesado fica mais lento no painel 2
-    const bench = '(() => { const t = performance.now(); let x = 0; for (let i = 0; i < 3e7; i++) x += i % 7; return performance.now() - t; })()';
-    // O PC pode estar ocupado: vale a medida mais rápida de 3.
-    const fastest = async () => { let m = Infinity; for (let i = 0; i < 3; i++) m = Math.min(m, await w2.executeJavaScript(bench)); return m; };
-    const tNormal = await fastest();
+    // Eco: só deixa o Chromium economizar quando o painel não está à vista.
+    // Não usa mais o limitador do DevTools (que gastava mais CPU do que poupava).
     await click(1, 'cpu'); // eco
     await sleep(1000);
-    const tEco = await fastest();
-    check('Eco deixa a CPU da página mais lenta', tEco > tNormal * 2, `normal ${tNormal.toFixed(0)} ms, eco ${tEco.toFixed(0)} ms`);
+    check('Eco não usa o limitador do DevTools', !w2.debugger.isAttached());
+    const ecoRuns = await w2.executeJavaScript('new Promise((r) => { let n = 0; const i = setInterval(() => n++, 50); setTimeout(() => { clearInterval(i); r(n); }, 1000); })');
+    check('Eco mantém o jogo rodando', ecoRuns >= 1, `contador=${ecoRuns} em 1s`);
     await click(1, 'cpu'); // pausado
     await click(1, 'cpu'); // normal
     await sleep(500);
-    const tBack = await w2.executeJavaScript(bench);
-    check('Volta ao normal remove o limite', tBack < tEco / 1.5, `${tBack.toFixed(0)} ms`);
+    check('Volta ao normal solta o painel', !w2.debugger.isAttached());
 
     // Iframe de outro site dentro do painel 1 (como muitos jogos)
     await w1.executeJavaScript(`(() => { const f = document.createElement('iframe');
@@ -206,6 +203,9 @@ module.exports = async function selftest({ win, tray, quit }) {
     check('Contas aparecem logo abaixo do jogo selecionado', nestedUnder);
 
     // Botão Votar: sem link abre o cadastro; com link abre janela com o login da conta
+    const defVote = await ui('gameById("pokeafk") && gameById("pokeafk").voteUrl');
+    check('PokeAFK já vem com o link de votação do TopIdle', defVote === 'https://topidle.com/jogo/pokeafk-445391', String(defVote));
+    await ui('(() => { const g = cfg.games.find((x) => x.id === cfg.selectedGame) || gameById("pokeafk"); g.voteUrl = ""; renderSidebar(); return true; })()').catch(() => {});
     const voteState = await ui('(() => { const b = document.getElementById("btn-vote"); return { hidden: b.hidden, unset: b.classList.contains("unset") }; })()');
     check('Botão Votar aparece no topo (sem link ainda)', !voteState.hidden && voteState.unset, JSON.stringify(voteState));
     await ui('document.getElementById("btn-vote").click()');
