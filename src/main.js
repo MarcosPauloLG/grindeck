@@ -35,8 +35,10 @@ const DEFAULT_CONFIG = {
   window: { width: 1400, height: 900, maximized: false },
 };
 
-// Para testes: MULTIIDLE_DATA aponta para outra pasta de dados.
-if (process.env.MULTIIDLE_DATA) app.setPath('userData', process.env.MULTIIDLE_DATA);
+// Pasta de dados: a padrão do Windows, ou a pasta "dados" ao lado do .exe (modo
+// portátil, ver portable.js). Para testes: MULTIIDLE_DATA aponta para outra pasta.
+const portable = require('./portable');
+portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
 const configPath = path.join(app.getPath('userData'), 'config.json');
@@ -577,7 +579,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', showWindow);
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     app.setAppUserModelId('com.multiidle.app');
     // Alguns sites bloqueiam o "Electron" no user agent; apresenta-se como Chrome.
     app.userAgentFallback = app.userAgentFallback
@@ -585,6 +587,10 @@ if (!app.requestSingleInstanceLock()) {
       .replace(/\smultiidle\/\S+/i, '');
 
     appIcon = makeIcon(64);
+    // Modo portátil: restaura os logins se a pasta veio de outro PC (antes de abrir os painéis).
+    const panelPartitions = () => (config.panels || []).map((p) => p.partition).filter(isPanelPartition);
+    const port = await portable.afterReady(session, panelPartitions).catch((err) => { console.warn('[portátil]', err); return portable.state; });
+    if (DEBUG && port.portable) console.log(`[portátil] pasta=${port.dir} outroPC=${port.newMachine} logins restaurados=${port.imported}`);
     registerIpc();
     createTray();
     createWindow();
@@ -593,10 +599,19 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  app.on('before-quit', () => {
+  let loginsSaved = false;
+  app.on('before-quit', (e) => {
     isQuitting = true;
     rememberBounds();
     saveConfigNow();
+    // Modo portátil: guarda a cópia dos logins antes de sair.
+    if (portable.state.portable && !loginsSaved) {
+      e.preventDefault();
+      loginsSaved = true;
+      const parts = (config.panels || []).map((p) => p.partition).filter(isPanelPartition);
+      Promise.race([portable.exportLogins(session, parts), new Promise((r) => setTimeout(r, 4000))])
+        .catch(() => {}).finally(() => app.quit());
+    }
   });
 
   app.on('window-all-closed', () => {

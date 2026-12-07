@@ -48,3 +48,28 @@ subst M: /D
 Abre o app com uma pasta de dados temporária e quatro painéis de teste, clica nos controles e confere: login isolado, mudo, zoom, eco, pausa (inclusive dentro de iframes), layouts, páginas, maximizar, bandeja, novo painel e config salva.
 
 As configurações e os logins ficam em `%APPDATA%\MultiIdle`.
+
+## Versão portátil (levar para outro PC)
+
+Se existir a pasta `dados` ao lado do `MultiIdle.exe`, o app guarda tudo nela:
+contas, configuração, dados dos jogos e logins da Twitch/Kick. Copie a pasta
+inteira para outro PC e abra o `MultiIdle.exe`: tudo continua configurado e
+logado, sem instalar nada.
+
+Como funciona: o Windows criptografa os cookies (logins) com uma chave que só
+vale no PC/usuário onde foram criados. No modo portátil o app guarda também
+`dados/logins.json` (a cada 2 minutos e ao sair). Quando percebe que está em
+outro PC (`dados/portatil.json`), descarta os cookies ilegíveis e restaura os
+logins dessa cópia. `src/portable.js` faz isso.
+
+Montar a pasta portátil (depois de `npm run dist`):
+
+```powershell
+npm run portatil -- "C:\caminho\MultiIdle Portatil"                    # começa do zero
+npm run portatil -- "C:\caminho\MultiIdle Portatil" --com-meus-dados   # leva os dados do MultiIdle instalado
+```
+
+**Atenção:** `dados/logins.json` dá acesso às contas. Trate a pasta como uma senha.
+
+Teste de troca de PC: `test/portable-check.js` com `MULTIIDLE_MACHINE` diferente
+simula outro PC (apaga os cookies e restaura de `logins.json`).
