@@ -1067,7 +1067,16 @@ function openSettings() {
   form.ecoRate.value = cfg.settings.ecoRate;
   $('#eco-rate-label').textContent = `${cfg.settings.ecoRate}×`;
   $('#dlg-settings').showModal();
+  api.dataInfo().then((d) => {
+    if (!d) return;
+    $('#data-path').textContent = d.dir;
+    $('#data-hint').textContent = d.portable
+      ? 'Tudo fica nesta pasta. Para levar a outro PC: feche o MultiIdle (bandeja > Sair), copie a pasta "dados" e cole por cima da pasta "dados" do MultiIdle no outro PC. Ao abrir, tudo estará configurado e logado. Atenção: essa pasta dá acesso às suas contas; trate-a como uma senha.'
+      : 'Os dados ficam nesta pasta deste PC.';
+  });
 }
+
+$('#btn-open-data').addEventListener('click', () => api.openDataFolder());
 
 $('#form-settings').ecoRate.addEventListener('input', (e) => {
   $('#eco-rate-label').textContent = `${e.target.value}×`;

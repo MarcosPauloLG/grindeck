@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net,
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -480,6 +480,16 @@ function registerIpc() {
     saveConfigNow();
     app.relaunch();
     app.exit(0);
+  });
+
+  // Pasta "dados": onde ficam contas e logins (copiar para levar a outro PC).
+  ipcMain.handle('app:data-info', (e) => (fromMainWindow(e) ? { dir: app.getPath('userData'), portable: portable.state.portable } : null));
+  ipcMain.handle('app:open-data', async (e) => {
+    if (!fromMainWindow(e)) return;
+    saveConfigNow();
+    const parts = (config.panels || []).map((p) => p.partition).filter(isPanelPartition);
+    await Promise.race([portable.exportLogins(session, parts).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+    return shell.openPath(app.getPath('userData'));
   });
 
   ipcMain.handle('app:hide', (e) => { if (fromMainWindow(e)) hideWindow(); });

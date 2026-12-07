@@ -48,6 +48,12 @@ function machineId(app) {
   return id;
 }
 
+// Instalado numa pasta sem permissão de escrita (ex.: Arquivos de Programas): usa a pasta padrão.
+function writable(dir) {
+  const t = path.join(dir, '.teste-escrita');
+  try { fs.writeFileSync(t, ''); fs.rmSync(t, { force: true }); return true; } catch { return false; }
+}
+
 function removeIfExists(file) {
   try { fs.rmSync(file, { force: true }); } catch { /* ignora */ }
 }
@@ -59,7 +65,7 @@ function setup(app) {
     app.setPath('userData', process.env.MULTIIDLE_DATA);
   } else if (app.isPackaged) {
     const dir = path.join(path.dirname(process.execPath), 'dados');
-    if (fs.existsSync(dir)) app.setPath('userData', dir);
+    if (fs.existsSync(dir) && writable(dir)) app.setPath('userData', dir);
   }
   const dir = app.getPath('userData');
   st.dir = dir;

@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('api', {
   metrics: () => ipcRenderer.invoke('app:metrics'),
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
   hideToTray: () => ipcRenderer.invoke('app:hide'),
+  dataInfo: () => ipcRenderer.invoke('app:data-info'),
+  openDataFolder: () => ipcRenderer.invoke('app:open-data'),
   openWindow: (url, partition) => ipcRenderer.invoke('app:open-window', { url, partition }),
   livesStatus: (channels) => ipcRenderer.invoke('lives:status', channels),
   livesExec: (wcId, code) => ipcRenderer.invoke('lives:exec', { wcId, code }),

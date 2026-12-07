@@ -49,6 +49,15 @@ Abre o app com uma pasta de dados temporária e quatro painéis de teste, clica 
 
 As configurações e os logins ficam em `%APPDATA%\MultiIdle`.
 
+## Instalador e pasta dados
+
+O instalador (`npm run dist`) cria a pasta `dados` ao lado do `MultiIdle.exe`.
+Contas, configuração e logins ficam nela. Reinstalar ou atualizar nunca apaga
+essa pasta. Ao desinstalar, o app pergunta se quer apagá-la (o padrão é não).
+Em Configurações, o botão "Abrir pasta dados" mostra onde ela está. Para levar
+tudo a outro PC, feche o MultiIdle, copie a pasta `dados` e cole por cima da
+pasta `dados` do MultiIdle instalado no outro PC.
+
 ## Versão portátil (levar para outro PC)
 
 Se existir a pasta `dados` ao lado do `MultiIdle.exe`, o app guarda tudo nela:
