@@ -4,6 +4,15 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.6.1',
+    itens: [
+      '💎 **Precificar** (só no PokeIdle): no jogo, clique em "Copiar p/ ChatGPT" na ficha do Pokémon e depois em "Precificar o que copiei". Mostra o preço justo em Gemas pelas vendas reais do mercado. Precificador feito pelo **Briaoale** (briaoale.github.io).',
+      '📊 **Barra de consumo** em todas as abas: o botão 📊 lá em cima mostra CPU, RAM e as contas que mais gastam, igual ao Início.',
+      '⚙️ **Configurações novas**: separadas por seção, com chaves de liga/desliga e uma explicação curta em cada opção.',
+      '🟪 Instalador com o ícone do MultiIdle.',
+    ],
+  },
+  {
     versao: '0.6.0',
     itens: [
       '🏠 **Início**: resumo de todas as contas (Idle Pokemoon, PokeIdle, PokeAFK e Tibidle com XP/h, ouro, drops e capturas) e o Farming separado por jogo e conta.',

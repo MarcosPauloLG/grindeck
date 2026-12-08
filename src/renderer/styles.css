@@ -1206,3 +1206,71 @@ body.inicio-on #btn-obj { display: none; }
 .btn.eco[hidden] { display: none; }
 .btn.eco.on { background: rgba(16, 185, 129, .16); border-color: #10b981; color: #6ee7b7; }
 .panel.eco-conta { box-shadow: inset 0 0 0 2px rgba(16, 185, 129, .75); }
+
+/* Precificar (PokeIdle): a página do precificador dentro do app */
+dialog.preco { width: min(1180px, calc(100vw - 40px)); height: calc(100vh - 40px); max-height: none; padding: 0; overflow: hidden; display: none; flex-direction: column; }
+dialog.preco[open] { display: flex; }
+#preco-status { padding: 0 22px; margin: 0 0 10px; color: var(--muted); }
+.preco-corpo { flex: 1; min-height: 0; border-top: 1px solid var(--line); background: #fff; }
+.preco-corpo webview { width: 100%; height: 100%; display: flex; }
+
+/* ---------- Configurações (seções à esquerda, opções em cartões) ---------- */
+dialog.cfg { width: min(900px, calc(100vw - 40px)); height: min(640px, calc(100vh - 40px)); padding: 0; overflow: hidden; }
+dialog.cfg form { display: flex; height: 100%; }
+.cfg-nav { width: 210px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 18px 12px; background: rgba(0, 0, 0, .18); border-right: 1px solid var(--line); }
+.cfg-nav-tit { display: flex; align-items: center; gap: 10px; padding: 2px 8px 16px; font-size: 15px; }
+.cfg-tab { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.cfg-tab span { width: 20px; text-align: center; }
+.cfg-tab:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.cfg-tab.on { background: rgba(124, 91, 242, .2); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+.cfg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cfg-sec { display: none; flex: 1; overflow: auto; padding: 22px 26px 8px; }
+.cfg-sec.on { display: block; animation: cfgEntra .18s ease-out; }
+@keyframes cfgEntra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.cfg-sec header { margin-bottom: 14px; }
+.cfg-sec header h2 { margin: 0 0 4px; font-size: 20px; }
+.cfg-sec header p { margin: 0; font-size: 13px; }
+.cfg-grupo { margin-bottom: 18px; }
+.cfg-rot { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .7px; color: var(--accent-2); }
+.cfg-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); margin-bottom: 8px; }
+dialog.cfg .check { flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 16px; margin: 0 0 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); transition: border-color .15s; }
+dialog.cfg .check:hover { border-color: rgba(124, 91, 242, .55); }
+dialog.cfg .check > span { display: flex; flex-direction: column; gap: 3px; }
+dialog.cfg .check > span > .muted { font-size: 12px; line-height: 1.4; }
+dialog.cfg .check.lite-sub { margin-left: 22px; }
+dialog.cfg .check input[type="checkbox"] { appearance: none; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); position: relative; cursor: pointer; transition: background .18s; }
+dialog.cfg .check input[type="checkbox"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); transition: transform .18s; }
+dialog.cfg .check input[type="checkbox"]:checked { background: var(--accent); }
+dialog.cfg .check input[type="checkbox"]:checked::after { transform: translateX(16px); }
+dialog.cfg .check input[type="checkbox"]:disabled { opacity: .45; }
+.cfg-range { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); margin-bottom: 8px; }
+.cfg-range > span { display: flex; align-items: baseline; gap: 6px; color: var(--text); }
+.cfg-val { color: var(--accent-2); }
+dialog.cfg .wall-row { margin-top: 0; }
+dialog.cfg .actions { margin: 0; padding: 12px 26px 16px; border-top: 1px solid var(--line); background: rgba(0, 0, 0, .12); }
+@media (max-width: 720px) { .cfg-nav { width: 64px; } .cfg-tab { justify-content: center; font-size: 0; } .cfg-tab span { font-size: 16px; } .cfg-nav-tit b { display: none; } }
+
+/* ---------- Barra flutuante de consumo ---------- */
+.btn.consumo.on { background: rgba(56, 189, 248, .16); border-color: #38bdf8; }
+.consumo-flutuante { position: fixed; top: 60px; right: 14px; z-index: 60; width: 340px; max-height: calc(100vh - 80px); overflow: auto;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  transform: translateY(-14px); opacity: 0; pointer-events: none; transition: transform .2s ease-out, opacity .2s; }
+.consumo-flutuante.on { transform: none; opacity: 1; pointer-events: auto; }
+.consumo-cab { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px 14px; position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.consumo-cab small { color: #10b981; font-size: 11px; }
+.consumo-cab small::before { content: '●'; margin-right: 4px; }
+.consumo-corpo { padding: 0 10px 12px; display: grid; gap: 10px; }
+.consumo-corpo .ini-card { margin: 0; }
+.consumo-corpo .ini-monitor h3 { display: none; }
+.consumo-top { padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .2); display: grid; gap: 8px; }
+.consumo-top-tit { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+.consumo-conta { display: grid; grid-template-columns: 1fr 80px 62px; align-items: center; gap: 8px; cursor: pointer; border-radius: 8px; padding: 3px 4px; }
+.consumo-conta:hover { background: rgba(255, 255, 255, .05); }
+.consumo-nome { display: flex; flex-direction: column; min-width: 0; }
+.consumo-nome b, .consumo-nome small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.consumo-nome small { font-size: 10px; color: var(--muted); }
+.consumo-barra { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.consumo-barra i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #38bdf8); }
+.consumo-num { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; display: flex; flex-direction: column; }
+.consumo-num small { font-size: 10px; color: var(--muted); }
+.cfg-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(124, 91, 242, .6); }

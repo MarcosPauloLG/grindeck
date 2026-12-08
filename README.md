@@ -1,91 +1,131 @@
-# MultiIdle
+<div align="center">
 
-App Electron para Windows que mostra várias contas de jogos idle em painéis lado a lado.
+# 🟪 MultiIdle
 
-## ⬇️ Baixar
+**Todas as suas contas de jogos idle numa janela só. Leve, seguro e de código aberto.**
 
-**[Baixar a última versão](https://github.com/MarcosPauloLG/multiidle/releases/latest)**: abra a página, clique em `Instalar-MultiIdle-….exe` e depois abra o arquivo baixado.
-Se o MultiIdle já estiver instalado, ele atualiza por cima e mantém suas contas e logins (pasta `dados`).
+[![Baixar](https://img.shields.io/github/v/release/MarcosPauloLG/multiidle?label=Baixar&style=for-the-badge&color=7c5bf2)](https://github.com/MarcosPauloLG/multiidle/releases/latest)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d6?style=for-the-badge)
+![Código aberto](https://img.shields.io/badge/c%C3%B3digo-aberto-10b981?style=for-the-badge)
 
-A partir da versão 0.5.3 o MultiIdle **se atualiza sozinho**: procura ao abrir e a cada 4 horas, baixa em segundo plano e mostra o botão **⬆ Atualizar** na barra de cima (ou instala ao sair). Para publicar uma versão nova, a release no GitHub precisa ter o `Instalar-MultiIdle-<versão>.exe`, o `.blockmap` e o `latest.yml` gerados em `dist/`.
+</div>
 
-## Recursos
+---
 
-- **Login separado por painel**: cada conta tem sua própria sessão (cookies e armazenamento). Dá para abrir várias contas do mesmo jogo ao mesmo tempo.
-- **Controles por painel**: voltar, recarregar (F5), página inicial, zoom (25% a 200%), mudo, modo de CPU, maximizar, DevTools (F12), sair da conta e remover.
-- **Layouts em grade**: de 1×1 até 4×4. Quando há mais contas que espaços na grade, aparece uma barra de rolagem para baixo (Ctrl+PageUp e Ctrl+PageDown rolam uma tela). Para trocar dois painéis de lugar, arraste um pelo cabeçalho até o outro.
-- **Bandeja**: fechar a janela esconde o app na bandeja e os jogos continuam rodando. O menu da bandeja tem mutar tudo, eco, pausar, recarregar e sair.
-- **Economia de CPU**:
-  - *Eco*: limita a CPU do painel (de 2× a 20× mais lento, ajustável).
-  - *Pausado*: congela a página, que quase não usa CPU. Ao retomar, o jogo continua de onde parou.
-  - *Eco automático*: entra quando a janela está escondida ou minimizada, e nos painéis que estão em outra página.
-  - O uso de CPU e memória de cada painel aparece no cabeçalho dele.
+## ⬇️ Como instalar
 
-## Rodar em modo de desenvolvimento
+1. Abra a **[página da última versão](https://github.com/MarcosPauloLG/multiidle/releases/latest)**.
+2. Clique em **`Instalar-MultiIdle-….exe`** para baixar.
+3. Abra o arquivo baixado e siga o instalador.
 
-```powershell
-npm install
-npm start
-```
+Pronto: o MultiIdle **se atualiza sozinho** depois disso. Quando sai uma versão nova, aparece o botão **⬆ Atualizar** lá em cima; suas contas e logins continuam onde estavam.
 
-## Gerar o instalador (.exe)
+> O Windows pode mostrar o aviso "O Windows protegeu o computador" porque o instalador não tem uma assinatura paga. Clique em **Mais informações → Executar assim mesmo**. Se quiser conferir antes, todo o código está aqui no GitHub.
 
-```powershell
-npm run dist
-```
+---
 
-O instalador fica na pasta `dist/`.
+## 🎮 Vários jogos idle ao mesmo tempo
 
-Se a pasta do projeto tiver um caminho muito longo (mais de 260 caracteres), o NSIS não acha os próprios arquivos. Nesse caso, gere o instalador a partir de uma letra de unidade temporária:
+Abra várias contas, de vários jogos diferentes, lado a lado. Cada conta tem o **seu próprio login**, então dá para ter 2, 3, 4 contas do mesmo jogo abertas juntas.
 
-```powershell
-subst M: .
-cd M:\
-npm run dist
-cd C:\
-subst M: /D
-```
+Já vem pronto para:
 
-## Teste automático
+| Jogo | |
+|---|---|
+| 🟢 **PokeAFK** | modo bateria sem recarregar, caçadas |
+| 🔴 **PokeIdle** | compra automática de itens, modo Ultra, **Precificar** |
+| 🟣 **Idle Pokemoon** | resumo de XP/h e ouro, caçadas, RMT por hora |
+| 🟠 **Tibidle** | resumo do personagem no modo econômico |
+| 🔵 **Grand Line IdleVerse** | modo light automático |
 
-```powershell
-.\test\run-selftest.ps1
-```
+E qualquer outro jogo de navegador: é só clicar em **+ Adicionar jogo** e colar o endereço.
 
-Abre o app com uma pasta de dados temporária e quatro painéis de teste, clica nos controles e confere: login isolado, mudo, zoom, eco, pausa (inclusive dentro de iframes), layouts, páginas, maximizar, bandeja, novo painel e config salva.
+---
 
-As configurações e os logins ficam em `%APPDATA%\MultiIdle`.
+## ⚡ Consumo muito baixo
 
-## Instalador e pasta dados
+O MultiIdle foi feito para deixar várias contas rodando o dia todo **sem pesar o PC**:
 
-O instalador (`npm run dist`) cria a pasta `dados` ao lado do `MultiIdle.exe`.
-Contas, configuração e logins ficam nela. Reinstalar ou atualizar nunca apaga
-essa pasta. Ao desinstalar, o app pergunta se quer apagá-la (o padrão é não).
-Em Configurações, o botão "Abrir pasta dados" mostra onde ela está. Para levar
-tudo a outro PC, feche o MultiIdle, copie a pasta `dados` e cole por cima da
-pasta `dados` do MultiIdle instalado no outro PC.
+- **Modo Eco**: deixa a conta mais lenta no processador (de 2× a 20×) e liga o modo leve do próprio jogo. O jogo continua rodando, só gasta bem menos.
+- **Eco automático**: as contas que não estão na tela, ou com a janela minimizada, entram em Eco sozinhas.
+- **Pausado**: congela a conta quase a zero de CPU. Ao voltar, o jogo continua de onde parou.
+- **Modo LITE** para PC fraco: tira os efeitos visuais e economiza ainda mais memória.
+- **📊 Barra de consumo**: em qualquer aba, o botão 📊 mostra quanto de CPU e RAM o app está usando e quais contas gastam mais.
 
-## Versão portátil (levar para outro PC)
+---
 
-Se existir a pasta `dados` ao lado do `MultiIdle.exe`, o app guarda tudo nela:
-contas, configuração, dados dos jogos e logins da Twitch/Kick. Copie a pasta
-inteira para outro PC e abra o `MultiIdle.exe`: tudo continua configurado e
-logado, sem instalar nada.
+## ✨ Recursos
 
-Como funciona: o Windows criptografa os cookies (logins) com uma chave que só
-vale no PC/usuário onde foram criados. No modo portátil o app guarda também
-`dados/logins.json` (a cada 2 minutos e ao sair). Quando percebe que está em
-outro PC (`dados/portatil.json`), descarta os cookies ilegíveis e restaura os
-logins dessa cópia. `src/portable.js` faz isso.
+- 🏠 **Início**: resumo de todas as contas numa tela só (XP/h, ouro, drops, capturas) e o monitor de CPU e RAM.
+- 📺 **Lives da Twitch e da Kick**: farma pontos das lives e resgata os bônus dos jogos sozinho.
+- 🔁 **Botão Eco**: o que você faz numa conta (cliques, rolagem, teclas) acontece igual nas outras contas do mesmo jogo.
+- 📋 **Objetivos**: tarefas diárias e semanais de cada jogo ao lado das contas.
+- 🧩 **Extensões do Chrome**: instale pela Chrome Web Store e ligue ou desligue em cada conta.
+- 🎯 **Caçadas**: as melhores áreas para o seu nível (PokeAFK e Idle Pokemoon).
+- ♻️ **Contas salvas**: remover uma conta não apaga o login; dá para colocar de volta quando quiser.
+- 🗂️ **Layouts em grade** de 1×1 até 4×4, arrastar para trocar contas de lugar, zoom por conta.
+- 🎨 **Temas** e papel de parede seu.
+- 🪟 **Bandeja**: fechou a janela, os jogos continuam rodando perto do relógio.
 
-Montar a pasta portátil (depois de `npm run dist`):
+---
 
-```powershell
-npm run portatil -- "C:\caminho\MultiIdle Portatil"                    # começa do zero
-npm run portatil -- "C:\caminho\MultiIdle Portatil" --com-meus-dados   # leva os dados do MultiIdle instalado
-```
+## 💎 Precificar (PokeIdle)
 
-**Atenção:** `dados/logins.json` dá acesso às contas. Trate a pasta como uma senha.
+Quanto vale o seu Pokémon? No PokeIdle, abra a ficha do Pokémon, clique em **"Copiar p/ ChatGPT"** e depois em **💎 Precificar → Precificar o que copiei**. Aparece o **preço justo em Gemas**, a faixa de preço e as vendas parecidas, tudo com base nas vendas reais do mercado do jogo.
 
-Teste de troca de PC: `test/portable-check.js` com `MULTIIDLE_MACHINE` diferente
-simula outro PC (apaga os cookies e restaura de `logins.json`).
+> 🙌 **Créditos:** o precificador é do **[Briaoale](https://briaoale.github.io/tools/precificador-pokemon/)**: todo o cálculo e os dados de vendas são dele. O MultiIdle só abre a página dele dentro do app, numa área separada das suas contas, e passa a ficha que você copiou. Valeu, Briaoale!
+
+---
+
+## 🔒 É seguro?
+
+Sim, e você pode conferir:
+
+- **Código aberto**: tudo o que o MultiIdle faz está aqui neste repositório, para qualquer pessoa ler.
+- **Suas senhas não passam pelo MultiIdle**: você entra na conta pela própria página do jogo, como no navegador. O app não pede, não guarda à parte e não envia sua senha para lugar nenhum.
+- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Não existe servidor do MultiIdle recebendo nada.
+- **Cada conta separada**: cada conta tem a sua própria sessão, isolada das outras. Páginas de fora (como o precificador) abrem numa área à parte, sem acesso às suas contas.
+- **Atualizações daqui do GitHub**: o app só baixa versões novas publicadas nesta página.
+
+> ⚠️ A pasta `dados` guarda os seus logins, como um navegador faz. Não mande essa pasta para ninguém.
+
+---
+
+## 🖥️ Um aplicativo 100% local
+
+O MultiIdle é um programa que roda **no seu computador**, como um navegador feito só para jogos idle. Não tem conta no MultiIdle, não tem cadastro e não tem servidor nosso no meio: ele abre os sites dos jogos direto, igual você abriria no Chrome. A internet só é usada para falar com os próprios jogos, com a Twitch e a Kick (lives), com o precificador e com o GitHub (atualizações).
+
+## 📁 A pasta `dados`
+
+É onde fica **tudo o que é seu** no MultiIdle. Ela fica ao lado do programa instalado (em ⚙️ **Configurações → Seus dados → Abrir pasta dados** você vê onde está).
+
+| Dentro dela | O que é |
+|---|---|
+| `config.json` | suas contas, jogos, layout, lives e configurações |
+| `Partitions/` | os logins e o armazenamento de cada conta (como os cookies de um navegador, uma pasta por conta) |
+| `logins.json` e `portatil.json` | cópia dos logins (salva a cada 2 minutos e ao sair), para a pasta funcionar também em outro PC |
+| demais arquivos | cache dos jogos e dados de apoio do app |
+
+- **Atualizar ou reinstalar nunca apaga a pasta `dados`**. Ao desinstalar, o MultiIdle pergunta se você quer apagar; o padrão é **não**.
+- Apagar a pasta `dados` é como começar do zero: o app volta sem contas e sem logins.
+- Ela dá acesso às suas contas dos jogos. **Trate como uma senha:** não envie para ninguém.
+
+---
+
+## 💾 Levar para outro PC
+
+Em **⚙️ Configurações → Seus dados**:
+
+1. Clique em **⬆ Exportar dados** e salve a cópia num pendrive ou na nuvem.
+2. No outro PC, instale o MultiIdle, clique em **⬇ Importar dados**, escolha a cópia e depois em **↻ Reiniciar**.
+
+Tudo volta como estava: contas, jogos, configurações e logins.
+
+---
+
+<div align="center">
+
+Feito com 💜 para quem joga idle.<br>
+Gostou? Deixe uma ⭐ aqui no GitHub.
+
+</div>

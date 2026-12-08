@@ -55,6 +55,7 @@
       <button id="btn-lives" class="btn lives" title="Lives da Twitch e da Kick deste jogo" hidden></button>
       <button id="btn-eco" class="btn eco" hidden></button>
       <button id="btn-hunt" class="btn hunt" title="Melhores caçadas para o seu nível" hidden></button>
+      <button id="btn-preco" class="btn hunt" title="Quanto vale um Pokémon no mercado do PokeIdle" hidden></button>
       <button id="btn-rmt" class="btn hunt" title="Quanto de dinheiro real as contas do Pokemoon fazem por hora" hidden></button>
       <div class="sep"></div>
       <label class="field-inline">Layout
@@ -80,9 +81,14 @@
       <span id="metrics-total" class="metrics" title="Uso total do MultiIdle"></span>
       <button id="btn-mute-all" class="btn icon" title="Mutar tudo"></button>
       <button id="btn-all" class="btn">Todas ▾</button>
+      <button id="btn-consumo" class="btn icon consumo" title="Consumo: CPU e memória do app e das contas">📊</button>
       <button id="btn-settings" class="btn icon" title="Configurações"></button>
       <button id="btn-tray" class="btn icon" title="Esconder na bandeja"></button>
     </header>
+    <div id="consumo-flutuante" class="consumo-flutuante" role="dialog" aria-label="Consumo">
+      <div class="consumo-cab"><b>📊 Consumo</b><small>ao vivo</small><span class="spacer"></span><button type="button" class="btn icon" id="consumo-fechar" title="Fechar">✕</button></div>
+      <div id="consumo-corpo" class="consumo-corpo"></div>
+    </div>
 
     <section id="inicio" class="inicio" hidden></section>
     <div class="area-jogos">
@@ -188,6 +194,21 @@
     <p class="hint" id="hunt-status"></p>
     <nav class="hunt-tabs" id="hunt-tabs"></nav>
     <div id="hunt-body"></div>
+  </dialog>
+
+  <dialog id="dlg-preco" class="wide preco">
+    <div class="hunt-top">
+      <div>
+        <div class="hunt-kicker">PokeIdle · Precificador de Pokémon (briaoale.github.io)</div>
+        <h2>Precificar</h2>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" id="preco-colar" title="No jogo, abra a ficha do Pokémon e clique em &quot;Copiar p/ ChatGPT&quot;; depois clique aqui">📋 Precificar o que copiei</button>
+      <button type="button" class="btn" id="preco-inicio" title="Voltar para a página inicial do precificador">↺ Início</button>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <p class="hint" id="preco-status">No jogo, abra a ficha do Pokémon, clique em "Copiar p/ ChatGPT" e depois em "Precificar o que copiei". Também dá para colar a ficha direto na página abaixo.</p>
+    <div id="preco-corpo" class="preco-corpo"></div>
   </dialog>
 
   <dialog id="dlg-avisos" class="wide">
@@ -307,74 +328,116 @@
     </form>
   </dialog>
 
-  <dialog id="dlg-settings">
+  <dialog id="dlg-settings" class="cfg">
     <form method="dialog" id="form-settings">
-      <h2>Configurações</h2>
+      <aside class="cfg-nav">
+        <div class="cfg-nav-tit"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Configurações</b></div>
+        <button type="button" class="cfg-tab on" data-sec="aparencia"><span>🎨</span>Aparência</button>
+        <button type="button" class="cfg-tab" data-sec="desempenho"><span>⚡</span>Desempenho</button>
+        <button type="button" class="cfg-tab" data-sec="janela"><span>🪟</span>Janela e bandeja</button>
+        <button type="button" class="cfg-tab" data-sec="atualizacoes"><span>🔄</span>Atualizações</button>
+        <button type="button" class="cfg-tab" data-sec="dados"><span>💾</span>Seus dados</button>
+        <button type="button" class="cfg-tab" data-sec="extensoes"><span>🧩</span>Extensões</button>
+      </aside>
 
-      <h3>Aparência</h3>
-      <div class="tema-opcoes" id="tema-opcoes">
-        <label class="tema-op lua"><input type="radio" name="tema" value="lua"><i></i><b>🌙 Noite de Lua</b></label>
-        <label class="tema-op pokedex"><input type="radio" name="tema" value="pokedex"><i></i><b>🔴 Pokédex Vermelha</b></label>
-        <label class="tema-op floresta"><input type="radio" name="tema" value="floresta"><i></i><b>🌿 Floresta Safari</b></label>
-      </div>
-      <div class="wall-row">
-        <span class="wall-thumb" id="wall-thumb"></span>
-        <div class="wall-ctl">
-          <b>Papel de parede</b>
-          <div class="wall-btns">
-            <button type="button" class="btn" id="btn-wall-pick">🖼 Escolher imagem…</button>
-            <button type="button" class="btn" id="btn-wall-remove" hidden>Remover</button>
+      <div class="cfg-main">
+        <section class="cfg-sec on" data-sec="aparencia">
+          <header><h2>Aparência</h2><p>Tema das cores e papel de parede do app.</p></header>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Tema</div>
+            <div class="tema-opcoes" id="tema-opcoes">
+              <label class="tema-op lua"><input type="radio" name="tema" value="lua"><i></i><b>🌙 Noite de Lua</b></label>
+              <label class="tema-op pokedex"><input type="radio" name="tema" value="pokedex"><i></i><b>🔴 Pokédex Vermelha</b></label>
+              <label class="tema-op floresta"><input type="radio" name="tema" value="floresta"><i></i><b>🌿 Floresta Safari</b></label>
+            </div>
           </div>
-          <label class="wall-op" id="wall-op-row" hidden>Quanto aparece: <b id="wall-op-label">60%</b><input type="range" id="wall-op" min="10" max="100" step="5"></label>
-          <small class="muted" id="wall-msg">Sem imagem: usa o fundo do tema.</small>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Papel de parede</div>
+            <div class="wall-row">
+              <span class="wall-thumb" id="wall-thumb"></span>
+              <div class="wall-ctl">
+                <div class="wall-btns">
+                  <button type="button" class="btn" id="btn-wall-pick">🖼 Escolher imagem…</button>
+                  <button type="button" class="btn" id="btn-wall-remove" hidden>Remover</button>
+                </div>
+                <label class="wall-op" id="wall-op-row" hidden>Quanto aparece: <b id="wall-op-label">60%</b><input type="range" id="wall-op" min="10" max="100" step="5"></label>
+                <small class="muted" id="wall-msg">Sem imagem: usa o fundo do tema.</small>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="desempenho">
+          <header><h2>Desempenho</h2><p>Gaste menos CPU e memória com várias contas abertas.</p></header>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Modo LITE (PC fraco)</div>
+            <label class="check"><input type="checkbox" name="liteMode"> <span><b>Ligar o Modo LITE</b> <span class="muted">Desliga a aceleração de vídeo ao reiniciar, visual sem efeitos, todas as contas em Eco 10×, Pokemoon com resumo no lugar da tela e menos leituras em segundo plano. Desligado, tudo volta como estava.</span></span></label>
+            <label class="check lite-sub"><input type="checkbox" name="litePause"> <span><b>Fechar as contas dos outros jogos</b> <span class="muted">Ao abrir um jogo, libera RAM fechando as contas dos outros. Elas reabrem logadas quando você volta; em "Todas as contas" nada fecha. O Idle Pokemoon continua caçando fechado; outros jogos podem parar.</span></span></label>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Economia de CPU</div>
+            <label class="check"><input type="checkbox" name="gameLite"> <span><b>Modo leve dos jogos nas contas em Eco</b> <span class="muted">PokeAFK em economia de bateria, PokeIdle no Ultra, Idle Pokemoon com a tela coberta e um resumo no lugar. O jogo continua rodando; contas em Normal ficam com a tela completa.</span></span></label>
+            <label class="check"><input type="checkbox" name="ecoWhenHidden"> <span><b>Eco com a janela escondida</b> <span class="muted">Todas as contas em eco quando a janela estiver escondida ou minimizada.</span></span></label>
+            <label class="check"><input type="checkbox" name="ecoOffscreen"> <span><b>Eco fora da tela</b> <span class="muted">Painéis que não estão na tela (outro jogo ou outra página) ficam em eco.</span></span></label>
+            <label class="field cfg-range"><span><b>Força do modo eco</b> <b class="cfg-val" id="eco-rate-label">4×</b> <span class="muted">mais lento</span></span>
+              <input type="range" name="ecoRate" min="2" max="20" step="1">
+            </label>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Avançado</div>
+            <label class="check"><input type="checkbox" name="keepRunningInBackground"> <span><b>Manter os jogos rodando em segundo plano</b> <span class="muted">Desligado, o Chromium reduz os timers dos painéis escondidos.</span></span></label>
+            <label class="check"><input type="checkbox" name="hardwareAcceleration"> <span><b>Aceleração de hardware (GPU)</b> <span class="muted">Precisa reiniciar o app.</span></span></label>
+          </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="janela">
+          <header><h2>Janela e bandeja</h2><p>Como o MultiIdle abre e fecha.</p></header>
+          <div class="cfg-grupo">
+            <label class="check"><input type="checkbox" name="closeToTray"> <span><b>Fechar esconde na bandeja</b> <span class="muted">Fechar a janela esconde o app perto do relógio; os jogos continuam.</span></span></label>
+            <label class="check"><input type="checkbox" name="startInTray"> <span><b>Iniciar escondido na bandeja</b> <span class="muted">O app abre direto na bandeja, sem mostrar a janela.</span></span></label>
+            <label class="check"><input type="checkbox" name="launchAtStartup"> <span><b>Abrir junto com o Windows</b> <span class="muted">Só na versão instalada.</span></span></label>
+          </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="atualizacoes">
+          <header><h2>Atualizações</h2><p>O MultiIdle se atualiza sozinho.</p></header>
+          <div class="cfg-grupo">
+            <div class="cfg-linha"><span id="update-info">Versão —</span> <button type="button" class="btn" id="btn-update-check">Procurar atualização</button></div>
+            <p class="data-hint">Ele procura ao abrir e a cada 4 horas, baixa em segundo plano e instala quando você clicar em "Atualizar" (ou ao sair). Suas contas e logins continuam.</p>
+          </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="dados">
+          <header><h2>Seus dados</h2><p>Contas e logins guardados neste PC.</p></header>
+          <div class="cfg-grupo">
+            <p class="data-hint" id="data-hint"></p>
+            <p class="data-path"><code id="data-path"></code> <button type="button" class="btn" id="btn-open-data">Abrir pasta dados</button></p>
+            <div class="data-io">
+              <button type="button" class="btn" id="btn-export-data" title="Salva uma cópia da pasta dados (com os logins) onde você escolher">⬆ Exportar dados</button>
+              <button type="button" class="btn" id="btn-import-data" title="Escolha uma pasta dados para usar no lugar desta">⬇ Importar dados</button>
+            </div>
+            <p class="data-io-msg" id="data-io-msg" hidden></p>
+            <button type="button" class="btn primary data-restart" id="btn-data-restart" hidden>↻ Reiniciar</button>
+          </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="extensoes">
+          <header><h2>Extensões do Chrome</h2><p>Valem para todas as contas.</p></header>
+          <div class="cfg-grupo">
+            <p class="data-hint">Funcionam as que mexem na página do jogo (ex.: "/hunt for PokeIdle"); janelinhas de botão da barra não aparecem. Depois de instalar, recarregue os jogos.</p>
+            <ul id="ext-list" class="ext-list"></ul>
+            <div class="ext-add">
+              <input id="ext-link" placeholder="Cole o link da Chrome Web Store (chromewebstore.google.com/detail/...)">
+              <button type="button" class="btn" id="ext-add-store">Instalar</button>
+              <button type="button" class="btn" id="ext-add-folder" title="Extensão descompactada (pasta com manifest.json)">Escolher pasta…</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="actions">
+          <button type="button" class="btn" data-close>Cancelar</button>
+          <button type="submit" class="btn primary">Salvar</button>
         </div>
-      </div>
-
-      <h3>Modo LITE (PC fraco)</h3>
-      <label class="check"><input type="checkbox" name="liteMode"> <span><b>Ligar o Modo LITE</b> <span class="muted">(desliga a aceleração de vídeo ao reiniciar, visual sem efeitos, todas as contas em Eco 10×, Pokemoon com resumo no lugar da tela e menos leituras em segundo plano. Desligado, tudo volta como estava)</span></span></label>
-      <label class="check lite-sub"><input type="checkbox" name="litePause"> <span>Ao abrir um jogo, fechar as contas dos outros jogos para liberar RAM <span class="muted">(elas reabrem logadas quando você volta; em "Todas as contas" nada fecha. O Idle Pokemoon continua caçando fechado, outros jogos podem parar)</span></span></label>
-
-      <h3>Bandeja e janela</h3>
-      <label class="check"><input type="checkbox" name="closeToTray"> <span>Fechar a janela esconde na bandeja (os jogos continuam)</span></label>
-      <label class="check"><input type="checkbox" name="startInTray"> <span>Iniciar escondido na bandeja</span></label>
-      <label class="check"><input type="checkbox" name="launchAtStartup"> <span>Abrir junto com o Windows <span class="muted">(só na versão instalada)</span></span></label>
-
-      <h3>Economia de CPU</h3>
-      <label class="check"><input type="checkbox" name="gameLite"> <span>Modo leve dos jogos nas contas em Eco <span class="muted">(PokeAFK em economia de bateria, PokeIdle no Ultra, Idle Pokemoon com a tela coberta e um resumo no lugar; o jogo continua rodando. Contas em Normal ficam com a tela completa)</span></span></label>
-      <label class="check"><input type="checkbox" name="ecoWhenHidden"> <span>Modo eco em todos quando a janela estiver escondida ou minimizada</span></label>
-      <label class="check"><input type="checkbox" name="ecoOffscreen"> <span>Modo eco nos painéis que não estão na tela (outro jogo ou outra página)</span></label>
-      <label class="field"><span>Força do modo eco: <b id="eco-rate-label">4×</b> mais lento</span>
-        <input type="range" name="ecoRate" min="2" max="20" step="1">
-      </label>
-      <label class="check"><input type="checkbox" name="keepRunningInBackground"> <span>Manter os jogos rodando em segundo plano <span class="muted">(desligado, o Chromium reduz os timers dos painéis escondidos)</span></span></label>
-      <label class="check"><input type="checkbox" name="hardwareAcceleration"> <span>Aceleração de hardware (GPU) <span class="muted">(exige reiniciar)</span></span></label>
-
-      <h3>Atualizações</h3>
-      <p class="data-path"><span id="update-info">Versão —</span> <button type="button" class="btn" id="btn-update-check">Procurar atualização</button></p>
-      <p class="data-hint">O MultiIdle procura sozinho ao abrir e a cada 4 horas, baixa em segundo plano e instala quando você clicar em "Atualizar" (ou ao sair). Suas contas e logins continuam.</p>
-
-      <h3>Seus dados (contas e logins)</h3>
-      <p class="data-hint" id="data-hint"></p>
-      <p class="data-path"><code id="data-path"></code> <button type="button" class="btn" id="btn-open-data">Abrir pasta dados</button></p>
-      <div class="data-io">
-        <button type="button" class="btn" id="btn-export-data" title="Salva uma cópia da pasta dados (com os logins) onde você escolher">⬆ Exportar dados</button>
-        <button type="button" class="btn" id="btn-import-data" title="Escolha uma pasta dados para usar no lugar desta">⬇ Importar dados</button>
-      </div>
-      <p class="data-io-msg" id="data-io-msg" hidden></p>
-      <button type="button" class="btn primary data-restart" id="btn-data-restart" hidden>↻ Reiniciar</button>
-
-      <h3>Extensões do Chrome</h3>
-      <p class="data-hint">Valem para todas as contas. Funcionam as que mexem na página do jogo (ex.: "/hunt for PokeIdle"); janelinhas de botão da barra não aparecem. Depois de instalar, recarregue os jogos.</p>
-      <ul id="ext-list" class="ext-list"></ul>
-      <div class="ext-add">
-        <input id="ext-link" placeholder="Cole o link da Chrome Web Store (chromewebstore.google.com/detail/...)">
-        <button type="button" class="btn" id="ext-add-store">Instalar</button>
-        <button type="button" class="btn" id="ext-add-folder" title="Extensão descompactada (pasta com manifest.json)">Escolher pasta…</button>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="btn" data-close>Cancelar</button>
-        <button type="submit" class="btn primary">Salvar</button>
       </div>
     </form>
   </dialog>
@@ -397,6 +460,7 @@
   <script src="app.js"></script>
   <script src="lives.js"></script>
   <script src="eco.js"></script>
+  <script src="preco.js"></script>
   <script src="bonusbank.js"></script>
   <script src="gamelite.js"></script>
   <script src="restock.js"></script>
@@ -408,6 +472,7 @@
   <script src="extpage.js"></script>
   <script src="objpainel.js"></script>
   <script src="inicio.js"></script>
+  <script src="consumo.js"></script>
   <script src="extensions-ui.js"></script>
 </body>
 </html>

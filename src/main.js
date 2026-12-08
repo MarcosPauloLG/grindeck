@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog,
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog, clipboard,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -12,6 +12,8 @@ const os = require('os');
 // ---------------------------------------------------------------------------
 
 const PARTITION_PREFIX = 'persist:painel-';
+const PRECO_PARTITION = 'persist:precificador';
+const PRECO_URL = 'https://briaoale.github.io/tools/precificador-pokemon/';
 
 const DEFAULT_CONFIG = {
   panels: [],
@@ -336,6 +338,11 @@ app.on('web-contents-created', (_e, contents) => {
     webPreferences.sandbox = true;
     webPreferences.backgroundThrottling = !config.settings.keepRunningInBackground;
     const srcOk = /^https?:\/\//i.test(params.src || '') || params.src === 'about:blank';
+    // Aba Precificar (PokeIdle): sessão própria, só a página do precificador.
+    if (params.partition === PRECO_PARTITION) {
+      if (!String(params.src || '').startsWith(PRECO_URL)) event.preventDefault();
+      return;
+    }
     if (!isPanelPartition(params.partition) || !srcOk) { event.preventDefault(); return; }
     // Conta nova: carrega as extensões na sessão dela.
     extensions.loadInto(params.partition).catch(() => {});
@@ -749,6 +756,13 @@ function registerIpc() {
   });
 
   // Caçadas: dados públicos do Pokemoon/PokeAFK (ver src/huntdata.js).
+  ipcMain.handle('app:clipboard-text', async (e) => {
+    if (!fromMainWindow(e)) return '';
+    // Nesta versão do Electron a leitura é assíncrona; com prazo, para a tela nunca ficar esperando.
+    const t = await Promise.race([Promise.resolve(clipboard.readText()), new Promise((r) => setTimeout(() => r(''), 3000))]).catch(() => '');
+    return String(t || '').slice(0, 20000);
+  });
+
   ipcMain.handle('hunt:data', async (e, { game, force, partition }) => {
     if (!fromMainWindow(e)) return { ok: false, why: 'origem inválida' };
     const ses = isPanelPartition(partition) ? session.fromPartition(partition) : null;

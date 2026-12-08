@@ -1,8 +1,8 @@
 {
   "name": "multiidle",
   "productName": "MultiIdle",
-  "version": "0.6.0",
-  "description": "VÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡rias contas de jogos idle em painÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©is, cada uma com login separado.",
+  "version": "0.6.1",
+  "description": "Várias contas de jogos idle em painéis, cada uma com login separado.",
   "main": "src/main.js",
   "author": "MultiIdle",
   "license": "MIT",
@@ -19,10 +19,14 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "MultiIdle",
