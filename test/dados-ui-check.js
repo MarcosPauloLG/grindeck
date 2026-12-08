@@ -15,7 +15,7 @@ module.exports = async function ({ win, quit }) {
     await sleep(600);
     await ui(`document.getElementById('btn-export-data').scrollIntoView(); true`);
     check('Botões Exportar e Importar', await ui(`!!document.getElementById('btn-export-data') && !!document.getElementById('btn-import-data') && document.getElementById('btn-data-restart').hidden`));
-    await ui(`dataMsg('Pasta pronta (2 conta(s)). Clique em Reiniciar para o MultiIdle abrir com ela.'); document.getElementById('btn-data-restart').hidden = false; true`);
+    await ui(`dataMsg('Pasta pronta (2 conta(s)). Clique em Reiniciar para o Grindeck abrir com ela.'); document.getElementById('btn-data-restart').hidden = false; true`);
     await sleep(300);
     fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, 'dados.png'), (await win.capturePage()).toPNG());
   } catch (e) { check('Erro', false, e.stack); } finally { console.log(`RESULTADO: ${res.filter(Boolean).length}/${res.length} passaram`); quit(); }

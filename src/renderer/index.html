@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:">
-  <title>MultiIdle</title>
+  <title>Grindeck</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="wall-bg" aria-hidden="true"></div>
   <aside id="sidebar" class="sidebar">
     <div class="side-top">
-      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">MultiIdle</span></div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" aria-hidden="true" draggable="false"><span class="brand-name">Grindeck</span></div>
       <button id="btn-collapse" class="collapse" title="Recolher a barra lateral"></button>
     </div>
 
@@ -75,7 +75,7 @@
       <button id="btn-obj" class="btn obj" title="Mostrar ou esconder a aba de objetivos deste jogo">📋</button>
       <button id="btn-avisos" class="btn avisos" title="Avisos"></button>
       <button id="btn-update" class="btn update" hidden></button>
-      <span id="metrics-total" class="metrics" title="Uso total do MultiIdle"></span>
+      <span id="metrics-total" class="metrics" title="Uso total do Grindeck"></span>
       <button id="btn-mute-all" class="btn icon" title="Mutar tudo"></button>
       <button id="btn-all" class="btn">Todas ▾</button>
       <button id="btn-consumo" class="btn icon consumo" title="Consumo: CPU e memória do app e das contas">📊</button>
@@ -95,7 +95,7 @@
 
     <div id="empty" class="empty" hidden>
       <div class="empty-card">
-        <span class="logo big" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <img class="logo big" src="logo.svg" alt="" aria-hidden="true" draggable="false">
         <h1 id="empty-title">Nenhuma conta ainda</h1>
         <p id="empty-msg">Escolha um jogo em "Meus jogos", na barra lateral, para abrir a primeira conta. Cada painel tem login próprio.</p>
         <button id="btn-add-empty" class="btn primary">+ Adicionar conta</button>
@@ -124,7 +124,7 @@
   <dialog id="dlg-lives" class="wide">
     <form method="dialog" id="form-lives">
       <h2 id="lives-dlg-title">Lives</h2>
-      <p class="hint">Um canal por linha, do mais importante para o menos. O MultiIdle abre os primeiros que estiverem ao vivo; quando uma live acaba, abre o próximo da lista.</p>
+      <p class="hint">Um canal por linha, do mais importante para o menos. O Grindeck abre os primeiros que estiverem ao vivo; quando uma live acaba, abre o próximo da lista.</p>
       <div class="two-col">
         <label class="field">Canais da Twitch
           <textarea name="twitch" rows="7" spellcheck="false" placeholder="canal1&#10;canal2"></textarea>
@@ -134,7 +134,7 @@
         </label>
       </div>
       <h3>Prioridade dos bônus</h3>
-      <label class="check"><input type="checkbox" name="prioOn"> <span>Resgatar pela prioridade <span class="muted">(o MultiIdle soma as horas que resgatou de cada bônus: resgata o 1º até ter 24h; enquanto ele desce de 24h para 12h, resgata o 2º; se o 2º também chegar a 24h, o 3º. Quando o 1º cai abaixo de 12h, volta para ele. Nunca passa de 48h)</span></span></label>
+      <label class="check"><input type="checkbox" name="prioOn"> <span>Resgatar pela prioridade <span class="muted">(o Grindeck soma as horas que resgatou de cada bônus: resgata o 1º até ter 24h; enquanto ele desce de 24h para 12h, resgata o 2º; se o 2º também chegar a 24h, o 3º. Quando o 1º cai abaixo de 12h, volta para ele. Nunca passa de 48h)</span></span></label>
       <label class="check"><input type="checkbox" name="prioShared"> <span>Twitch e Kick dão o mesmo bônus no jogo <span class="muted">(soma as horas dos dois juntas; ex.: PokeAFK. Desmarcado: cada site tem as suas horas; ex.: PokeIdle)</span></span></label>
       <div class="two-col prio-cols">
         <div class="field">Ordem na Twitch<div id="prio-twitch"></div></div>
@@ -328,7 +328,7 @@
   <dialog id="dlg-settings" class="cfg">
     <form method="dialog" id="form-settings">
       <aside class="cfg-nav">
-        <div class="cfg-nav-tit"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Configurações</b></div>
+        <div class="cfg-nav-tit"><img class="logo" src="logo.svg" alt="" aria-hidden="true" draggable="false"><b>Configurações</b></div>
         <button type="button" class="cfg-tab on" data-sec="aparencia"><span>🎨</span>Aparência</button>
         <button type="button" class="cfg-tab" data-sec="desempenho"><span>⚡</span>Desempenho</button>
         <button type="button" class="cfg-tab" data-sec="janela"><span>🪟</span>Janela e bandeja</button>
@@ -346,6 +346,7 @@
           <div class="cfg-grupo">
             <div class="cfg-rot">Tema</div>
             <div class="tema-opcoes" id="tema-opcoes">
+              <label class="tema-op grindeck"><input type="radio" name="tema" value="grindeck"><i></i><b>⚙️ Grindeck</b></label>
               <label class="tema-op lua"><input type="radio" name="tema" value="lua"><i></i><b>🌙 Noite de Lua</b></label>
               <label class="tema-op pokedex"><input type="radio" name="tema" value="pokedex"><i></i><b>🔴 Pokédex Vermelha</b></label>
               <label class="tema-op floresta"><input type="radio" name="tema" value="floresta"><i></i><b>🌿 Floresta Safari</b></label>
@@ -391,7 +392,7 @@
         </section>
 
         <section class="cfg-sec" data-sec="janela">
-          <header><h2>Janela e bandeja</h2><p>Como o MultiIdle abre e fecha.</p></header>
+          <header><h2>Janela e bandeja</h2><p>Como o Grindeck abre e fecha.</p></header>
           <div class="cfg-grupo">
             <label class="check"><input type="checkbox" name="closeToTray"> <span><b>Fechar esconde na bandeja</b> <span class="muted">Fechar a janela esconde o app perto do relógio; os jogos continuam.</span></span></label>
             <label class="check"><input type="checkbox" name="startInTray"> <span><b>Iniciar escondido na bandeja</b> <span class="muted">O app abre direto na bandeja, sem mostrar a janela.</span></span></label>
@@ -400,7 +401,7 @@
         </section>
 
         <section class="cfg-sec" data-sec="atualizacoes">
-          <header><h2>Atualizações</h2><p>O MultiIdle se atualiza sozinho.</p></header>
+          <header><h2>Atualizações</h2><p>O Grindeck se atualiza sozinho.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-linha"><span id="update-info">Versão —</span> <button type="button" class="btn" id="btn-update-check">Procurar atualização</button></div>
             <p class="data-hint">Ele procura ao abrir e a cada 4 horas, baixa em segundo plano e instala quando você clicar em "Atualizar" (ou ao sair). Suas contas e logins continuam.</p>
@@ -435,29 +436,29 @@
         </section>
 
         <section class="cfg-sec" data-sec="indique">
-          <header><h2>Ainda não tem conta?</h2><p>Crie pelo link do criador do MultiIdle e ajude o projeto.</p></header>
+          <header><h2>Ainda não tem conta?</h2><p>Crie pelo link do criador do Grindeck e ajude o projeto.</p></header>
           <div class="cfg-grupo">
-            <p class="cfg-texto">Se você ainda não joga algum destes jogos, crie a sua conta pelo <b>link de indicação</b> do criador do MultiIdle. Não custa nada para você e ajuda a manter o app grátis. 💜<br><span class="muted">Já tem conta? Não precisa fazer nada: é só entrar normalmente.</span></p>
+            <p class="cfg-texto">Se você ainda não joga algum destes jogos, crie a sua conta pelo <b>link de indicação</b> do criador do Grindeck. Não custa nada para você e ajuda a manter o app grátis. 💜<br><span class="muted">Já tem conta? Não precisa fazer nada: é só entrar normalmente.</span></p>
           </div>
           <div class="cfg-grupo">
             <div class="cfg-rot">Links de indicação</div>
             <div class="ref-lista" id="ref-lista"></div>
-            <small class="muted">"Criar conta" abre uma conta nova do jogo aqui no MultiIdle, já na página do link. "Copiar" é para abrir no navegador ou mandar para um amigo.</small>
+            <small class="muted">"Criar conta" abre uma conta nova do jogo aqui no Grindeck, já na página do link. "Copiar" é para abrir no navegador ou mandar para um amigo.</small>
           </div>
         </section>
 
         <section class="cfg-sec" data-sec="apoiar">
-          <header><h2>Apoiar o MultiIdle</h2><p>Totalmente opcional: o app é e continua grátis.</p></header>
+          <header><h2>Apoiar o Grindeck</h2><p>Totalmente opcional: o app é e continua grátis.</p></header>
           <div class="cfg-grupo">
             <div class="doar">
               <img class="doar-qr" src="doar-pix.jpg" alt="QR code PIX para doação" draggable="false">
-              <p class="doar-txt">💜 Gostou do MultiIdle? Se quiser ajudar a manter o projeto, qualquer doação pelo <b>PIX</b> é bem-vinda! É só ler o QR code com o app do seu banco.<br><span class="muted">A doação não libera nada a mais: todo mundo tem o app completo.</span></p>
+              <p class="doar-txt">💜 Gostou do Grindeck? Se quiser ajudar a manter o projeto, qualquer doação pelo <b>PIX</b> é bem-vinda! É só ler o QR code com o app do seu banco.<br><span class="muted">A doação não libera nada a mais: todo mundo tem o app completo.</span></p>
             </div>
           </div>
         </section>
 
         <section class="cfg-sec" data-sec="sobre">
-          <header><h2>Sobre o MultiIdle</h2><p>Projeto independente da comunidade, grátis e de código aberto.</p></header>
+          <header><h2>Sobre o Grindeck</h2><p>Projeto independente da comunidade, grátis e de código aberto. Até a versão 0.6.4 se chamava MultiIdle.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">100% grátis</div>
             <p class="cfg-texto">Sem assinatura, sem versão paga, sem anúncio e sem nada bloqueado. A doação pelo PIX (aba <b>Apoiar</b>) é opcional e não libera nada a mais.</p>
@@ -465,7 +466,7 @@
           <div class="cfg-grupo">
             <div class="cfg-rot">Aviso importante</div>
             <ul class="cfg-aviso">
-              <li>O MultiIdle <b>não tem ligação oficial</b> com os jogos, nem com a Twitch ou a Kick. Os nomes pertencem aos seus donos.</li>
+              <li>O Grindeck <b>não tem ligação oficial</b> com os jogos, nem com a Twitch ou a Kick. Os nomes pertencem aos seus donos.</li>
               <li><b>Cada jogo tem as suas regras</b> (por exemplo, quantas contas cada pessoa pode ter). Na dúvida, confira as regras do jogo que você usa.</li>
               <li><b>Twitch e Kick também têm as suas regras.</b> O farm de lives funciona como outras ferramentas parecidas que a comunidade já usa; mesmo assim, use seguindo as regras de cada plataforma.</li>
               <li>O uso é <b>por sua conta e risco</b>. O app é oferecido como está, sem garantia, e o autor não se responsabiliza por contas suspensas ou banidas, nem por perda de itens, pontos ou progresso.</li>
@@ -477,7 +478,7 @@
           </div>
           <div class="cfg-grupo">
             <div class="cfg-rot">Código aberto</div>
-            <p class="cfg-texto">Licença MIT. Todo o código está em <b>github.com/MarcosPauloLG/multiidle</b>.</p>
+            <p class="cfg-texto">Licença MIT. Todo o código está em <b>github.com/MarcosPauloLG/grindeck</b>.</p>
           </div>
         </section>
 

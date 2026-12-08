@@ -265,17 +265,9 @@ svg { width: 16px; height: 16px; display: block; }
 
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .2px; margin-right: 6px; }
 
-.logo {
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  width: 20px; height: 20px;
-  padding: 4px;
-  border-radius: 6px;
-  background: var(--accent);
-}
-.logo i { background: #fff; border-radius: 1px; }
-.logo.big { width: 52px; height: 52px; padding: 11px; gap: 4px; border-radius: 14px; }
+/* Ícone do Grindeck (logo.svg): engrenagem com as 4 contas */
+.logo { display: inline-block; width: 22px; height: 22px; flex: none; }
+.logo.big { width: 56px; height: 56px; }
 
 .sep { width: 1px; height: 22px; background: var(--line); }
 .spacer { flex: 1; }
@@ -673,8 +665,8 @@ dialog.hunt { width: min(1040px, calc(100vw - 40px)); max-height: calc(100vh - 4
 
 /* ---------- Temas (Configurações > Aparência) ---------- */
 /* Pokémon do fundo: imagens da Pokepédia do Idle Pokemoon. */
-body.tema-lua, body.tema-pokedex, body.tema-floresta { position: relative; }
-body.tema-lua::before, body.tema-pokedex::before, body.tema-floresta::before {
+body.tema-grindeck, body.tema-lua, body.tema-pokedex, body.tema-floresta { position: relative; }
+body.tema-grindeck::before, body.tema-lua::before, body.tema-pokedex::before, body.tema-floresta::before {
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
 }
 body[class*="tema-"] .sidebar, body[class*="tema-"] .main { position: relative; z-index: 1; }
@@ -764,7 +756,7 @@ body.tema-floresta .btn.primary { background: linear-gradient(90deg, #1f8f57, #2
 body.tema-floresta dialog { background: #0d2418; }
 
 /* Escolha do tema nas Configurações */
-.tema-opcoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.tema-opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
 .tema-op { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-2); }
 .tema-op input { position: absolute; opacity: 0; }
 .tema-op:has(input:checked) { border-color: var(--accent-2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .08); }
@@ -1293,3 +1285,27 @@ dialog.cfg .actions { margin: 0; padding: 12px 26px 16px; border-top: 1px solid 
 .ref-txt b { font-size: 13px; }
 .ref-txt code { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
 .ref-item .btn { flex: none; }
+
+/* ---------- Tema Grindeck (padrão): as cores do ícone, escuro com laranja ---------- */
+body.tema-grindeck {
+  --bg: #14111d; --surface: rgba(31, 27, 46, .86); --surface-2: rgba(46, 40, 66, .7); --line: rgba(255, 176, 32, .16);
+  --accent: #ffb020; --accent-2: #ffc95c; --muted: #a9a3bd;
+  background:
+    radial-gradient(ellipse at 100% 100%, rgba(255, 150, 20, .16) 0%, transparent 55%),
+    radial-gradient(ellipse at 0% 0%, rgba(124, 91, 242, .10) 0%, transparent 50%),
+    linear-gradient(160deg, #14111d 0%, #1b1728 55%, #1f1b2e 100%);
+}
+/* Engrenagem grande e bem apagada no canto, como marca d'água. */
+body.tema-grindeck::before { opacity: .06; background: url(logo.svg) no-repeat calc(100% + 90px) calc(100% + 90px) / 460px; }
+body.tema-grindeck .sidebar, body.tema-grindeck .toolbar { background: var(--surface); backdrop-filter: blur(10px); }
+body.tema-grindeck .panel { border-color: rgba(255, 176, 32, .28); box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+body.tema-grindeck .panel-head { background: linear-gradient(90deg, rgba(255, 176, 32, .20), rgba(31, 27, 46, .9)); }
+body.tema-grindeck .game-row.active { background: linear-gradient(90deg, #ffb020, #ff9a1f); border-color: #ffc95c; color: #1b1407; box-shadow: 0 0 14px rgba(255, 160, 32, .35); }
+body.tema-grindeck .game-row.active .badge { background: #1b1407; color: #ffc95c; }
+body.tema-grindeck .btn.primary { background: #ffb020; border-color: #ffc95c; color: #1b1407; font-weight: 600; }
+body.tema-grindeck .btn.primary:hover { background: #ffc044; }
+body.tema-grindeck .aviso-n { color: #1b1407; }
+body.tema-grindeck .hunt-tabs .btn.on { background: rgba(255, 176, 32, .16); }
+body.tema-grindeck dialog { background: #1b1728; }
+.tema-op.grindeck i { background: url(logo.svg) no-repeat 88% 50% / 34px, linear-gradient(160deg, #14111d, #1f1b2e); }
+body.tema-grindeck .ini-hero:not(.alerta) { background: radial-gradient(circle at 92% -20%, rgba(255, 176, 32, .30), transparent 55%), linear-gradient(135deg, var(--surface-2), var(--surface)); }

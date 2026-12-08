@@ -761,7 +761,7 @@ function renderLayer() {
       ? 'As lives estão desligadas para esta conta. Ligue em "Lives" no topo (com o jogo selecionado).'
       : !total
         ? 'Nenhum canal cadastrado para este jogo. Cadastre em "Lives" no topo.'
-        : 'Nenhum canal da lista está ao vivo agora. O MultiIdle confere a cada 2 minutos.';
+        : 'Nenhum canal da lista está ao vivo agora. O Grindeck confere a cada 2 minutos.';
   }
 }
 

@@ -6,7 +6,7 @@
 // Uma lista de tarefas do jogo, diárias e semanais, que a pessoa marca à mão
 // (votar, pegar a recompensa do dia…). Liga ou desliga em cada jogo pelo botão
 // "Objetivos" da barra de cima. Embaixo ficam os próximos resets e as metas
-// que o MultiIdle conta sozinho (farm, pontos e baús).
+// que o Grindeck conta sozinho (farm, pontos e baús).
 
 const TAREFAS_KEY = 'multiidle-tarefas';
 let objAba = 'dia';
@@ -71,7 +71,7 @@ function metasHtml() {
   const lista = OBJETIVOS[objAba] || [];
   const val = objAba === 'semana' ? st.w : st.d;
   const feito = objAba === 'semana' ? st.feitoW : st.feitoD;
-  return `<details class="oa-sec oa-metas"${cfg.settings.objMetasAberto ? ' open' : ''}><summary><b>Metas do MultiIdle</b><small>${lista.filter((o) => feito[o.id]).length}/${lista.length}</small></summary>
+  return `<details class="oa-sec oa-metas"${cfg.settings.objMetasAberto ? ' open' : ''}><summary><b>Metas do Grindeck</b><small>${lista.filter((o) => feito[o.id]).length}/${lista.length}</small></summary>
     ${lista.map((o) => { const v = val[o.id] || 0; const p = Math.min(100, Math.round((v / o.alvo) * 100));
       return `<div class="oa-meta${feito[o.id] ? ' feito' : ''}" title="${esc(o.desc)}"><span>${esc(o.nome)}</span><small>${objValor(o, v)}</small><i><em style="width:${p}%"></em></i></div>`; }).join('')}
   </details>`;

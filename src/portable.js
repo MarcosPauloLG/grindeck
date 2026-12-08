@@ -3,9 +3,9 @@
 // ---------------------------------------------------------------------------
 // Modo portátil
 //
-// Se existir a pasta "dados" ao lado do MultiIdle.exe, tudo fica nela:
+// Se existir a pasta "dados" ao lado do Grindeck.exe, tudo fica nela:
 // configuração, contas, dados dos jogos e logins. É só copiar a pasta inteira
-// do MultiIdle para outro PC e abrir.
+// do Grindeck para outro PC e abrir.
 //
 // Os cookies (logins) o Windows criptografa com uma chave que só vale no PC
 // e no usuário onde foram criados. Por isso, no modo portátil, o app guarda
@@ -61,18 +61,41 @@ function removeIfExists(file) {
 
 // Antes do app ficar pronto: escolhe a pasta de dados e, se mudou de PC,
 // tira os cookies que este Windows não consegue ler.
+// O app se chamava MultiIdle até a 0.6.4. Quem atualiza fica na mesma pasta
+// (o instalador reaproveita a instalação anterior), mas se a pasta de dados
+// nova ainda estiver vazia e existir a antiga, continua usando a antiga para
+// não perder contas nem logins.
+const temConfig = (dir) => fs.existsSync(path.join(dir, 'config.json'));
+function pastaAntiga(app, dirNovo, exeDir = path.dirname(process.execPath)) {
+  if (temConfig(dirNovo)) return null;
+  const candidatas = [];
+  if (app.isPackaged) {
+    // Instalação nova em "Programs\Grindeck" com a antiga ao lado em "Programs\MultiIdle".
+    candidatas.push(path.join(path.dirname(exeDir), 'MultiIdle', 'dados'));
+  }
+  candidatas.push(path.join(app.getPath('appData'), 'MultiIdle')); // pasta padrão do Windows (sem modo portátil)
+  return candidatas.find((d) => temConfig(d) && writable(d)) || null;
+}
+
 function setup(app) {
   if (process.env.MULTIIDLE_DATA) {
     app.setPath('userData', process.env.MULTIIDLE_DATA);
-  } else if (app.isPackaged) {
-    const dir = path.join(path.dirname(process.execPath), 'dados');
-    if (fs.existsSync(dir) && writable(dir)) app.setPath('userData', dir);
+  } else {
+    let dir = null;
+    if (app.isPackaged) {
+      const lado = path.join(path.dirname(process.execPath), 'dados');
+      if (fs.existsSync(lado) && writable(lado)) dir = lado;
+    }
+    const antiga = pastaAntiga(app, dir || app.getPath('userData'));
+    if (antiga) dir = antiga;
+    if (dir) app.setPath('userData', dir);
   }
   const dir = app.getPath('userData');
   st.dir = dir;
   // Pasta importada nas Configurações: entra no lugar da atual agora, antes de qualquer uso.
   st.justImported = dataio.applyPending(dir);
-  st.portable = !!process.env.MULTIIDLE_PORTABLE || (app.isPackaged && dir === path.join(path.dirname(process.execPath), 'dados'));
+  // Pasta "dados" ao lado do app (ou a do MultiIdle antigo ao lado): modo portátil.
+  st.portable = !!process.env.MULTIIDLE_PORTABLE || (app.isPackaged && path.basename(dir) === 'dados');
   if (!st.portable && !st.justImported) return st;
 
   st.machine = machineId(app);
@@ -154,4 +177,4 @@ async function afterReady(session, getPartitions) {
   return st;
 }
 
-module.exports = { setup, afterReady, exportLogins, collectLogins, machineId, state: st };
+module.exports = { setup, afterReady, exportLogins, collectLogins, machineId, pastaAntiga, state: st };

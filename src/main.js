@@ -44,6 +44,7 @@ const DEFAULT_CONFIG = {
 // Pasta de dados: a padrão do Windows, ou a pasta "dados" ao lado do .exe (modo
 // portátil, ver portable.js). Para testes: MULTIIDLE_DATA aponta para outra pasta.
 const portable = require('./portable');
+const icone = require('./icone');
 const lite = require('./lite');
 const extensions = require('./extensions');
 const votelogin = require('./votelogin');
@@ -98,41 +99,15 @@ function saveConfigNow() {
 if (!config.settings.hardwareAcceleration || config.settings.liteMode) app.disableHardwareAcceleration();
 
 // ---------------------------------------------------------------------------
-// Ícone gerado em código (quadrado roxo com uma grade 2x2)
+// Ícone gerado em código (engrenagem com as 4 contas, ver src/icone.js)
 // ---------------------------------------------------------------------------
 
 function makeIcon(size) {
-  const buf = Buffer.alloc(size * size * 4);
-  const r = Math.round(size * 0.22); // raio do canto
-  const pad = Math.round(size * 0.2);
-  const gap = Math.max(1, Math.round(size * 0.08));
-  const cell = Math.floor((size - pad * 2 - gap) / 2);
-
-  const inRounded = (x, y) => {
-    const cx = x < r ? r : x > size - 1 - r ? size - 1 - r : x;
-    const cy = y < r ? r : y > size - 1 - r ? size - 1 - r : y;
-    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
-  };
-  const inCell = (x, y) => {
-    for (const ox of [pad, pad + cell + gap]) {
-      for (const oy of [pad, pad + cell + gap]) {
-        if (x >= ox && x < ox + cell && y >= oy && y < oy + cell) return true;
-      }
-    }
-    return false;
-  };
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4; // BGRA
-      if (!inRounded(x, y)) continue;
-      if (inCell(x, y)) {
-        buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255;
-      } else {
-        buf[i] = 0xf2; buf[i + 1] = 0x5b; buf[i + 2] = 0x7c; // #7c5bf2
-      }
-      buf[i + 3] = 255;
-    }
+  // Desenho em src/icone.js (o mesmo do build/icon.ico). O bitmap do Electron é BGRA pré-multiplicado.
+  const buf = icone.pixels(size, { bgra: true });
+  for (let i = 0; i < buf.length; i += 4) {
+    const a = buf[i + 3] / 255;
+    buf[i] = Math.round(buf[i] * a); buf[i + 1] = Math.round(buf[i + 1] * a); buf[i + 2] = Math.round(buf[i + 2] * a);
   }
   return nativeImage.createFromBitmap(buf, { width: size, height: size });
 }
@@ -161,7 +136,7 @@ function createWindow() {
     minWidth: 640,
     minHeight: 420,
     backgroundColor: '#0e1016',
-    title: 'MultiIdle',
+    title: 'Grindeck',
     icon: appIcon,
     show: false,
     autoHideMenuBar: true,
@@ -239,7 +214,7 @@ function hideWindow() {
   if (!config.trayHintShown && tray) {
     tray.displayBalloon({
       iconType: 'info',
-      title: 'O MultiIdle continua rodando',
+      title: 'O Grindeck continua rodando',
       content: 'Os jogos seguem ativos na bandeja. Clique no ícone para abrir de novo.',
     });
     config.trayHintShown = true;
@@ -280,7 +255,7 @@ function send(channel, payload) {
 
 function createTray() {
   tray = new Tray(makeIcon(32).resize({ width: 16, height: 16 }));
-  tray.setToolTip('MultiIdle');
+  tray.setToolTip('Grindeck');
   tray.on('click', toggleWindow);
   refreshTrayMenu();
 }
@@ -288,7 +263,7 @@ function createTray() {
 function refreshTrayMenu() {
   if (!tray) return;
   const count = config.panels.length;
-  tray.setToolTip(`MultiIdle — ${count} ${count === 1 ? 'conta' : 'contas'}`);
+  tray.setToolTip(`Grindeck — ${count} ${count === 1 ? 'conta' : 'contas'}`);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: isWindowHidden() ? 'Mostrar janela' : 'Ocultar janela', click: toggleWindow },
     { type: 'separator' },
@@ -303,7 +278,7 @@ function refreshTrayMenu() {
     { label: 'Voltar todas ao normal', click: () => send('tray:command', { cmd: 'cpu-all', value: 'normal' }) },
     { label: 'Recarregar todas', click: () => send('tray:command', { cmd: 'reload-all' }) },
     { type: 'separator' },
-    { label: 'Sair do MultiIdle', click: quitApp },
+    { label: 'Sair do Grindeck', click: quitApp },
   ]));
 }
 
@@ -619,7 +594,7 @@ function registerIpc() {
   ipcMain.handle('app:data-export', async (e) => {
     if (!fromMainWindow(e)) return null;
     const dia = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
-    const pick = await dialog.showSaveDialog(win, { title: 'Salvar os dados do MultiIdle', buttonLabel: 'Salvar', defaultPath: path.join(app.getPath('desktop'), `MultiIdle dados ${dia}`) });
+    const pick = await dialog.showSaveDialog(win, { title: 'Salvar os dados do Grindeck', buttonLabel: 'Salvar', defaultPath: path.join(app.getPath('desktop'), `Grindeck dados ${dia}`) });
     if (pick.canceled || !pick.filePath) return { ok: false, canceled: true };
     try {
       saveConfigNow();
@@ -823,7 +798,7 @@ if (!app.requestSingleInstanceLock()) {
     // Alguns sites bloqueiam o "Electron" no user agent; apresenta-se como Chrome.
     app.userAgentFallback = app.userAgentFallback
       .replace(/\sElectron\/\S+/i, '')
-      .replace(/\smultiidle[\w-]*\/\S+/i, ''); // também "MultiIdleExperimental/…"
+      .replace(/\s(?:multiidle|grindeck)[\w-]*\/\S+/i, ''); // o nome do app (também "GrindeckExperimental/…" e o antigo MultiIdle)
 
     appIcon = makeIcon(64);
     // Modo portátil: restaura os logins se a pasta veio de outro PC (antes de abrir os painéis).

@@ -12,7 +12,7 @@ module.exports = async function ({ win, quit }) {
     await sleep(5000);
     await ui(`document.getElementById('dlg-novidades').open && document.getElementById('dlg-novidades').close(); true`);
     check('Carregou a imagem', await ui(`!!wallUrl && document.body.classList.contains('wall')`));
-    for (const t of ['lua', 'pokedex', 'floresta']) {
+    for (const t of ['grindeck', 'lua', 'pokedex', 'floresta']) {
       await ui(`aplicarTema('${t}'); true`); await sleep(800);
       const st = await ui(`(() => { const el = document.querySelector('.wall-bg'); const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return { d: s.display, bg: s.backgroundImage.slice(0, 30), op: s.opacity, w: r.width, bar: getComputedStyle(document.querySelector('.toolbar')).backgroundColor }; })()`);
       check(`Tema ${t}: imagem no fundo`, st.d === 'block' && st.bg.startsWith('url(') && st.w > 500 && /rgba|color\(/.test(st.bar), JSON.stringify(st));

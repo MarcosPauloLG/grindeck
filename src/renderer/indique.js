@@ -3,7 +3,7 @@
 /* global cfg, $, toast, gameById, gameIcon, createAccount, layout, rolarPara, save, DEFAULT_GAMES */
 
 // ---------------------------------------------------------------------------
-// Configurações → Criar conta: links de indicação do criador do MultiIdle.
+// Configurações → Criar conta: links de indicação do criador do Grindeck.
 // "Criar conta" abre uma conta nova do jogo já na página do link (login
 // separado, como qualquer conta). "Copiar" copia o link para mandar ou abrir
 // no navegador. Nada é feito sozinho: só quando a pessoa clica.

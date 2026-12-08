@@ -4,6 +4,14 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.0',
+    itens: [
+      '⚙️ **O MultiIdle agora se chama Grindeck!** Nome novo, ícone novo (a engrenagem com as suas contas) e um tema novo nas cores dele. Suas contas, logins e configurações continuam todos aqui.',
+      '🎨 O tema **Grindeck** virou o padrão. Prefere o de antes? É só trocar em Configurações → Aparência.',
+      '🎁 **Configurações → Criar conta**: links de indicação para quem ainda não tem conta nos jogos, e o PIX foi para **Configurações → Apoiar**.',
+    ],
+  },
+  {
     versao: '0.6.3',
     itens: [
       '🗂️ **Layout por jogo**: cada jogo (e Todas as contas) guarda o seu layout. Mudar num não muda mais nos outros.',
@@ -100,8 +108,8 @@ async function mostrarNovidades() {
   const lista = NOVIDADES.filter((n) => !versaoMaior(n.versao, atual) && (!visto || versaoMaior(n.versao, visto)));
   marcar();
   if (!lista.length) return;
-  $('#novidades-titulo').textContent = `O MultiIdle foi atualizado para a versão ${atual}`;
+  $('#novidades-titulo').textContent = `O Grindeck foi atualizado para a versão ${atual}`;
   $('#novidades-corpo').innerHTML = lista.map((n) => `<h3>Versão ${esc(n.versao)}</h3><ul>${n.itens.map((i) => `<li>${novMd(i)}</li>`).join('')}</ul>`).join('');
   $('#dlg-novidades').showModal();
-  if (typeof aviso === 'function') aviso('app', `MultiIdle atualizado para a versão ${atual}.`);
+  if (typeof aviso === 'function') aviso('app', `Grindeck atualizado para a versão ${atual}.`);
 }

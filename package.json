@@ -1,10 +1,10 @@
 {
-  "name": "multiidle",
-  "productName": "MultiIdle",
-  "version": "0.6.4",
+  "name": "grindeck",
+  "productName": "Grindeck",
+  "version": "0.7.0",
   "description": "Várias contas de jogos idle em painéis, cada uma com login separado.",
   "main": "src/main.js",
-  "author": "MultiIdle",
+  "author": "Grindeck",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -13,7 +13,7 @@
   },
   "build": {
     "appId": "com.multiidle.app",
-    "productName": "MultiIdle",
+    "productName": "Grindeck",
     "files": [
       "src/**/*",
       "package.json"
@@ -29,15 +29,15 @@
       "installerHeaderIcon": "build/icon.ico",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "MultiIdle",
+      "shortcutName": "Grindeck",
       "include": "build/installer.nsh",
-      "artifactName": "Instalar-MultiIdle-${version}.${ext}"
+      "artifactName": "Instalar-Grindeck-${version}.${ext}"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "MarcosPauloLG",
-        "repo": "multiidle",
+        "repo": "grindeck",
         "releaseType": "release"
       }
     ]

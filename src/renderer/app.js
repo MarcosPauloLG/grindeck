@@ -1403,7 +1403,7 @@ function mostrarAtualizacao(s) {
 api.onUpdate((s) => mostrarAtualizacao({ ...s, enabled: true }));
 api.updateState().then(mostrarAtualizacao).catch(() => {});
 $('#btn-update').addEventListener('click', async () => {
-  const r = await confirmBox({ title: 'Atualizar o MultiIdle?', message: 'O app fecha, instala a nova versão e abre de novo sozinho. Suas contas e logins continuam.', ok: 'Atualizar agora' });
+  const r = await confirmBox({ title: 'Atualizar o Grindeck?', message: 'O app fecha, instala a nova versão e abre de novo sozinho. Suas contas e logins continuam.', ok: 'Atualizar agora' });
   if (r.ok) api.updateInstall();
 });
 $('#btn-update-check').addEventListener('click', async () => {
@@ -1412,9 +1412,9 @@ $('#btn-update-check').addEventListener('click', async () => {
 });
 
 // Tema: muda na hora e fica salvo.
-const TEMAS = ['lua', 'pokedex', 'floresta'];
+const TEMAS = ['grindeck', 'lua', 'pokedex', 'floresta'];
 function aplicarTema(t) {
-  const tema = TEMAS.includes(t) ? t : 'lua';
+  const tema = TEMAS.includes(t) ? t : 'grindeck';
   for (const x of TEMAS) document.body.classList.toggle(`tema-${x}`, x === tema);
   for (const i of document.querySelectorAll('#tema-opcoes input')) i.checked = i.value === tema;
 }
@@ -1475,7 +1475,7 @@ $('#btn-export-data').addEventListener('click', async (e) => {
   const r = await dataBusy(e.currentTarget, 'Exportando…', () => api.dataExport());
   if (!r || r.canceled) return;
   if (!r.ok) { dataMsg(`Não deu para exportar: ${r.why}`, true); return; }
-  dataMsg(`Pronto! Cópia salva em ${r.dir}${r.failed.filter((f) => !/cookies/i.test(f)).length ? ` (${r.failed.filter((f) => !/cookies/i.test(f)).length} arquivo(s) em uso ficaram de fora)` : ''}. Leve essa pasta e use "Importar dados" no outro MultiIdle. Ela dá acesso às suas contas: trate como uma senha.`);
+  dataMsg(`Pronto! Cópia salva em ${r.dir}${r.failed.filter((f) => !/cookies/i.test(f)).length ? ` (${r.failed.filter((f) => !/cookies/i.test(f)).length} arquivo(s) em uso ficaram de fora)` : ''}. Leve essa pasta e use "Importar dados" no outro Grindeck. Ela dá acesso às suas contas: trate como uma senha.`);
 });
 $('#btn-import-data').addEventListener('click', async (e) => {
   dataMsg('');
@@ -1483,7 +1483,7 @@ $('#btn-import-data').addEventListener('click', async (e) => {
   const r = await dataBusy(e.currentTarget, 'Importando…', () => api.dataImport());
   if (!r || r.canceled) return;
   if (!r.ok) { dataMsg(`Não deu para importar: ${r.why}.`, true); return; }
-  dataMsg(`Pasta pronta (${r.panels} conta(s)). Clique em Reiniciar para o MultiIdle abrir com ela. A pasta atual fica guardada como backup ("dados-antes-importar").`);
+  dataMsg(`Pasta pronta (${r.panels} conta(s)). Clique em Reiniciar para o Grindeck abrir com ela. A pasta atual fica guardada como backup ("dados-antes-importar").`);
   $('#btn-data-restart').hidden = false;
 });
 $('#btn-data-restart').addEventListener('click', () => api.relaunch());
@@ -1506,7 +1506,7 @@ $('#form-settings').addEventListener('submit', async (e) => {
   if (modoLiteAntes !== `${!!next.liteMode}:${next.litePause !== false}`) aplicarLite();
   if (!!next.liteMode !== modoLiteAntes.startsWith('true') && next.hardwareAcceleration !== false) {
     const r = await confirmBox({
-      title: 'Reiniciar o MultiIdle?',
+      title: 'Reiniciar o Grindeck?',
       message: next.liteMode
         ? 'O Modo LITE já está valendo. Reiniciando, ele também desliga a aceleração de vídeo, que é o que mais economiza RAM (cerca de 400 MB). Os logins continuam salvos.'
         : 'Reiniciando, a aceleração de vídeo volta a ligar. Os logins continuam salvos.',
@@ -1517,7 +1517,7 @@ $('#form-settings').addEventListener('submit', async (e) => {
   }
   if (before !== next.hardwareAcceleration) {
     const r = await confirmBox({
-      title: 'Reiniciar o MultiIdle?',
+      title: 'Reiniciar o Grindeck?',
       message: 'A mudança na aceleração de hardware só vale depois de reiniciar. Os logins continuam salvos.',
       ok: 'Reiniciar agora',
     });
@@ -1693,10 +1693,15 @@ async function init() {
   ]));
 
   buildColorRow();
-  // Primeira vez com temas: Noite de Lua e barra lateral fininha (» abre, « fecha).
+  // Primeira vez com temas: tema Grindeck e barra lateral fininha (» abre, « fecha).
   if (!cfg.settings || !TEMAS.includes(cfg.settings.tema)) {
-    cfg.settings = { ...(cfg.settings || {}), tema: 'lua' };
+    cfg.settings = { ...(cfg.settings || {}), tema: 'grindeck', temaGrindeck: true };
     cfg.sidebarCollapsed = true;
+    save();
+  }
+  // 0.7.0 (nome novo): passa uma vez para o tema Grindeck. Dá para voltar ao antigo em Configurações → Aparência.
+  if (!cfg.settings.temaGrindeck) {
+    cfg.settings = { ...cfg.settings, tema: 'grindeck', temaGrindeck: true };
     save();
   }
   aplicarTema(cfg.settings.tema);

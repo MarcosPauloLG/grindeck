@@ -73,7 +73,7 @@ function heroHtml() {
   const tw = lives.filter((lv) => lv.site === 'twitch');
   const kk = lives.filter((lv) => lv.site === 'kick');
   const naoLidos = typeof avisosNaoLidos === 'function' ? avisosNaoLidos() : 0;
-  const titulo = travadas ? `${travadas} conta(s) travada(s)` : contas ? 'Tudo rodando' : 'Bem-vindo ao MultiIdle';
+  const titulo = travadas ? `${travadas} conta(s) travada(s)` : contas ? 'Tudo rodando' : 'Bem-vindo ao Grindeck';
   const sub = contas
     ? `${contas} conta(s) · ${lives.length} live(s) farmando${extLigadas != null ? ` · ${extLigadas} extensão(ões) ligada(s)` : ''}`
     : 'Escolha um jogo em "Meus jogos" para abrir a primeira conta.';
@@ -223,7 +223,7 @@ function monitorHtml() {
       <ul class="ini-memleg">
         <li><i class="contas"></i>Contas<b>${memTxt(contas)}</b></li>
         <li><i class="lives"></i>Lives<b>${memTxt(lives)}</b></li>
-        <li><i class="app"></i>MultiIdle<b>${memTxt(app)}</b></li>
+        <li><i class="app"></i>Grindeck<b>${memTxt(app)}</b></li>
       </ul>
     </div>`;
 }

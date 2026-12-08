@@ -19,7 +19,7 @@ module.exports = async function ({ win, quit }) {
     check('"O que mudou" aparece depois de atualizar', await ui(`document.getElementById('dlg-novidades').open`));
     const corpo = await ui(`document.getElementById('novidades-corpo').textContent`);
     check('Mostra só o que é novo (0.5.4, não a 0.5.3 já vista)', /Versão 0\.5\.4/.test(corpo) && !/Versão 0\.5\.3/.test(corpo), corpo.slice(0, 60));
-    check('Marca como visto', await ui(`cfg.settings.novidadesVistas`) === '0.5.4');
+    check('Marca como visto', await ui(`cfg.settings.novidadesVistas`) === require('../package.json').version);
     fs.writeFileSync(path.join(out, 'novidades.png'), (await win.capturePage()).toPNG());
     await ui(`document.getElementById('dlg-novidades').close(); true`);
     // Página que não abre (endereço inexistente) vira aviso de conta.
