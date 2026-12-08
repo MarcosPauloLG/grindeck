@@ -1,7 +1,7 @@
 {
   "name": "multiidle",
   "productName": "MultiIdle",
-  "version": "0.5.9",
+  "version": "0.6.0",
   "description": "VÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡rias contas de jogos idle em painÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©is, cada uma com login separado.",
   "main": "src/main.js",
   "author": "MultiIdle",

@@ -4,6 +4,16 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.6.0',
+    itens: [
+      '🏠 **Início**: resumo de todas as contas (Idle Pokemoon, PokeIdle, PokeAFK e Tibidle com XP/h, ouro, drops e capturas) e o Farming separado por jogo e conta.',
+      '⚙️ **Opções das lives** embaixo do Farming: farmar pontos, pegar baú sozinho, lives ao mesmo tempo e resgatar bônus, liga e desliga quando quiser.',
+      '📋 **Objetivos**: aba ao lado das contas (botão 📋) com tarefas diárias e semanais de cada jogo; você escolhe em qual jogo ela aparece.',
+      '🧩 **Extensões**: página própria, e cada extensão pode ser ligada ou desligada em cada conta.',
+      '✨ Visual novo e a barra de cima arrumada para caber em telas menores.',
+    ],
+  },
+  {
     versao: '0.5.9',
     itens: [
       '🔁 **Botão Eco** na barra de cima: o que você faz numa conta (cliques, rolagem e teclas) acontece igual em todas as contas do mesmo jogo. Clique de novo para desligar.',

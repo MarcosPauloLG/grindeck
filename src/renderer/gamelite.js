@@ -204,7 +204,7 @@ const LIVE_APPLY = {
 // Pokemoon: cobre o mundo (ou descobre) e lê o resumo da caçada.
 const MOON_READ = (cover) => `(() => {
   if (location.hostname !== 'idlepokemoon.com.br' || !/^\\/play/.test(location.pathname)) return { ok: false, where: location.pathname };
-  if (typeof window.IPM_COBRE === 'function') window.IPM_COBRE('multiidle', ${cover ? 'true' : 'false'});
+  if (${cover === null ? 'false' : 'true'} && typeof window.IPM_COBRE === 'function') window.IPM_COBRE('multiidle', ${cover ? 'true' : 'false'});
   const s = typeof window.IPM_ESTADO === 'function' ? window.IPM_ESTADO() : null;
   if (!s || !s.player) return { ok: false, where: 'carregando' };
   const p = s.player;
@@ -226,6 +226,14 @@ const MOON_READ = (cover) => `(() => {
     kills: h ? n(h.kills) : null, shinies: h ? n(h.shinies) : null,
     goldHour: h && secs > 0 ? ((n(h.gold) || 0) + loot + (n(h.catchGold) || 0) - (n(h.supplyGold) || 0)) * 3600 / secs : null,
     fainted: !!s.fainted,
+    xp: n(p.xp), xpNext: n(p.xpNext),
+    loot: h && Array.isArray(h.loot) ? h.loot.filter((i) => i && i.name).map((i) => ({ name: String(i.rot || i.name), key: String(i.name), count: n(i.count) || 0, gold: n(i.gold) || 0 })).sort((x, y) => y.gold - x.gold || y.count - x.count).slice(0, 12) : [],
+    lootGold: h ? n(h.lootGold) : null,
+    buffs: {
+      mult: s.boostMults ? n(s.boostMults.xp) : null,
+      outfit: p.outfitBonus ? n(p.outfitBonus.xp) : null,
+      guild: p.guild ? n(p.guild.xpBonus) : null,
+    },
   };
 })()`;
 
@@ -246,13 +254,14 @@ const dur = (s) => (s == null ? '—' : `${Math.floor(s / 3600)}h ${String(Math.
 const TIB_READ = (cover) => `(() => {
   if (location.hostname !== 'play.tibidle.com') return { ok: false, where: 'site' };
   if (!window.__miRaf) { window.__miRaf = window.requestAnimationFrame; window.__miCaf = window.cancelAnimationFrame; }
-  if (${cover ? 'true' : 'false'}) {
+  // cover === null: só lê (o Início usa assim), sem mexer no desenho.
+  if (${cover === null ? 'false' : 'true'} && ${cover ? 'true' : 'false'}) {
     if (!window.__miLento) {
       window.__miLento = true;
       window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 1000);
       window.cancelAnimationFrame = (id) => clearTimeout(id);
     }
-  } else if (window.__miLento) {
+  } else if (${cover === null ? 'false' : 'true'} && window.__miLento) {
     window.__miLento = false;
     window.requestAnimationFrame = window.__miRaf;
     window.cancelAnimationFrame = window.__miCaf;
@@ -273,17 +282,22 @@ const TIB_READ = (cover) => `(() => {
 function tibSummaryEl(v) {
   return summaryEl(v, `
     <div class="gs-head">
-      <div><b class="gs-trainer">${esc(v.p.name || 'Tibidle')}</b><small class="gs-sub">Lendo o jogo…</small></div>
+      <span class="gs-avatar">🗡️</span>
+      <div class="gs-head-txt"><b class="gs-trainer">${esc(v.p.name || 'Tibidle')}</b><small class="gs-sub">Lendo o jogo…</small></div>
+      <span class="gs-chip" data-k="sessao" title="Tempo da sessão">—</span>
     </div>
-    <div class="gs-grid">
-      <div><span>Nível</span><b data-k="nivel">—</b></div>
-      <div><span>Ouro</span><b data-k="ouro">—</b></div>
-      <div><span>EXP/h</span><b data-k="xpH">—</b></div>
-      <div><span>EXP raw/h</span><b data-k="rawH">—</b></div>
-      <div><span>Lucro/h</span><b data-k="lucroH">—</b></div>
-      <div><span>Lucro atual</span><b data-k="lucro">—</b></div>
-      <div><span>Sessão</span><b data-k="sessao">—</b></div>
-      <div><span>Última hunt</span><b data-k="hunt">—</b></div>
+    <div class="gs-xp">
+      <div class="gs-xp-top"><span>Nível</span><b data-k="nivel">—</b></div>
+      <small class="gs-xp-falta" data-k="falta">—</small>
+      <div class="gs-buffs"></div>
+    </div>
+    <div class="gs-grid gs-tiles">
+      <div class="dest"><span>⚡ EXP/h</span><b data-k="xpH">—</b></div>
+      <div class="dest"><span>💰 Lucro/h</span><b data-k="lucroH">—</b></div>
+      <div><span>📈 EXP raw/h</span><b data-k="rawH">—</b></div>
+      <div><span>🧾 Lucro atual</span><b data-k="lucro">—</b></div>
+      <div><span>🪙 Ouro</span><b data-k="ouro">—</b></div>
+      <div><span>🗺️ Última hunt</span><b data-k="hunt">—</b></div>
     </div>
     <small class="gs-foot">Modo leve: o personagem continua caçando no servidor; a tela quase não desenha.</small>`);
 }
@@ -294,9 +308,9 @@ function paintTib(box, d) {
       : d && d.where === 'login' ? 'Faça o login: clique em "Ver jogo" no topo da conta' : 'Lendo o jogo…';
     return;
   }
-  $('.gs-sub', box).textContent = [d.falta, d.boost].filter(Boolean).join(' · ')
-    || (d.analyzer ? '' : 'Abra o Analyzer no jogo para ver EXP/h e lucro');
-  for (const k of ['nivel', 'ouro', 'xpH', 'rawH', 'lucroH', 'lucro', 'sessao', 'hunt']) $(`[data-k="${k}"]`, box).textContent = d[k] || '—';
+  $('.gs-sub', box).textContent = d.analyzer ? 'Caçando' : 'Abra o Analyzer no jogo para ver EXP/h e lucro';
+  for (const k of ['nivel', 'ouro', 'xpH', 'rawH', 'lucroH', 'lucro', 'sessao', 'hunt', 'falta']) { const e = $(`[data-k="${k}"]`, box); if (e) e.textContent = k === 'sessao' && d[k] ? `⏱ ${d[k]}` : (d[k] || '—'); }
+  $('.gs-buffs', box).innerHTML = d.boost ? `<span class="gs-buff">🚀 ${esc(d.boost)}</span>` : '<span class="gs-buff off">Sem boost de XP ativo</span>';
 }
 
 function summaryEl(v, html) {
@@ -306,22 +320,33 @@ function summaryEl(v, html) {
   box.className = 'game-summary';
   box.innerHTML = html || `
     <div class="gs-head">
-      <div><b class="gs-trainer">—</b><small class="gs-sub">Lendo o jogo…</small></div>
+      <span class="gs-avatar">🧢</span>
+      <div class="gs-head-txt"><b class="gs-trainer">—</b><small class="gs-sub">Lendo o jogo…</small></div>
+      <span class="gs-chip" data-k="secs" title="Tempo da caçada">—</span>
     </div>
-    <div class="gs-poke"><b class="gs-pokemon">Aguardando Pokémon</b><small class="gs-level">Nível —</small></div>
-    <div class="gs-hp"><span>Vida</span><span class="gs-hptext">—</span><i><em class="gs-hpbar"></em></i></div>
-    <div class="gs-grid">
-      <div><span>Hunt</span><b data-k="hunt">—</b></div>
-      <div><span>XP do treinador</span><b data-k="xpPct">—</b></div>
-      <div><span>XP/h</span><b data-k="xpHour">—</b></div>
-      <div><span>DPS</span><b data-k="dps">—</b></div>
-      <div><span>Sessão</span><b data-k="secs">—</b></div>
-      <div><span>Abates</span><b data-k="kills">—</b></div>
-      <div><span>Capturas totais</span><b data-k="catches">—</b></div>
-      <div><span>Ouro</span><b data-k="gold">—</b></div>
-      <div><span>Shinies</span><b data-k="shinies">—</b></div>
-      <div><span>Saldo por hora</span><b data-k="goldHour">—</b></div>
-      <div class="gs-rmt"><span>Dinheiro real (RMT)</span><b data-k="rmt">—</b></div>
+    <div class="gs-xp">
+      <div class="gs-xp-top"><span>XP do treinador</span><b data-k="xpPct">—</b></div>
+      <i><em class="gs-xpbar"></em></i>
+      <small class="gs-xp-falta">—</small>
+      <div class="gs-buffs"></div>
+    </div>
+    <div class="gs-grid gs-tiles">
+      <div class="dest"><span>⚡ XP/h</span><b data-k="xpHour">—</b></div>
+      <div class="dest"><span>💰 Saldo/h</span><b data-k="goldHour">—</b></div>
+      <div class="gs-rmt"><span>💵 RMT/h</span><b data-k="rmt">—</b></div>
+      <div><span>⚔️ Abates</span><b data-k="kills">—</b></div>
+      <div><span>✨ Shinies</span><b data-k="shinies">—</b></div>
+      <div><span>🪙 Ouro</span><b data-k="gold">—</b></div>
+      <div><span>🎯 Capturas</span><b data-k="catches">—</b></div>
+      <div><span>🗺️ Hunt</span><b data-k="hunt">—</b></div>
+    </div>
+    <div class="gs-poke-card">
+      <div class="gs-poke"><b class="gs-pokemon">Aguardando Pokémon</b><small class="gs-level">Nível —</small></div>
+      <div class="gs-hp"><span>Vida · DPS <b data-k="dps">—</b></span><span class="gs-hptext">—</span><i><em class="gs-hpbar"></em></i></div>
+    </div>
+    <div class="gs-drops">
+      <div class="gs-drops-tit"><b>Drops da caçada</b><small data-k="lootGold">—</small></div>
+      <ul class="gs-drop-lista"><li class="vazio">Nenhum drop ainda.</li></ul>
     </div>
     <small class="gs-foot">Modo leve: o jogo continua caçando sem desenhar a tela.</small>`;
   $('.panel-body', v.el).appendChild(box);
@@ -369,7 +394,7 @@ function paintSummary(box, d) {
     xpPct: d.xpPct != null ? `${d.xpPct}%` : '—',
     xpHour: d.xpHour != null ? `${short(d.xpHour)}/h` : '—',
     dps: short(d.dps),
-    secs: dur(d.secs),
+    secs: d.secs != null ? `⏱ ${dur(d.secs)}` : '—',
     kills: fmt(d.kills),
     catches: fmt(d.catches),
     gold: short(d.gold),
@@ -377,7 +402,54 @@ function paintSummary(box, d) {
     goldHour: d.goldHour != null ? `${short(d.goldHour)}/h` : '—',
     rmt: typeof rmtHora === 'function' && rmtHora(d.goldHour) != null ? `${brl(rmtHora(d.goldHour))}/h` : '—',
   };
-  for (const [k, t] of Object.entries(val)) $(`[data-k="${k}"]`, box).textContent = t;
+  for (const [k, t] of Object.entries(val)) { const e = $(`[data-k="${k}"]`, box); if (e) e.textContent = t; }
+  pintarXpMoon(box, d);
+  pintarDropsMoon(box, d);
+}
+
+const pct1 = (v) => `${(Math.round(v * 10) / 10).toLocaleString('pt-BR')}%`;
+function pintarXpMoon(box, d) {
+  const bar = $('.gs-xpbar', box);
+  if (!bar) return;
+  bar.style.width = `${Math.max(0, Math.min(100, d.xpPct || 0))}%`;
+  const falta = d.xp != null && d.xpNext != null && d.xpNext > d.xp ? d.xpNext - d.xp : null;
+  const eta = falta != null && d.xpHour > 0 ? falta / d.xpHour * 3600 : null;
+  $('.gs-xp-falta', box).textContent = falta != null
+    ? `Faltam ${short(falta)} XP${eta != null ? ` · próximo nível em ~${eta >= 86400 ? `${Math.floor(eta / 86400)}d ` : ''}${dur(eta % 86400)}` : ''}`
+    : (d.xp != null ? `${short(d.xp)} XP` : '—');
+  const b = d.buffs || {};
+  const chips = [];
+  if (b.mult != null && b.mult > 1) chips.push(['🚀', `Boost de XP ×${b.mult.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`]);
+  if (b.outfit) chips.push(['👕', `Roupa +${pct1(b.outfit)} XP`]);
+  if (b.guild) chips.push(['🏰', `Guilda +${pct1(b.guild)} XP`]);
+  $('.gs-buffs', box).innerHTML = chips.length
+    ? chips.map(([i, t]) => `<span class="gs-buff">${i} ${esc(t)}</span>`).join('')
+    : '<span class="gs-buff off">Sem buff de XP ativo</span>';
+}
+
+// Ícone do drop pelo nome (o jogo desenha os itens num canvas; aqui vai um ícone que lembra o item).
+const DROP_ICONES = [
+  [/chave/, '🔑'], [/gem|joia|shard|cristal/, '💎'], [/brasa|carv|fogo|chama|cinza/, '🔥'], [/folha|semente|raiz|planta|flor|pólen|polen/, '🌿'],
+  [/orvalho|água|agua|gota|bolha/, '💧'], [/estelar|estrela|pó|po /, '✨'], [/garra|presa|dente|chifre/, '🦷'], [/relíq|reliq|antig|fóssil|fossil/, '🏺'],
+  [/pedra|stone|rocha|areia|minério|minerio/, '🪨'], [/pena|asa/, '🪶'], [/escama|casco|couro|pelo/, '🛡️'], [/ball|pokébola|pokebola/, '⚪'],
+  [/elétr|eletr|raio|trov/, '⚡'], [/gelo|neve/, '❄️'], [/veneno|toxi/, '☠️'], [/osso/, '🦴'], [/doce|bala|mel/, '🍬'], [/ovo/, '🥚'],
+];
+const dropIcone = (nome) => { const n = String(nome).toLowerCase(); const hit = DROP_ICONES.find(([re]) => re.test(n)); return hit ? hit[1] : '📦'; };
+const cap = (t) => String(t).replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+
+function pintarDropsMoon(box, d) {
+  const ul = $('.gs-drop-lista', box);
+  if (!ul) return;
+  const lista = Array.isArray(d.loot) ? d.loot : [];
+  const total = d.lootGold != null ? d.lootGold : lista.reduce((t, i) => t + i.gold, 0);
+  $('[data-k="lootGold"]', box).textContent = total ? `${short(total)} de ouro em drops` : '';
+  const max = Math.max(1, ...lista.map((i) => i.gold));
+  ul.innerHTML = lista.length ? lista.map((i) => `<li>
+      <span class="gs-drop-ico">${dropIcone(i.key + ' ' + i.name)}</span>
+      <span class="gs-drop-nome">${esc(cap(i.name))}<i style="width:${Math.round((i.gold / max) * 100)}%"></i></span>
+      <span class="gs-drop-n">×${short(i.count)}</span>
+      <b>${i.gold ? short(i.gold) : '—'}</b>
+    </li>`).join('') : '<li class="vazio">Nenhum drop ainda.</li>';
 }
 
 // Jogos com cartão de resumo no lugar da tela (Pokemoon e Tibidle).
@@ -394,6 +466,7 @@ async function renderMoon(v) {
   if (typeof refreshHead === 'function') refreshHead(v);
   if (!v.ready) return;
   const d = await v.wv.executeJavaScript(tib ? TIB_READ(cover) : MOON_READ(cover)).catch(() => null);
+  if (d && d.ok) v.resumo = { kind: tib ? 'tibidle' : 'pokemoon', d, t: Date.now() };
   if (box && cover) (tib ? paintTib : paintSummary)(box, d);
 }
 
@@ -432,4 +505,61 @@ function syncGameLite(v) {
   if (!gameKind(v.p) || !v.ready || v.p.cpu === 'frozen' || v.liteState === liteOn(v)) return;
   v.liteReloaded = false;
   applyGameLite(v);
+}
+
+// Início: lê os números do jogo da conta (Pokemoon e Tibidle) sem mexer na tela.
+// PokeIdle: o próprio jogo guarda o relatório da caçada no localStorage
+// ("sessao-hunt:<nick>"), em qualquer modo. Ícones vêm do catálogo do site.
+const IDLE_DROPS = [
+  ['bossTokens', 70000, 'Boss Token'], ['fragChave', 70011, 'Fragmento de chave'], ['fragShiny', 70012, 'Fragmento de Shiny Stone'],
+  ['fragBicicleta', 70013, 'Fragmento de bicicleta'], ['ossoSacrificio', 0, 'Osso de sacrifício'], ['fragMega', 70014, 'Fragmento de Mega Stone'],
+  ['fragMegaShiny', 70015, 'Fragmento de Mega Shiny Stone'], ['tmPeca', 59194, 'Peça de TM'], ['tmPecaAoe', 40530, 'Peça de TM AoE'],
+  ['ticketMistico', 0, 'Ticket Místico'], ['ticketSafari', 0, 'Ticket Safari'], ['fragOvoShiny', 0, 'Fragmento de Ovo Shiny'],
+];
+const IDLE_READ = `(async () => {
+  if (!/(^|\\.)pokeidle\\.io$/.test(location.hostname)) return { ok: false, where: 'site' };
+  const nick = (localStorage.getItem('nick') || '').toLowerCase();
+  let key = nick && localStorage.getItem('sessao-hunt:' + nick) != null ? 'sessao-hunt:' + nick : null;
+  if (!key) key = Object.keys(localStorage).find((k) => k.startsWith('sessao-hunt:'));
+  if (!key) return { ok: false, where: 'sem-sessao' };
+  let s = null; try { s = JSON.parse(localStorage.getItem(key) || 'null'); } catch { s = null; }
+  if (!s || typeof s !== 'object') return { ok: false, where: 'sem-sessao' };
+  if (!window.__miIcones) window.__miIcones = await fetch('/assets/items-icons.json').then((r) => r.json()).catch(() => ({}));
+  const ic = window.__miIcones || {};
+  // Ícone já na tela (modo Economia) vale mais que o catálogo.
+  const naTela = (campo) => { const i = document.querySelector('.eco-slot[data-campo="' + campo + '"] img'); return i ? i.src : null; };
+  const n = (v) => Math.max(0, Number(v) || 0);
+  const drops = ${JSON.stringify(IDLE_DROPS)}.map(([campo, id, nome]) => ({ nome, n: n(s[campo]),
+    ico: naTela(campo) || (id && ic[id] ? new URL('/assets/' + ic[id], location.origin).href : null) })).filter((x) => x.n > 0);
+  const est = document.querySelector('.ultra-estado') || document.querySelector('.eco-estado');
+  return { ok: true, nick: key.slice(12), ms: n(s.ms), xpT: n(s.xpTreinador), xpP: n(s.xpPokemon), gold: n(s.gold),
+    abates: n(s.abates), capturas: n(s.capturas), shVistos: n(s.shiniesVistos), shinies: n(s.shinies), drops,
+    estado: est ? est.textContent.trim() : '' };
+})()`;
+
+// PokeAFK: o "Relatório da sessão" aparece na tela de economia (bateria ou ultra).
+const AFK_READ = `(() => {
+  if (!/(^|\\.)pokeafk\\.io$/.test(location.hostname)) return { ok: false, where: 'site' };
+  const box = document.querySelector('.hs-saver:not([hidden])');
+  if (!box) return { ok: false, where: 'normal' };
+  const tx = (el, sel) => { const e = sel ? el.querySelector(sel) : el; return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; };
+  const tiles = [...box.querySelectorAll('.sv-tile')].map((t) => ({ l: tx(t, '.sv-l'), v: tx(t, 'strong'), s: tx(t, 'small') }));
+  const rows = [...box.querySelectorAll('.su-row')].map((r) => ({ l: tx(r, 'span'), v: tx(r, 'strong') }));
+  if (!tiles.length && !rows.length) return { ok: false, where: box.querySelector('.sv-empty, .su-empty') ? 'sem-sessao' : 'carregando' };
+  const caps = [...box.querySelectorAll('.sv-log li')].map((li) => ({ n: tx(li, '.sv-log-n'), lv: tx(li, '.sv-log-lv'), shiny: li.classList.contains('sv-shiny') }));
+  let clock = tx(box, '[data-sv-clock]');
+  if (!clock) { const r = rows.find((x) => x.l === 'Sessão'); clock = r ? r.v.split(' · ')[0] : ''; }
+  return { ok: true, tiles, rows, caps, clock, place: tx(box, '.sv-place'),
+    hunting: !!box.querySelector('.sv-dot.on') || rows.some((x) => x.l === 'Sessão' && /caçando/.test(x.v)) };
+})()`;
+
+const LEITORES = { tibidle: () => TIB_READ(null), pokemoon: () => MOON_READ(null), pokeidle: () => IDLE_READ, pokeafk: () => AFK_READ };
+
+async function lerResumoJogo(v) {
+  const kind = gameKind(v.p);
+  if (!v.ready || !LEITORES[kind]) return null;
+  const d = await v.wv.executeJavaScript(LEITORES[kind]()).catch(() => null);
+  // Leitura boa substitui; falha só aparece se ainda não tinha nada (ou se a conta saiu do Eco no PokeAFK).
+  if (d && (d.ok || !v.resumo || !v.resumo.d.ok || d.where === 'normal')) v.resumo = { kind, d, t: Date.now() };
+  return v.resumo || null;
 }

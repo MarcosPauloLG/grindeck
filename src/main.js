@@ -484,6 +484,10 @@ function registerIpc() {
   }));
   ipcMain.handle('ext:remove', (e, key) => extDo(e, () => extensions.remove(String(key))));
   ipcMain.handle('ext:toggle', (e, key, on) => extDo(e, () => extensions.setOn(String(key), !!on, panelParts())));
+  ipcMain.handle('ext:toggle-conta', (e, key, partition, on) => extDo(e, async () => {
+    if (!panelParts().includes(partition)) throw new Error('conta não encontrada');
+    await extensions.setOnFor(String(key), partition, !!on);
+  }));
 
   ipcMain.on('config:save', (e, data) => {
     if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
@@ -574,7 +578,7 @@ function registerIpc() {
       memMB: acc.memMB + (m.memory.workingSetSize || 0) / 1024,
     }), { cpu: 0, memMB: 0 });
     total.memMB = Math.round(total.memMB);
-    return { total, byWc, sys: { free: os.freemem(), total: os.totalmem() } };
+    return { total, byWc, sys: { free: os.freemem(), total: os.totalmem(), cores: os.cpus().length } };
   });
 
   ipcMain.handle('app:relaunch', (e) => {
@@ -804,7 +808,7 @@ if (!app.requestSingleInstanceLock()) {
     // Alguns sites bloqueiam o "Electron" no user agent; apresenta-se como Chrome.
     app.userAgentFallback = app.userAgentFallback
       .replace(/\sElectron\/\S+/i, '')
-      .replace(/\smultiidle\/\S+/i, '');
+      .replace(/\smultiidle[\w-]*\/\S+/i, ''); // também "MultiIdleExperimental/…"
 
     appIcon = makeIcon(64);
     // Modo portátil: restaura os logins se a pasta veio de outro PC (antes de abrir os painéis).

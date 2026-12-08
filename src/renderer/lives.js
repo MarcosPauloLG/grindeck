@@ -63,6 +63,28 @@ function sanitizeLives(l) {
   };
 }
 
+// Opções gerais das lives (valem para todas as contas; ficam em cfg.settings.livesOpc).
+const LIVES_OPC = [
+  { id: 'farm', nome: 'Farmar pontos', desc: 'Assiste as lives das contas com lives ligadas e junta os pontos' },
+  { id: 'bau', nome: 'Pegar baú sozinho', desc: 'Clica no baú de pontos da Twitch quando ele aparece' },
+  { id: 'leve', nome: 'Lives em modo leve', desc: 'Assiste sem vídeo (mais leve que 160p); sempre ligado', fixo: true },
+  { id: 'simult', nome: 'Lives ao mesmo tempo', desc: 'Desligado: só 1 live por site em cada conta' },
+  { id: 'bonus', nome: 'Resgatar bônus do jogo', desc: 'Troca os pontos pelo prêmio escolhido em cada conta' },
+];
+function livesOpc() {
+  const o = (cfg && cfg.settings && cfg.settings.livesOpc) || {};
+  return { farm: o.farm !== false, bau: o.bau !== false, leve: true, simult: o.simult !== false, bonus: o.bonus !== false };
+}
+function livesOpcMudar(id, on) {
+  if (!LIVES_OPC.some((x) => x.id === id && !x.fixo)) return;
+  cfg.settings.livesOpc = { ...livesOpc(), [id]: !!on };
+  save();
+  const x = LIVES_OPC.find((y) => y.id === id);
+  toast(`${x.nome}: ${on ? 'ligado' : 'desligado'}`);
+  refreshLives().catch(() => {});
+  if (typeof renderInicio === 'function') renderInicio();
+}
+
 // Login da Twitch/Kick: o da própria conta ou o de outra conta escolhida
 // (quem usa o mesmo e-mail em vários jogos entra uma vez só).
 function loginSource(p) {
@@ -474,10 +496,12 @@ async function refreshLives() {
   if (refreshing || !cfg) return;
   refreshing = true;
   try {
+    const opc = livesOpc();
+    const limite = (p, site) => (opc.simult ? p.lives[site] : Math.min(p.lives[site], 1));
     const want = { twitch: new Set(), kick: new Set() };
     for (const p of cfg.panels) {
       const g = gameById(p.gameId);
-      if (!p.lives || !p.lives.on || !g) continue;
+      if (!opc.farm || !p.lives || !p.lives.on || !g) continue;
       for (const site of SITES) if (p.lives[site] > 0) g.liveChannels[site].forEach((c) => want[site].add(c));
     }
     if (want.twitch.size || want.kick.size) {
@@ -488,17 +512,17 @@ async function refreshLives() {
     const keep = new Set();
     for (const p of cfg.panels) {
       const g = gameById(p.gameId);
-      if (!p.lives || !p.lives.on || !g) continue;
+      if (!opc.farm || !p.lives || !p.lives.on || !g) continue;
       for (const site of SITES) {
         const isOn = (c) => liveStatus[site][c] === true
           || (liveStatus[site][c] == null && liveViews.has(liveKey(p.id, site, c))); // sem resposta: mantém
-        g.liveChannels[site].filter(isOn).slice(0, p.lives[site]).forEach((c) => keep.add(liveKey(p.id, site, c)));
+        g.liveChannels[site].filter(isOn).slice(0, limite(p, site)).forEach((c) => keep.add(liveKey(p.id, site, c)));
       }
     }
     for (const lv of [...liveViews.values()]) {
       if (!keep.has(lv.key)) {
         const off = liveStatus[lv.site][lv.channel] === false;
-        closeLive(lv, off ? 'a live acabou' : 'saiu da lista ou passou do limite');
+        closeLive(lv, !opc.farm ? 'farm de pontos desligado' : off ? 'a live acabou' : 'saiu da lista ou passou do limite');
       }
     }
     for (const key of keep) {
@@ -542,7 +566,7 @@ async function stateTick() {
 async function act(lv) {
   if (lv.busy || !lv.loggedIn || !lv.points) return;
   const L = lv.p.lives;
-  const chest = lv.site === 'twitch' && L.chest && !!lv.claimId;
+  const chest = lv.site === 'twitch' && L.chest && livesOpc().bau && !!lv.claimId;
   const redeem = await redeemDue(lv);
   if (!chest && !redeem) return;
   lv.busy = true;
@@ -580,6 +604,7 @@ async function claimChest(lv) {
   if (s && !s.claimId) {
     lv.claimId = null;
     lv.lastChest = Date.now();
+    if (typeof objetivoEvento === 'function') objetivoEvento('bau');
     lv.balance = s.balance;
     lv.balanceText = s.balance != null ? s.balance.toLocaleString('pt-BR') : lv.balanceText;
     const gain = before != null && s.balance != null ? ` (+${s.balance - before}, saldo ${s.balance})` : '';
@@ -591,6 +616,7 @@ async function claimChest(lv) {
 
 // Precisa resgatar agora? Confere tudo sem abrir página.
 async function redeemDue(lv) {
+  if (!livesOpc().bonus) return false;
   const L = lv.p.lives;
   const titles = redeemTitles(lv);
   if (!titles.length) { if (lv.prioWhy) lv.lastRedeemMsg = lv.prioWhy; return false; }

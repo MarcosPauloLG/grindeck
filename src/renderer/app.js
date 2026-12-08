@@ -64,6 +64,7 @@ function save() {
     gamesSeeded: cfg.gamesSeeded,
     selectedGame: cfg.selectedGame,
     sidebarCollapsed: cfg.sidebarCollapsed,
+    inicio: !!cfg.inicio,
     layout: cfg.layout,
     globalMuted: cfg.globalMuted,
     settings: cfg.settings,
@@ -188,6 +189,7 @@ function quickAdd(gameId) {
 }
 
 function selectGame(id) {
+  cfg.inicio = false;
   cfg.selectedGame = id === 'all' || gameById(id) ? id : 'all';
   maximizedId = null;
   layout();
@@ -249,7 +251,10 @@ function renderSidebar() {
   const catalog = cfg.games.filter((g) => accountsOf(g.id).length === 0);
 
   const allBtn = $('#game-all');
-  allBtn.classList.toggle('active', cfg.selectedGame === 'all');
+  allBtn.classList.toggle('active', cfg.selectedGame === 'all' && !cfg.inicio);
+  const aba = typeof inicioAba === 'string' ? inicioAba : 'inicio';
+  $('#game-home').classList.toggle('active', !!cfg.inicio && aba === 'inicio');
+  if ($('#game-ext')) $('#game-ext').classList.toggle('active', !!cfg.inicio && aba === 'ext');
   $('#count-all').textContent = cfg.panels.length;
 
   // Cada jogo aberto; o selecionado mostra as contas dele logo abaixo.
@@ -262,7 +267,7 @@ function renderSidebar() {
   $('#open-empty').hidden = open.length > 0;
   $('#catalog-games').replaceChildren(...catalog.map((g) => gameRow(g, { catalog: true })));
 
-  const sel = gameById(cfg.selectedGame);
+  const sel = cfg.inicio ? null : gameById(cfg.selectedGame);
 
   // Título e botão de votar da área principal
   const title = $('#view-title');
@@ -271,7 +276,7 @@ function renderSidebar() {
     title.appendChild(gameIcon(sel));
     title.appendChild(document.createTextNode(sel.name));
   } else {
-    title.textContent = 'Todas as contas';
+    title.textContent = cfg.inicio ? (typeof inicioAba === 'string' && inicioAba === 'ext' ? 'Extensões' : 'Início') : 'Todas as contas';
   }
   updateModeSelect();
   const vote = $('#btn-vote');
@@ -362,6 +367,7 @@ function openVote(anchor) {
 }
 
 function focusPanel(id) {
+  if (cfg.inicio) { cfg.inicio = false; layout(); }
   const list = visiblePanels();
   const idx = list.findIndex((p) => p.id === id);
   if (idx < 0) return;
@@ -790,6 +796,8 @@ function layout() {
       v.el.style.gridColumn = String((i % cols) + 1);
       v.el.style.gridRow = String(Math.floor(i / cols) + 1);
     }
+    // Início aberto: as contas rodam por trás, fora da vista.
+    if (cfg.inicio) onscreen = false;
     v.el.dataset.id = p.id;
     v.el.classList.toggle('offscreen', !onscreen);
     // Na grade, quem decide se está à vista é a rolagem (gridVista).
@@ -805,7 +813,10 @@ function layout() {
   $('#layout-select').value = cfg.layout.auto ? 'auto' : `${cfg.layout.cols}x${cfg.layout.rows}`;
 
   const empty = $('#empty');
-  empty.hidden = list.length > 0;
+  empty.hidden = list.length > 0 || !!cfg.inicio;
+  document.body.classList.toggle('inicio-on', !!cfg.inicio);
+  if (typeof renderInicio === 'function') renderInicio();
+  if (typeof renderObjPainel === 'function') renderObjPainel();
   const sel = gameById(cfg.selectedGame);
   if (!list.length) {
     $('#empty-title').textContent = sel ? `Nenhuma conta de ${sel.name}` : 'Nenhuma conta ainda';
@@ -1336,6 +1347,7 @@ $('#btn-open-data').addEventListener('click', () => api.openDataFolder());
 
 // LITE: liga/desliga na hora.
 let metricsTick = 0;
+let ultimaMetrica = null; // última leitura de CPU/RAM (o Início usa)
 let ultimoAvisoMem = 0;
 function aplicarLite() {
   document.body.classList.toggle('lite', liteMode());
@@ -1507,6 +1519,7 @@ async function pollMetrics() {
   if (appHidden) return;
   if (liteMode() && (++metricsTick % 2)) return; // LITE: lê a cada 5 s
   const m = await api.metrics().catch(() => null);
+  if (m) ultimaMetrica = m;
   if (m && m.sys) avisoMemoria(m.sys);
   if (!m) return;
   for (const v of views.values()) {
@@ -1697,6 +1710,9 @@ async function init() {
   initHunts();
   initRmt();
   initAvisos();
+  if (typeof initObjetivos === 'function') initObjetivos();
+  if (typeof initInicio === 'function') initInicio();
+  if (typeof initObjPainel === 'function') initObjPainel();
   setTimeout(() => mostrarNovidades(), 1500);
   $('#btn-hunt').addEventListener('click', () => openHunts(cfg.selectedGame));
   $('#btn-rmt').addEventListener('click', () => openRmt());

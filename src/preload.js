@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('api', {
   extAddFolder: () => ipcRenderer.invoke('ext:add-folder'),
   extRemove: (key) => ipcRenderer.invoke('ext:remove', key),
   extToggle: (key, on) => ipcRenderer.invoke('ext:toggle', key, on),
+  extToggleConta: (key, partition, on) => ipcRenderer.invoke('ext:toggle-conta', key, partition, on),
   openWindow: (url, partition, opts) => ipcRenderer.invoke('app:open-window', { url, partition, opts }),
   livesStatus: (channels) => ipcRenderer.invoke('lives:status', channels),
   livesExec: (wcId, code) => ipcRenderer.invoke('lives:exec', { wcId, code }),
