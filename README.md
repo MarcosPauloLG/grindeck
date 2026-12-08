@@ -82,6 +82,15 @@ Muitos jogos idle dão **bônus para quem assiste as lives** dos streamers parce
 
 Cada conta usa o **seu próprio login** da Twitch e da Kick (você entra uma vez, pela página da própria Twitch/Kick, dentro do app). Dá para ligar e desligar cada parte quando quiser: farmar pontos, pegar baú, várias lives ao mesmo tempo e resgatar bônus.
 
+**Botões da tela de Lives** (botão **Lives** lá em cima, com uma conta escolhida):
+
+| Botão | O que faz |
+|---|---|
+| **Entrar na Twitch** / **Entrar na Kick** | abre o site com a sessão daquela conta, para você fazer o login dela uma vez |
+| **Seguir lives** | abre, cada uma numa janela (sem som), as lives que aquela conta está assistindo agora, já com o login dela. Aí é só clicar em **Seguir** no canal. O app **não segue ninguém sozinho**: ele só deixa tudo aberto na conta certa para você decidir |
+| **Verificar agora** | confere na hora quem está ao vivo, pega os baús e tenta resgatar, sem esperar a próxima volta automática |
+| **Registro** | mostra tudo o que aconteceu com o horário: lives abertas, baús, resgates e erros |
+
 **E quase não gasta nada:** as lives rodam em **modo leve, sem vídeo**. O app não abre o site nem baixa a transmissão: ele só avisa a Twitch/Kick que você está assistindo e lê o seu saldo de pontos, o que é mais leve até do que assistir em 160p. A página só é aberta por alguns segundos na hora de pegar o baú ou resgatar, e fecha em seguida. Ou seja: várias lives farmando o dia todo, em várias contas, sem pesar o PC nem a internet.
 
 ---
