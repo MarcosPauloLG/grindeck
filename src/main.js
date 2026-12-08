@@ -62,6 +62,7 @@ function loadConfig() {
       ...DEFAULT_CONFIG,
       ...raw,
       layout: { ...DEFAULT_CONFIG.layout, ...(raw.layout || {}) },
+      layouts: raw.layouts && typeof raw.layouts === 'object' && !Array.isArray(raw.layouts) ? raw.layouts : {},
       settings: { ...DEFAULT_CONFIG.settings, ...(raw.settings || {}) },
       window: { ...DEFAULT_CONFIG.window, ...(raw.window || {}) },
       panels: Array.isArray(raw.panels) ? raw.panels : [],
@@ -499,7 +500,7 @@ function registerIpc() {
   ipcMain.on('config:save', (e, data) => {
     if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
     const prevSettings = config.settings;
-    for (const key of ['panels', 'games', 'gamesSeeded', 'selectedGame', 'sidebarCollapsed', 'layout', 'page', 'globalMuted']) {
+    for (const key of ['panels', 'games', 'gamesSeeded', 'selectedGame', 'sidebarCollapsed', 'layout', 'layouts', 'page', 'globalMuted']) {
       if (key in data) config[key] = data[key];
     }
     if (data.settings) config.settings = { ...config.settings, ...data.settings };
@@ -632,11 +633,11 @@ function registerIpc() {
 
   // Importar: escolhe uma pasta "dados"; ela entra no lugar da atual ao reiniciar.
   // Papel de parede: a imagem é copiada para a pasta dados (vai junto ao exportar).
-  const WALL_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' };
+  const WALL_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif' };
   const WALL_MAX = 20 * 1024 * 1024;
   const wallFile = () => {
     try {
-      const f = fs.readdirSync(app.getPath('userData')).find((n) => /^papel-de-parede\.(png|jpe?g|webp|gif|bmp)$/i.test(n));
+      const f = fs.readdirSync(app.getPath('userData')).find((n) => /^papel-de-parede\.(png|jpe?g|jfif|webp|gif|bmp|avif)$/i.test(n));
       return f ? path.join(app.getPath('userData'), f) : null;
     } catch { return null; }
   };
@@ -656,7 +657,7 @@ function registerIpc() {
     if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
     const src = pick.filePaths[0];
     const ext = path.extname(src).slice(1).toLowerCase();
-    if (!WALL_TYPES[ext]) return { ok: false, why: 'escolha uma imagem PNG, JPG, WEBP, GIF ou BMP' };
+    if (!WALL_TYPES[ext]) return { ok: false, why: 'escolha uma imagem PNG, JPG, WEBP, GIF, BMP ou AVIF' };
     try {
       if (fs.statSync(src).size > WALL_MAX) return { ok: false, why: 'a imagem passa de 20 MB' };
       const old = wallFile();

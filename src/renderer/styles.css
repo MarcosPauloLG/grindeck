@@ -777,7 +777,15 @@ body[class*="tema-"]::before { image-rendering: pixelated; }
 
 /* Papel de parede da pessoa: por cima do fundo do tema, no lugar dos Pokémon */
 body.wall::before { background: none !important; }
-body.wall::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; background: var(--wall) center / cover no-repeat; opacity: var(--wall-op, .6); }
+/* Camada própria (não some no modo LITE). As barras ficam semitransparentes
+   para a imagem aparecer de verdade, e não só nos espaços entre as contas. */
+.wall-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; display: none; background: var(--wall) center / cover no-repeat; opacity: var(--wall-op, .6); }
+body.wall .wall-bg { display: block; }
+html body.wall .sidebar, html body.wall .main { position: relative; z-index: 1; }
+html body.wall .main, html body.wall .grid { background: transparent !important; }
+html body.wall .grid { gap: 10px; padding: 10px; }
+html body.wall .sidebar, html body.wall .toolbar { background: color-mix(in srgb, var(--bg) 55%, transparent) !important; }
+html body.wall .panel-head { background: color-mix(in srgb, var(--bg) 72%, transparent) !important; }
 .wall-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .wall-thumb { width: 120px; height: 68px; flex: none; border-radius: 8px; border: 1px dashed var(--line); background: rgba(0, 0, 0, .25) center / cover no-repeat; }
 .wall-ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
