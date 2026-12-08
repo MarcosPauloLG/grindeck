@@ -59,12 +59,12 @@ O MultiIdle foi feito para deixar várias contas e lives rodando o dia todo **ga
 
 - 🏠 **Início**: resumo de todas as contas numa tela só (XP/h, ouro, drops, capturas) e o monitor de CPU e RAM.
 - 📺 **Lives da Twitch e da Kick**: fica farmando pontos e resgata os bônus dos jogos sozinho, sem vídeo ([veja como funciona](#-lives-da-twitch-e-da-kick-farm-e-resgate-automáticos)).
-- 🔁 **Botão Eco**: o que você faz numa conta (cliques, rolagem, teclas) acontece igual nas outras contas do mesmo jogo.
+- 🪞 **Espelhar**: o que você faz numa conta (cliques, rolagem, teclas) acontece igual nas outras contas do mesmo jogo, com qualquer número de telas. O clique acerta o mesmo botão mesmo com contas de tamanhos diferentes.
 - 📋 **Objetivos**: tarefas diárias e semanais de cada jogo ao lado das contas.
 - 🧩 **Extensões do Chrome**: instale pela Chrome Web Store e ligue ou desligue em cada conta.
 - 🎯 **Caçadas**: as melhores áreas para o seu nível (PokeAFK e Idle Pokemoon).
 - ♻️ **Contas salvas**: remover uma conta não apaga o login; dá para colocar de volta quando quiser.
-- 🗂️ **Layouts em grade** de 1×1 até 4×4, arrastar para trocar contas de lugar, zoom por conta.
+- 🗂️ **Layouts em grade** de 1×1 até 4×4, separados por jogo, arrastar para trocar contas de lugar, zoom por conta.
 - 🎨 **Temas** e papel de parede seu.
 - 🪟 **Bandeja**: fechou a janela, os jogos continuam rodando perto do relógio.
 

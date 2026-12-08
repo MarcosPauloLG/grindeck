@@ -4,6 +4,14 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.6.3',
+    itens: [
+      '🗂️ **Layout por jogo**: cada jogo (e Todas as contas) guarda o seu layout. Mudar num não muda mais nos outros.',
+      '🖼 **Papel de parede consertado**: agora aparece em todos os temas (e no modo LITE), atrás das barras e no Início, e aceita também JFIF e AVIF.',
+      '🪞 **Espelhar** (antigo botão Eco): o que você faz numa conta acontece igual nas outras do mesmo jogo, com qualquer número de telas. O clique acerta o mesmo botão mesmo com contas de tamanhos ou zoom diferentes, e dá para ligar também em Todas as contas.',
+    ],
+  },
+  {
     versao: '0.6.2',
     itens: [
       'ℹ️ **Configurações → Sobre**: o MultiIdle é grátis e de código aberto, os créditos e o aviso de uso.',

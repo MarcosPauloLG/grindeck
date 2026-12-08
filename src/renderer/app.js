@@ -66,6 +66,7 @@ function save() {
     sidebarCollapsed: cfg.sidebarCollapsed,
     inicio: !!cfg.inicio,
     layout: cfg.layout,
+    layouts: cfg.layouts,
     globalMuted: cfg.globalMuted,
     settings: cfg.settings,
   });
@@ -727,8 +728,21 @@ function autoDims(n) {
   return [4, 4];
 }
 
+// Cada jogo (e "Todas as contas") guarda o seu layout. Jogo que ainda não
+// escolheu usa o último layout geral (cfg.layout).
+const layoutChave = () => cfg.selectedGame || 'all';
+function layoutValido(l) {
+  if (!l || typeof l !== 'object') return null;
+  if (l.auto !== false) return { auto: true, cols: l.cols || 2, rows: l.rows || 2 };
+  return LAYOUTS.some(([c, r]) => c === l.cols && r === l.rows) ? { auto: false, cols: l.cols, rows: l.rows } : null;
+}
+function layoutAtual() {
+  return layoutValido(cfg.layouts && cfg.layouts[layoutChave()]) || cfg.layout;
+}
+
 function dimsFor(n) {
-  return cfg.layout.auto ? autoDims(n) : [cfg.layout.cols, cfg.layout.rows];
+  const l = layoutAtual();
+  return l.auto ? autoDims(n) : [l.cols, l.rows];
 }
 
 // Altura de uma linha: a área visível dividida pelo número de linhas do layout.
@@ -811,7 +825,8 @@ function layout() {
   }
 
   $('#pager').hidden = true;
-  $('#layout-select').value = cfg.layout.auto ? 'auto' : `${cfg.layout.cols}x${cfg.layout.rows}`;
+  const lay = layoutAtual();
+  $('#layout-select').value = lay.auto ? 'auto' : `${lay.cols}x${lay.rows}`;
 
   const empty = $('#empty');
   empty.hidden = list.length > 0 || !!cfg.inicio;
@@ -1610,6 +1625,11 @@ async function init() {
   if (cfg.selectedGame !== 'all' && !gameById(cfg.selectedGame)) cfg.selectedGame = 'all';
   cfg.layout = { auto: cfg.layout.auto !== false, cols: cfg.layout.cols || 2, rows: cfg.layout.rows || 2 };
   if (!LAYOUTS.some(([c, r]) => c === cfg.layout.cols && r === cfg.layout.rows)) Object.assign(cfg.layout, { cols: 2, rows: 2 });
+  const lays = {};
+  if (cfg.layouts && typeof cfg.layouts === 'object') {
+    for (const [k, l] of Object.entries(cfg.layouts)) { const ok = layoutValido(l); if (ok) lays[k] = ok; }
+  }
+  cfg.layouts = lays;
 
   const sel = $('#layout-select');
   const auto = document.createElement('option');
@@ -1623,11 +1643,12 @@ async function init() {
     sel.appendChild(o);
   }
   sel.addEventListener('change', () => {
+    // Só o jogo aberto agora muda de layout.
     if (sel.value === 'auto') {
-      cfg.layout.auto = true;
+      cfg.layouts[layoutChave()] = { ...layoutAtual(), auto: true };
     } else {
       const [c, r] = sel.value.split('x').map(Number);
-      cfg.layout = { auto: false, cols: c, rows: r };
+      cfg.layouts[layoutChave()] = { auto: false, cols: c, rows: r };
     }
     maximizedId = null;
     layout();
