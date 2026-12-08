@@ -1120,6 +1120,7 @@ function openSettings() {
   for (const k of SETTINGS_BOOLS) form[k].checked = !!cfg.settings[k];
   form.ecoRate.value = cfg.settings.ecoRate;
   $('#eco-rate-label').textContent = `${cfg.settings.ecoRate}×`;
+  aplicarTema(cfg.settings.tema);
   $("#dlg-settings").showModal();
   refreshExtList();
   api.dataInfo().then((d) => {
@@ -1132,6 +1133,20 @@ function openSettings() {
 }
 
 $('#btn-open-data').addEventListener('click', () => api.openDataFolder());
+
+// Tema: muda na hora e fica salvo.
+const TEMAS = ['lua', 'pokedex', 'floresta'];
+function aplicarTema(t) {
+  const tema = TEMAS.includes(t) ? t : 'lua';
+  for (const x of TEMAS) document.body.classList.toggle(`tema-${x}`, x === tema);
+  for (const i of document.querySelectorAll('#tema-opcoes input')) i.checked = i.value === tema;
+}
+$('#tema-opcoes').addEventListener('change', (e) => {
+  if (e.target.name !== 'tema') return;
+  cfg.settings = { ...cfg.settings, tema: e.target.value };
+  aplicarTema(e.target.value);
+  save();
+});
 
 // Exportar / importar a pasta dados.
 function dataMsg(text, bad) {
@@ -1337,6 +1352,13 @@ async function init() {
   ]));
 
   buildColorRow();
+  // Primeira vez com temas: Noite de Lua e barra lateral fininha (» abre, « fecha).
+  if (!cfg.settings || !TEMAS.includes(cfg.settings.tema)) {
+    cfg.settings = { ...(cfg.settings || {}), tema: 'lua' };
+    cfg.sidebarCollapsed = true;
+    save();
+  }
+  aplicarTema(cfg.settings.tema);
   setCollapsed(cfg.sidebarCollapsed);
   refreshGlobalButtons();
   for (const p of cfg.panels) createView(p);

@@ -656,3 +656,107 @@ dialog.hunt { width: min(1040px, calc(100vw - 40px)); max-height: calc(100vh - 4
 
 /* Botão escondido some de verdade (RMT só no Pokemoon, Caçadas só nos jogos com caçada) */
 .btn[hidden] { display: none !important; }
+
+/* ---------- Temas (Configurações > Aparência) ---------- */
+/* Pokémon do fundo: imagens da Pokepédia do Idle Pokemoon. */
+body.tema-lua, body.tema-pokedex, body.tema-floresta { position: relative; }
+body.tema-lua::before, body.tema-pokedex::before, body.tema-floresta::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+}
+body[class*="tema-"] .sidebar, body[class*="tema-"] .main { position: relative; z-index: 1; }
+body[class*="tema-"] .main, body[class*="tema-"] .grid { background: transparent; }
+body[class*="tema-"] .grid { gap: 10px; padding: 10px; }
+body[class*="tema-"] .panel { border-radius: 14px; }
+
+/* 1. Noite de Lua */
+body.tema-lua {
+  --bg: #0b0b1e; --surface: rgba(20, 18, 48, .78); --surface-2: rgba(48, 40, 110, .55); --line: rgba(150, 130, 255, .2);
+  --accent: #6d5dfc; --accent-2: #a99bff; --muted: #9a96c8;
+  background:
+    radial-gradient(circle at 88% 8%, rgba(255, 246, 200, .95) 0 34px, rgba(255, 240, 180, .25) 36px, transparent 120px),
+    radial-gradient(ellipse at 20% 110%, #3b1d6e 0%, transparent 60%),
+    linear-gradient(160deg, #0b0b1e 0%, #15123a 45%, #241a52 100%);
+}
+body.tema-lua::before {
+  opacity: .22;
+  background:
+    url(https://idlepokemoon.com.br/sprites/f/55ae40ec657073c46c4c.png?v=8c55434c) no-repeat 70% 62% / 170px,
+    url(https://idlepokemoon.com.br/sprites/f/ee3a9754198839f6da58.png?v=41bd45c6) no-repeat 97% 96% / 150px,
+    url(https://idlepokemoon.com.br/sprites/f/b2cfc113090c78e9a88d.png?v=b93d2693) no-repeat 86% 70% / 110px,
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 60% 12%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 75% 40%, #fff, transparent), radial-gradient(1px 1px at 35% 60%, #fff, transparent),
+    radial-gradient(1px 1px at 90% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 10% 15%, #fff, transparent);
+}
+body.tema-lua .sidebar, body.tema-lua .toolbar { background: var(--surface); backdrop-filter: blur(10px); }
+body.tema-lua .panel { border-color: rgba(169, 155, 255, .35); box-shadow: 0 10px 30px rgba(20, 10, 60, .6), 0 0 22px rgba(109, 93, 252, .25); }
+body.tema-lua .panel-head { background: linear-gradient(90deg, rgba(109, 93, 252, .35), rgba(20, 18, 48, .85)); }
+body.tema-lua .game-row.active { background: linear-gradient(90deg, #6d5dfc, #9b6dff); box-shadow: 0 0 16px rgba(109, 93, 252, .6); }
+body.tema-lua .game-icon { border-radius: 50%; }
+body.tema-lua .btn.primary { background: linear-gradient(90deg, #6d5dfc, #9b6dff); border-color: #9b6dff; }
+body.tema-lua dialog { background: #15123a; }
+
+/* 2. Pokédex Vermelha (escuro com vermelho, para os jogos e janelas continuarem legíveis) */
+body.tema-pokedex {
+  --bg: #1a1012; --surface: #23161a; --surface-2: #301d22; --line: #4a2a31;
+  --accent: #e3350d; --accent-2: #ff6a3d; --muted: #b8949b;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 18px, rgba(227, 53, 13, .10) 19px 23px, transparent 24px) 0 0 / 70px 70px,
+    linear-gradient(#1f1215, #140b0d);
+}
+body.tema-pokedex::before {
+  opacity: .2;
+  background: url(https://idlepokemoon.com.br/sprites/f/ca15fd4c9bc9da37a5e4.png?v=13108e41) no-repeat calc(100% - 120px) calc(100% - 60px) / 260px;
+}
+body.tema-pokedex .sidebar { background: linear-gradient(180deg, #c8102e, #8f0a1c); border-right-color: #5e0612; }
+body.tema-pokedex .sidebar .side-title, body.tema-pokedex .sidebar .side-hint { color: rgba(255, 255, 255, .7); }
+body.tema-pokedex .sidebar .game-row { color: #fff; }
+body.tema-pokedex .sidebar .game-row:hover { background: rgba(255, 255, 255, .12); }
+body.tema-pokedex .sidebar .game-row.active { background: #fff; color: #c8102e; border-color: #fff; }
+body.tema-pokedex .sidebar .game-row.active .badge { background: #c8102e; color: #fff; }
+body.tema-pokedex .sidebar .side-top, body.tema-pokedex .sidebar .side-bottom { border-color: rgba(255, 255, 255, .2); }
+body.tema-pokedex .sidebar .account-row:hover, body.tema-pokedex .sidebar .account-row.current { background: rgba(0, 0, 0, .2); }
+body.tema-pokedex .sidebar .account-row .as { color: rgba(255, 255, 255, .65); }
+body.tema-pokedex .sidebar .nested { border-left-color: rgba(255, 255, 255, .25); }
+body.tema-pokedex .collapse { color: #fff; }
+body.tema-pokedex .game-icon { border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+body.tema-pokedex .panel { border: 3px solid #2b2f3a; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+body.tema-pokedex .panel-head { background: #2b2f3a; }
+body.tema-pokedex .panel-head::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9fe7ff, #1a8fd6); box-shadow: 0 0 6px #3cb8ff; flex: none; }
+body.tema-pokedex .btn.primary { background: #e3350d; border-color: #ff6a3d; }
+
+/* 3. Floresta Safari */
+body.tema-floresta {
+  --bg: #08160f; --surface: rgba(10, 32, 22, .85); --surface-2: rgba(30, 80, 52, .6); --line: rgba(120, 220, 160, .2);
+  --accent: #22a565; --accent-2: #5fe09a; --muted: #9cc5ad;
+  background:
+    radial-gradient(ellipse at 30% 0%, rgba(255, 230, 140, .18), transparent 55%),
+    repeating-linear-gradient(100deg, rgba(40, 120, 70, .10) 0 6px, transparent 6px 18px),
+    linear-gradient(180deg, #0f2a1c 0%, #0b2016 60%, #071209 100%);
+}
+body.tema-floresta::before {
+  opacity: .28;
+  background:
+    url(https://idlepokemoon.com.br/sprites/f/af3129b3b7be524f48f6.png?v=8e7a70a2) no-repeat 60% 97% / 120px,
+    url(https://idlepokemoon.com.br/sprites/f/1863597b35aa9dc5456d.png?v=287ed59c) no-repeat 78% 98% / 100px,
+    url(https://idlepokemoon.com.br/sprites/f/e65936c8c8ebcf506f06.png?v=6ca2ada0) no-repeat 97% 97% / 120px,
+    url(https://idlepokemoon.com.br/sprites/f/bd579372c490c49b62d2.png?v=af7f20d0) no-repeat 85% 60% / 150px;
+}
+body.tema-floresta .sidebar, body.tema-floresta .toolbar { background: var(--surface); backdrop-filter: blur(8px); }
+body.tema-floresta .game-row { border-radius: 12px; }
+body.tema-floresta .game-row.active { background: linear-gradient(90deg, #1f8f57, #2fbf75); }
+body.tema-floresta .panel { border-color: rgba(95, 224, 154, .35); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+body.tema-floresta .panel-head { background: linear-gradient(90deg, rgba(34, 165, 101, .45), rgba(10, 32, 22, .9)); }
+body.tema-floresta .btn.primary { background: linear-gradient(90deg, #1f8f57, #2fbf75); border-color: #2fbf75; }
+body.tema-floresta dialog { background: #0d2418; }
+
+/* Escolha do tema nas Configurações */
+.tema-opcoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.tema-op { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-2); }
+.tema-op input { position: absolute; opacity: 0; }
+.tema-op:has(input:checked) { border-color: var(--accent-2); box-shadow: 0 0 0 2px rgba(255, 255, 255, .08); }
+.tema-op i { display: block; height: 46px; border-radius: 7px; }
+.tema-op b { font-size: 12px; }
+.tema-op.lua i { background: radial-gradient(circle at 80% 30%, #fff6c8 0 8px, transparent 9px), linear-gradient(160deg, #0b0b1e, #241a52); }
+.tema-op.pokedex i { background: linear-gradient(90deg, #c8102e 0 28%, #23161a 28%); }
+.tema-op.floresta i { background: linear-gradient(180deg, #1f8f57, #0b2016); }
+body[class*="tema-"]::before { image-rendering: pixelated; }
