@@ -5,6 +5,7 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 // ---------------------------------------------------------------------------
 // Configuração persistente (config.json na pasta de dados do app)
@@ -32,6 +33,8 @@ const DEFAULT_CONFIG = {
     ecoOffscreen: true,
     ecoRate: 4,
     hardwareAcceleration: true,
+    liteMode: false,
+    litePause: true,
   },
   window: { width: 1400, height: 900, maximized: false },
 };
@@ -44,6 +47,7 @@ const extensions = require('./extensions');
 const votelogin = require('./votelogin');
 const huntdata = require('./huntdata');
 const dataio = require('./dataio');
+const updater = require('./updater');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -87,7 +91,8 @@ function saveConfigNow() {
 }
 
 // Precisa ser decidido antes do app ficar pronto.
-if (!config.settings.hardwareAcceleration) app.disableHardwareAcceleration();
+// Modo LITE também desliga a aceleração de vídeo: economiza ~400 MB de RAM.
+if (!config.settings.hardwareAcceleration || config.settings.liteMode) app.disableHardwareAcceleration();
 
 // ---------------------------------------------------------------------------
 // Ícone gerado em código (quadrado roxo com uma grade 2x2)
@@ -516,7 +521,7 @@ function registerIpc() {
       memMB: acc.memMB + (m.memory.workingSetSize || 0) / 1024,
     }), { cpu: 0, memMB: 0 });
     total.memMB = Math.round(total.memMB);
-    return { total, byWc };
+    return { total, byWc, sys: { free: os.freemem(), total: os.totalmem() } };
   });
 
   ipcMain.handle('app:relaunch', (e) => {
@@ -528,6 +533,14 @@ function registerIpc() {
   });
 
   // Pasta "dados": onde ficam contas e logins (copiar para levar a outro PC).
+  // Atualização automática.
+  ipcMain.handle('update:state', (e) => (fromMainWindow(e) ? updater.state() : null));
+  ipcMain.handle('update:check', (e) => (fromMainWindow(e) ? updater.check() : null));
+  ipcMain.handle('update:install', (e) => {
+    if (!fromMainWindow(e)) return false;
+    return updater.install(() => { isQuitting = true; saveConfigNow(); });
+  });
+
   ipcMain.handle('app:data-info', (e) => (fromMainWindow(e) ? { dir: app.getPath('userData'), portable: portable.state.portable } : null));
   ipcMain.handle('app:open-data', async (e) => {
     if (!fromMainWindow(e)) return;
@@ -554,6 +567,47 @@ function registerIpc() {
   });
 
   // Importar: escolhe uma pasta "dados"; ela entra no lugar da atual ao reiniciar.
+  // Papel de parede: a imagem é copiada para a pasta dados (vai junto ao exportar).
+  const WALL_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' };
+  const WALL_MAX = 20 * 1024 * 1024;
+  const wallFile = () => {
+    try {
+      const f = fs.readdirSync(app.getPath('userData')).find((n) => /^papel-de-parede\.(png|jpe?g|webp|gif|bmp)$/i.test(n));
+      return f ? path.join(app.getPath('userData'), f) : null;
+    } catch { return null; }
+  };
+  const wallData = () => {
+    const f = wallFile();
+    if (!f) return null;
+    try {
+      const buf = fs.readFileSync(f);
+      if (buf.length > WALL_MAX) return null;
+      return `data:${WALL_TYPES[path.extname(f).slice(1).toLowerCase()]};base64,${buf.toString('base64')}`;
+    } catch { return null; }
+  };
+  ipcMain.handle('app:wallpaper-get', (e) => (fromMainWindow(e) ? wallData() : null));
+  ipcMain.handle('app:wallpaper-pick', async (e) => {
+    if (!fromMainWindow(e)) return null;
+    const pick = await dialog.showOpenDialog(win, { title: 'Escolha a imagem do papel de parede', buttonLabel: 'Usar esta imagem', properties: ['openFile'], filters: [{ name: 'Imagens', extensions: Object.keys(WALL_TYPES) }] });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
+    const src = pick.filePaths[0];
+    const ext = path.extname(src).slice(1).toLowerCase();
+    if (!WALL_TYPES[ext]) return { ok: false, why: 'escolha uma imagem PNG, JPG, WEBP, GIF ou BMP' };
+    try {
+      if (fs.statSync(src).size > WALL_MAX) return { ok: false, why: 'a imagem passa de 20 MB' };
+      const old = wallFile();
+      if (old) fs.rmSync(old, { force: true });
+      fs.copyFileSync(src, path.join(app.getPath('userData'), `papel-de-parede.${ext}`));
+      return { ok: true, data: wallData() };
+    } catch (err) { return { ok: false, why: err.message }; }
+  });
+  ipcMain.handle('app:wallpaper-remove', (e) => {
+    if (!fromMainWindow(e)) return null;
+    const f = wallFile();
+    if (f) fs.rmSync(f, { force: true });
+    return { ok: true };
+  });
+
   ipcMain.handle('app:data-import', async (e) => {
     if (!fromMainWindow(e)) return null;
     const pick = await dialog.showOpenDialog(win, { title: 'Escolha a pasta dados para importar', buttonLabel: 'Importar esta pasta', properties: ['openDirectory'] });
@@ -711,6 +765,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     createTray();
     createWindow();
+    updater.init((s) => send('update:status', s));
     if (process.env.MULTIIDLE_SELFTEST) {
       require(process.env.MULTIIDLE_SELFTEST)({ win, tray, quit: quitApp });
     }

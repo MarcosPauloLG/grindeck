@@ -27,7 +27,8 @@ function gameKind(p) {
 }
 
 // Modo leve só nas contas em Eco (botão da conta ou seletor "Modo" de cima).
-const liteOn = (v) => !!v && v.p.cpu === 'eco' && !(cfg && cfg.settings && cfg.settings.gameLite === false);
+// Modo leve do jogo: contas em Eco, ou todas no Modo LITE.
+const liteOn = (v) => !!v && (v.p.cpu === 'eco' || (typeof liteMode === 'function' && liteMode() && v.p.cpu !== 'frozen')) && !(cfg && cfg.settings && cfg.settings.gameLite === false);
 
 // Opções econômicas de cada jogo. "get"/"set" leem e gravam a opção no
 // localStorage do jogo; o valor de antes fica guardado em BACKUP_KEY para o
@@ -227,7 +228,7 @@ async function applyGameLite(v) {
   if (!on) { if (kind === 'pokemoon') renderMoon(v); return; }
   if (kind === 'pokemoon') {
     renderMoon(v);
-    v.moonTimer = setInterval(() => renderMoon(v), SUMMARY_EVERY);
+    v.moonTimer = setInterval(() => renderMoon(v), typeof liteMode === 'function' && liteMode() ? 15000 : SUMMARY_EVERY);
   }
 }
 

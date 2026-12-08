@@ -178,6 +178,7 @@ function selectGame(id) {
   cfg.page = 0;
   maximizedId = null;
   layout();
+  if (liteMode()) applyAll();
   save();
 }
 
@@ -222,8 +223,10 @@ function gameRow(g, { catalog = false } = {}) {
 function statusOf(v) {
   if (v.overlay === 'crash') return ['crash', 'Travou'];
   if (v.p.cpu === 'frozen') return ['frozen', 'Pausado'];
+  if (v.unloaded) return ['frozen', 'Fechada (LITE)'];
+  if (v.el.dataset.autoPause === '1') return ['frozen', 'Pausado (LITE)'];
   if (v.p.cpu === 'eco') return ['eco', 'Eco'];
-  if (v.el.dataset.autoEco === '1') return ['eco', 'Eco automático'];
+  if (v.el.dataset.autoEco === '1') return ['eco', liteMode() ? 'Eco (LITE)' : 'Eco automático'];
   return ['normal', 'Rodando'];
 }
 
@@ -535,29 +538,67 @@ function applyMute(v) {
   refreshHead(v);
 }
 
+// Modo LITE (PC fraco): não mexe no Normal/Eco/Pausado de cada conta; só muda o
+// que vale enquanto estiver ligado. Desligou, volta tudo como estava.
+const liteMode = () => !!(cfg && cfg.settings && cfg.settings.liteMode);
+const LITE_ECO_RATE = 10;
+const ecoRateNow = () => (liteMode() ? Math.max(Number(cfg.settings.ecoRate) || 4, LITE_ECO_RATE) : cfg.settings.ecoRate);
+// No LITE, abrindo um jogo, as contas dos outros jogos fecham (libera a RAM) e
+// reabrem na mesma página quando você volta. Em Todas as contas nada fecha.
+const litePaused = (v) => liteMode() && cfg.settings.litePause !== false && cfg.selectedGame !== 'all' && v.p.gameId !== cfg.selectedGame && v.p.cpu !== 'frozen';
+
 function effectiveMode(v) {
   const s = cfg.settings;
+  if (liteMode()) {
+    if (v.p.cpu === 'frozen' || litePaused(v)) return 'frozen';
+    return 'eco';
+  }
   if (v.p.cpu === 'frozen' || v.p.cpu === 'eco') return v.p.cpu;
   if (appHidden && s.ecoWhenHidden) return 'eco';
   if (v.offscreen && s.ecoOffscreen) return 'eco';
   return 'normal';
 }
 
+// Fecha a página da conta (o processo dela some e a memória volta para o PC).
+function descarregar(v) {
+  if (v.unloaded) return;
+  try { if (v.ready) { const u = v.wv.getURL(); if (/^https:\/\//i.test(u) && hostOf(u) === hostOf(v.p.url)) v.lastUrl = u; } } catch { /* segue */ }
+  v.unloaded = true;
+  v.ready = false;
+  v.wcId = null;
+  v.applied = null;
+  v.wv.remove();
+  scheduleSidebar();
+}
+// Reabre onde estava (o login continua salvo).
+function recarregar(v) {
+  if (!v.unloaded) return;
+  v.unloaded = false;
+  v.liteReloaded = false;
+  v.wv.setAttribute('src', v.lastUrl || v.p.url);
+  $('.panel-body', v.el).prepend(v.wv);
+  scheduleSidebar();
+}
+
 async function applyCpu(v) {
+  if (litePaused(v)) { descarregar(v); return; }
+  if (v.unloaded) recarregar(v);
   const mode = effectiveMode(v);
-  const autoEco = v.p.cpu === 'normal' && mode === 'eco' ? '1' : '0';
-  if (v.el.dataset.autoEco !== autoEco) {
+  const autoEco = v.p.cpu !== 'eco' && mode === 'eco' ? '1' : '0';
+  const autoPause = v.p.cpu !== 'frozen' && mode === 'frozen' ? '1' : '0';
+  if (v.el.dataset.autoEco !== autoEco || v.el.dataset.autoPause !== autoPause) {
     v.el.dataset.autoEco = autoEco;
+    v.el.dataset.autoPause = autoPause;
     scheduleSidebar();
   }
   if (v.p.cpu === 'frozen') setOverlay(v, 'frozen');
   else if (v.overlay === 'frozen') setOverlay(v, null);
 
   if (!v.ready) return;
-  const key = `${mode}:${cfg.settings.ecoRate}`;
+  const key = `${mode}:${ecoRateNow()}`;
   if (v.applied === key) return;
   v.applied = key;
-  const res = await api.setCpu(v.wcId, mode, cfg.settings.ecoRate);
+  const res = await api.setCpu(v.wcId, mode, ecoRateNow());
   if (!res || !res.ok) {
     v.applied = null;
     if (res && res.error) console.warn(`[${v.p.name}]`, res.error);
@@ -1113,7 +1154,7 @@ function confirmBox({ title, message, ok = 'OK', danger = false, checkbox = null
   });
 }
 
-const SETTINGS_BOOLS = ['gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
+const SETTINGS_BOOLS = ['liteMode', 'litePause', 'gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
 
 function openSettings() {
   const form = $('#form-settings');
@@ -1134,6 +1175,53 @@ function openSettings() {
 
 $('#btn-open-data').addEventListener('click', () => api.openDataFolder());
 
+// LITE: liga/desliga na hora.
+let metricsTick = 0;
+let ultimoAvisoMem = 0;
+function aplicarLite() {
+  document.body.classList.toggle('lite', liteMode());
+  for (const v of views.values()) v.applied = null;
+  applyAll();
+  if (typeof applyGameLiteAll === 'function') applyGameLiteAll();
+  scheduleSidebar();
+}
+// Memória do PC quase cheia: avisa (no LITE), no máximo a cada 10 minutos.
+function avisoMemoria(sys) {
+  if (!liteMode() || !sys.total) return;
+  const livre = sys.free / sys.total;
+  if ((livre < 0.1 || sys.free < 600 * 1024 * 1024) && Date.now() - ultimoAvisoMem > 10 * 60 * 1000) {
+    ultimoAvisoMem = Date.now();
+    toast(`Memória do PC quase cheia (${Math.round(sys.free / 1048576)} MB livres). Pause ou feche alguma conta para não travar.`);
+  }
+}
+
+// Atualização automática: botão na barra de cima e linha nas Configurações.
+let updAvisado = null;
+function mostrarAtualizacao(s) {
+  if (!s) return;
+  const b = $('#btn-update');
+  b.hidden = !(s.state === 'downloading' || s.state === 'ready');
+  b.classList.toggle('ready', s.state === 'ready');
+  if (s.state === 'downloading') { b.textContent = `⬇ Baixando ${s.version || 'atualização'}… ${s.percent || 0}%`; b.title = 'Baixando a nova versão em segundo plano'; }
+  if (s.state === 'ready') { b.textContent = `⬆ Atualizar para ${s.version}`; b.title = 'Fecha, instala a nova versão e abre de novo (contas e logins continuam)'; }
+  const txt = {
+    idle: '', checking: 'procurando…', latest: 'você está na última versão', downloading: `baixando a ${s.version} (${s.percent || 0}%)`,
+    ready: `a ${s.version} está pronta para instalar`, error: `não deu para procurar agora (${s.error || 'sem internet?'})`,
+  }[s.state] || '';
+  $('#update-info').textContent = `Versão ${s.current || '—'}${s.enabled === false ? ' (atualização automática só na versão instalada)' : txt ? ` · ${txt}` : ''}`;
+  if (s.state === 'ready' && updAvisado !== s.version) { updAvisado = s.version; toast(`Nova versão ${s.version} pronta. Clique em "Atualizar" lá em cima quando quiser.`); }
+}
+api.onUpdate((s) => mostrarAtualizacao({ ...s, enabled: true }));
+api.updateState().then(mostrarAtualizacao).catch(() => {});
+$('#btn-update').addEventListener('click', async () => {
+  const r = await confirmBox({ title: 'Atualizar o MultiIdle?', message: 'O app fecha, instala a nova versão e abre de novo sozinho. Suas contas e logins continuam.', ok: 'Atualizar agora' });
+  if (r.ok) api.updateInstall();
+});
+$('#btn-update-check').addEventListener('click', async () => {
+  const s = await api.updateCheck();
+  mostrarAtualizacao(s && { ...s, state: s.enabled === false ? s.state : (s.state === 'ready' || s.state === 'downloading' ? s.state : 'checking') });
+});
+
 // Tema: muda na hora e fica salvo.
 const TEMAS = ['lua', 'pokedex', 'floresta'];
 function aplicarTema(t) {
@@ -1141,6 +1229,38 @@ function aplicarTema(t) {
   for (const x of TEMAS) document.body.classList.toggle(`tema-${x}`, x === tema);
   for (const i of document.querySelectorAll('#tema-opcoes input')) i.checked = i.value === tema;
 }
+// Papel de parede escolhido pela pessoa (fica por cima do fundo do tema).
+let wallUrl = null;
+function aplicarFundo() {
+  const op = Math.min(100, Math.max(10, Number(cfg.settings && cfg.settings.wallOp) || 60));
+  document.body.classList.toggle('wall', !!wallUrl);
+  if (wallUrl) document.body.style.setProperty('--wall', `url("${wallUrl}")`); else document.body.style.removeProperty('--wall');
+  document.body.style.setProperty('--wall-op', String(op / 100));
+  $('#wall-thumb').style.backgroundImage = wallUrl ? `url("${wallUrl}")` : '';
+  $('#btn-wall-remove').hidden = !wallUrl;
+  $('#wall-op-row').hidden = !wallUrl;
+  $('#wall-op').value = op;
+  $('#wall-op-label').textContent = `${op}%`;
+  $('#wall-msg').textContent = wallUrl ? 'A imagem fica nos espaços entre as contas e atrás das barras.' : 'Sem imagem: usa o fundo do tema.';
+}
+$('#btn-wall-pick').addEventListener('click', async () => {
+  const r = await api.wallpaperPick();
+  if (!r || r.canceled) return;
+  if (!r.ok || !r.data) { toast(`Não deu para usar a imagem: ${(r && r.why) || 'arquivo inválido'}.`); return; }
+  wallUrl = r.data;
+  aplicarFundo();
+});
+$('#btn-wall-remove').addEventListener('click', async () => {
+  await api.wallpaperRemove();
+  wallUrl = null;
+  aplicarFundo();
+});
+$('#wall-op').addEventListener('input', (e) => {
+  cfg.settings = { ...cfg.settings, wallOp: Number(e.target.value) };
+  aplicarFundo();
+});
+$('#wall-op').addEventListener('change', () => save());
+
 $('#tema-opcoes').addEventListener('change', (e) => {
   if (e.target.name !== 'tema') return;
   cfg.settings = { ...cfg.settings, tema: e.target.value };
@@ -1187,12 +1307,25 @@ $('#form-settings').addEventListener('submit', async (e) => {
   const form = e.target;
   const before = cfg.settings.hardwareAcceleration;
   const liteBefore = cfg.settings.gameLite !== false;
+  const modoLiteAntes = `${!!cfg.settings.liteMode}:${cfg.settings.litePause !== false}`;
   const next = { ...cfg.settings, ecoRate: Number(form.ecoRate.value) };
   for (const k of SETTINGS_BOOLS) next[k] = form[k].checked;
   cfg.settings = next;
   save();
   applyAll();
   if (liteBefore !== (next.gameLite !== false)) applyGameLiteAll();
+  if (modoLiteAntes !== `${!!next.liteMode}:${next.litePause !== false}`) aplicarLite();
+  if (!!next.liteMode !== modoLiteAntes.startsWith('true') && next.hardwareAcceleration !== false) {
+    const r = await confirmBox({
+      title: 'Reiniciar o MultiIdle?',
+      message: next.liteMode
+        ? 'O Modo LITE já está valendo. Reiniciando, ele também desliga a aceleração de vídeo, que é o que mais economiza RAM (cerca de 400 MB). Os logins continuam salvos.'
+        : 'Reiniciando, a aceleração de vídeo volta a ligar. Os logins continuam salvos.',
+      ok: 'Reiniciar agora',
+    });
+    if (r.ok) api.relaunch();
+    return;
+  }
   if (before !== next.hardwareAcceleration) {
     const r = await confirmBox({
       title: 'Reiniciar o MultiIdle?',
@@ -1213,7 +1346,9 @@ for (const btn of document.querySelectorAll('[data-close]')) {
 
 async function pollMetrics() {
   if (appHidden) return;
+  if (liteMode() && (++metricsTick % 2)) return; // LITE: lê a cada 5 s
   const m = await api.metrics().catch(() => null);
+  if (m && m.sys) avisoMemoria(m.sys);
   if (!m) return;
   for (const v of views.values()) {
     const s = $('.stats', v.el);
@@ -1359,6 +1494,9 @@ async function init() {
     save();
   }
   aplicarTema(cfg.settings.tema);
+  aplicarFundo();
+  document.body.classList.toggle('lite', liteMode());
+  api.wallpaperGet().then((d) => { wallUrl = d || null; aplicarFundo(); }).catch(() => {});
   setCollapsed(cfg.sidebarCollapsed);
   refreshGlobalButtons();
   for (const p of cfg.panels) createView(p);

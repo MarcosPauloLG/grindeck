@@ -1,7 +1,7 @@
 {
   "name": "multiidle",
   "productName": "MultiIdle",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "VÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡rias contas de jogos idle em painÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©is, cada uma com login separado.",
   "main": "src/main.js",
   "author": "MultiIdle",
@@ -26,11 +26,23 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "MultiIdle",
-      "include": "build/installer.nsh"
-    }
+      "include": "build/installer.nsh",
+      "artifactName": "Instalar-MultiIdle-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "MarcosPauloLG",
+        "repo": "multiidle",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

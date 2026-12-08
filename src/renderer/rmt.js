@@ -79,7 +79,7 @@ function openRmt() {
   if (!dlg.open) dlg.showModal();
   rmtPintar();
   clearInterval(rmtTimer);
-  rmtTimer = setInterval(() => { if (dlg.open) rmtPintar(); else clearInterval(rmtTimer); }, 5000);
+  rmtTimer = setInterval(() => { if (dlg.open) rmtPintar(); else clearInterval(rmtTimer); }, typeof liteMode === 'function' && liteMode() ? 15000 : 5000);
 }
 
 function initRmt() {

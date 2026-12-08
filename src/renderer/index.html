@@ -61,6 +61,7 @@
         <button id="page-next" class="btn icon" title="Próxima página"></button>
       </div>
       <div class="spacer"></div>
+      <button id="btn-update" class="btn update" hidden></button>
       <span id="metrics-total" class="metrics" title="Uso total do MultiIdle"></span>
       <button id="btn-mute-all" class="btn icon" title="Mutar tudo"></button>
       <button id="btn-all" class="btn">Todas ▾</button>
@@ -173,7 +174,7 @@
   <dialog id="dlg-rmt" class="wide">
     <div class="hunt-top">
       <div>
-        <div class="hunt-kicker">Pokemoon · atualiza a cada 5 s</div>
+        <div class="hunt-kicker">Pokemoon · atualiza sozinho</div>
         <h2>💰 Dinheiro real (RMT)</h2>
       </div>
       <span class="spacer"></span>
@@ -272,6 +273,22 @@
         <label class="tema-op pokedex"><input type="radio" name="tema" value="pokedex"><i></i><b>🔴 Pokédex Vermelha</b></label>
         <label class="tema-op floresta"><input type="radio" name="tema" value="floresta"><i></i><b>🌿 Floresta Safari</b></label>
       </div>
+      <div class="wall-row">
+        <span class="wall-thumb" id="wall-thumb"></span>
+        <div class="wall-ctl">
+          <b>Papel de parede</b>
+          <div class="wall-btns">
+            <button type="button" class="btn" id="btn-wall-pick">🖼 Escolher imagem…</button>
+            <button type="button" class="btn" id="btn-wall-remove" hidden>Remover</button>
+          </div>
+          <label class="wall-op" id="wall-op-row" hidden>Quanto aparece: <b id="wall-op-label">60%</b><input type="range" id="wall-op" min="10" max="100" step="5"></label>
+          <small class="muted" id="wall-msg">Sem imagem: usa o fundo do tema.</small>
+        </div>
+      </div>
+
+      <h3>Modo LITE (PC fraco)</h3>
+      <label class="check"><input type="checkbox" name="liteMode"> <span><b>Ligar o Modo LITE</b> <span class="muted">(desliga a aceleração de vídeo ao reiniciar, visual sem efeitos, todas as contas em Eco 10×, Pokemoon com resumo no lugar da tela e menos leituras em segundo plano. Desligado, tudo volta como estava)</span></span></label>
+      <label class="check lite-sub"><input type="checkbox" name="litePause"> <span>Ao abrir um jogo, fechar as contas dos outros jogos para liberar RAM <span class="muted">(elas reabrem logadas quando você volta; em "Todas as contas" nada fecha. O Idle Pokemoon continua caçando fechado, outros jogos podem parar)</span></span></label>
 
       <h3>Bandeja e janela</h3>
       <label class="check"><input type="checkbox" name="closeToTray"> <span>Fechar a janela esconde na bandeja (os jogos continuam)</span></label>
@@ -287,6 +304,10 @@
       </label>
       <label class="check"><input type="checkbox" name="keepRunningInBackground"> <span>Manter os jogos rodando em segundo plano <span class="muted">(desligado, o Chromium reduz os timers dos painéis escondidos)</span></span></label>
       <label class="check"><input type="checkbox" name="hardwareAcceleration"> <span>Aceleração de hardware (GPU) <span class="muted">(exige reiniciar)</span></span></label>
+
+      <h3>Atualizações</h3>
+      <p class="data-path"><span id="update-info">Versão —</span> <button type="button" class="btn" id="btn-update-check">Procurar atualização</button></p>
+      <p class="data-hint">O MultiIdle procura sozinho ao abrir e a cada 4 horas, baixa em segundo plano e instala quando você clicar em "Atualizar" (ou ao sair). Suas contas e logins continuam.</p>
 
       <h3>Seus dados (contas e logins)</h3>
       <p class="data-hint" id="data-hint"></p>

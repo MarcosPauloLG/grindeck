@@ -7,6 +7,8 @@ App Electron para Windows que mostra várias contas de jogos idle em painéis la
 **[Baixar a última versão](https://github.com/MarcosPauloLG/multiidle/releases/latest)**: abra a página, clique em `Instalar-MultiIdle-….exe` e depois abra o arquivo baixado.
 Se o MultiIdle já estiver instalado, ele atualiza por cima e mantém suas contas e logins (pasta `dados`).
 
+A partir da versão 0.5.3 o MultiIdle **se atualiza sozinho**: procura ao abrir e a cada 4 horas, baixa em segundo plano e mostra o botão **⬆ Atualizar** na barra de cima (ou instala ao sair). Para publicar uma versão nova, a release no GitHub precisa ter o `Instalar-MultiIdle-<versão>.exe`, o `.blockmap` e o `latest.yml` gerados em `dist/`.
+
 ## Recursos
 
 - **Login separado por painel**: cada conta tem sua própria sessão (cookies e armazenamento). Dá para abrir várias contas do mesmo jogo ao mesmo tempo.
