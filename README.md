@@ -44,11 +44,12 @@ E qualquer outro jogo de navegador: é só clicar em **+ Adicionar jogo** e cola
 
 ## ⚡ Consumo muito baixo
 
-O MultiIdle foi feito para deixar várias contas rodando o dia todo **sem pesar o PC**:
+O MultiIdle foi feito para deixar várias contas e lives rodando o dia todo **gastando muito pouco** de CPU e memória:
 
 - **Modo Eco**: deixa a conta mais lenta no processador (de 2× a 20×) e liga o modo leve do próprio jogo. O jogo continua rodando, só gasta bem menos.
 - **Eco automático**: as contas que não estão na tela, ou com a janela minimizada, entram em Eco sozinhas.
 - **Pausado**: congela a conta quase a zero de CPU. Ao voltar, o jogo continua de onde parou.
+- **Lives sem vídeo**: o farm da Twitch e da Kick não abre o site nem baixa a transmissão, então várias lives ligadas gastam quase nada de CPU, memória e internet.
 - **Modo LITE** para PC fraco: tira os efeitos visuais e economiza ainda mais memória.
 - **📊 Barra de consumo**: em qualquer aba, o botão 📊 mostra quanto de CPU e RAM o app está usando e quais contas gastam mais.
 
@@ -57,7 +58,7 @@ O MultiIdle foi feito para deixar várias contas rodando o dia todo **sem pesar 
 ## ✨ Recursos
 
 - 🏠 **Início**: resumo de todas as contas numa tela só (XP/h, ouro, drops, capturas) e o monitor de CPU e RAM.
-- 📺 **Lives da Twitch e da Kick**: farma pontos das lives e resgata os bônus dos jogos sozinho.
+- 📺 **Lives da Twitch e da Kick**: fica farmando pontos e resgata os bônus dos jogos sozinho, sem vídeo ([veja como funciona](#-lives-da-twitch-e-da-kick-farm-e-resgate-automáticos)).
 - 🔁 **Botão Eco**: o que você faz numa conta (cliques, rolagem, teclas) acontece igual nas outras contas do mesmo jogo.
 - 📋 **Objetivos**: tarefas diárias e semanais de cada jogo ao lado das contas.
 - 🧩 **Extensões do Chrome**: instale pela Chrome Web Store e ligue ou desligue em cada conta.
@@ -66,6 +67,22 @@ O MultiIdle foi feito para deixar várias contas rodando o dia todo **sem pesar 
 - 🗂️ **Layouts em grade** de 1×1 até 4×4, arrastar para trocar contas de lugar, zoom por conta.
 - 🎨 **Temas** e papel de parede seu.
 - 🪟 **Bandeja**: fechou a janela, os jogos continuam rodando perto do relógio.
+
+---
+
+## 📺 Lives da Twitch e da Kick: farm e resgate automáticos
+
+Muitos jogos idle dão **bônus para quem assiste as lives** dos streamers parceiros (ex.: +15% de XP, Capture Boost ou Shiny Boost por 1 hora), pagos com os **pontos de canal** da Twitch e da Kick. O MultiIdle cuida disso sozinho, para cada conta:
+
+1. **Assiste as lives**: você escolhe os canais de cada jogo e quantas lives cada conta assiste (no botão **Lives**, lá em cima). O app fica "assistindo" os que estiverem ao vivo e, quando uma live acaba, passa para o próximo canal da lista.
+2. **Junta os pontos**: os pontos de canal entram na sua conta da Twitch/Kick como se você estivesse assistindo.
+3. **Pega o baú**: na Twitch, clica no baú de pontos bônus quando ele aparece.
+4. **Resgata o bônus do jogo**: quando os pontos dão, troca pelo prêmio que você escolheu para aquela conta. A mesma conta não resgata duas vezes seguidas por engano.
+5. **Mostra tudo**: no Início você vê o Farming de cada jogo e conta, os pontos ganhos hoje, e o registro de cada resgate com o horário.
+
+Cada conta usa o **seu próprio login** da Twitch e da Kick (você entra uma vez, pela página da própria Twitch/Kick, dentro do app). Dá para ligar e desligar cada parte quando quiser: farmar pontos, pegar baú, várias lives ao mesmo tempo e resgatar bônus.
+
+**E quase não gasta nada:** as lives rodam em **modo leve, sem vídeo**. O app não abre o site nem baixa a transmissão: ele só avisa a Twitch/Kick que você está assistindo e lê o seu saldo de pontos, o que é mais leve até do que assistir em 160p. A página só é aberta por alguns segundos na hora de pegar o baú ou resgatar, e fecha em seguida. Ou seja: várias lives farmando o dia todo, em várias contas, sem pesar o PC nem a internet.
 
 ---
 
