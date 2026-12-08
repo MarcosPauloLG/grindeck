@@ -149,6 +149,28 @@ Tudo volta como estava: contas, jogos, configurações e logins.
 
 ---
 
+## 💜 100% grátis
+
+O MultiIdle é **totalmente grátis**: sem assinatura, sem versão paga, sem anúncio e sem nenhuma função bloqueada. Se ele te ajudou e você quiser apoiar, no app tem um **QR code de PIX para doação**. É opcional e não libera nada a mais: todo mundo tem o app completo.
+
+---
+
+## ⚠️ Aviso importante
+
+- O MultiIdle é um projeto independente da comunidade. **Não tem ligação oficial** com nenhum dos jogos (PokeAFK, PokeIdle, Idle Pokemoon, Tibidle, Grand Line IdleVerse ou outros), nem com a Twitch ou a Kick. Os nomes dos jogos e das plataformas pertencem aos seus donos.
+- **Cada jogo tem as suas regras** (por exemplo, quantas contas cada pessoa pode ter). Na dúvida, confira as regras do jogo que você usa.
+- **Twitch e Kick também têm as suas regras.** O farm de lives funciona como outras ferramentas parecidas que a comunidade já usa; mesmo assim, use seguindo as regras de cada plataforma.
+- O uso é **por sua conta e risco**. O app é oferecido como está, sem garantia, e o autor não se responsabiliza por contas suspensas, banidas ou por perda de itens, pontos ou progresso.
+- Se você é dono de um dos jogos ou de uma das ferramentas citadas e quer que algo mude ou seja retirado, é só abrir uma [issue aqui no GitHub](https://github.com/MarcosPauloLG/multiidle/issues).
+
+---
+
+## 📄 Licença
+
+Código aberto sob a licença [MIT](LICENSE): qualquer pessoa pode ler, usar e modificar.
+
+---
+
 <div align="center">
 
 Feito com 💜 para quem joga idle.<br>

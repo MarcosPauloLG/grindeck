@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.6.2',
+    itens: [
+      'ℹ️ **Configurações → Sobre**: o MultiIdle é grátis e de código aberto, os créditos e o aviso de uso.',
+    ],
+  },
+  {
     versao: '0.6.1',
     itens: [
       '💎 **Precificar** (só no PokeIdle): no jogo, clique em "Copiar p/ ChatGPT" na ficha do Pokémon e depois em "Precificar o que copiei". Mostra o preço justo em Gemas pelas vendas reais do mercado. Precificador feito pelo **Briaoale** (briaoale.github.io).',
