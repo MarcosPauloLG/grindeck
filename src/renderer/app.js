@@ -986,6 +986,7 @@ function openPanelMenu(v, anchor) {
     { label: 'Renomear ou mudar a cor…', run: () => openPanelDialog(v.p) },
     { label: 'Abrir outra conta deste jogo', run: () => quickAdd(v.p.gameId) },
     { label: 'Mostrar lives desta conta', run: () => showLivesFor(v.p.id) },
+    ...(gameKind(v.p) === 'pokeidle' ? [{ label: `Compra automática (Pokébola, Potion, Revive)…${v.p.restock && v.p.restock.on ? '  ✓' : ''}`, run: () => openRestock(v) }] : []),
     { label: 'Abrir ferramentas do desenvolvedor (F12)', run: () => api.openDevTools(v.wcId) },
     '-',
     { label: 'Sair da conta (apagar login deste painel)…', danger: true, run: () => logoutPanel(v) },
@@ -1085,7 +1086,8 @@ function openSettings() {
   for (const k of SETTINGS_BOOLS) form[k].checked = !!cfg.settings[k];
   form.ecoRate.value = cfg.settings.ecoRate;
   $('#eco-rate-label').textContent = `${cfg.settings.ecoRate}×`;
-  $('#dlg-settings').showModal();
+  $("#dlg-settings").showModal();
+  refreshExtList();
   api.dataInfo().then((d) => {
     if (!d) return;
     $('#data-path').textContent = d.dir;
@@ -1174,6 +1176,7 @@ function sanitizePanel(p) {
     zoom: Number(p.zoom) > 0 ? Number(p.zoom) : 1,
     cpu: ['normal', 'eco', 'frozen'].includes(p.cpu) ? p.cpu : 'normal',
     lives: sanitizeLives(p.lives),
+    restock: sanitizeRestock(p.restock),
   };
 }
 
@@ -1294,6 +1297,8 @@ async function init() {
   setInterval(pollMetrics, 2500);
   pollMetrics();
   startLives();
+  initRestock();
+  initExtensionsUi();
 }
 
 // Espera o lives.js carregar antes de iniciar.

@@ -145,6 +145,33 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-restock" class="wide">
+    <form method="dialog" id="form-restock">
+      <h2 id="restock-title">Compra automática</h2>
+      <p class="hint">Quando a conta tiver menos que o mínimo, compra na loja do PokeIdle até chegar no alvo (até 9.999 por vez, uma vez por minuto). Funciona com o jogo aberto, em Normal ou Eco.</p>
+      <label class="check"><input type="checkbox" name="on"> <span><b>Ligar a compra automática nesta conta</b></span></label>
+      <table class="restock-table">
+        <thead><tr><th></th><th>Item</th><th>Comprar quando tiver menos de</th><th>Até ter</th></tr></thead>
+        <tbody>
+          <tr><td><input type="checkbox" name="ballsOn"></td><td><b>Pokébola</b><select name="ballsId"></select></td><td><input type="number" name="ballsBelow" min="0" step="1"></td><td><input type="number" name="ballsKeep" min="1" step="1"></td></tr>
+          <tr><td><input type="checkbox" name="reviveOn"></td><td><b>Revive</b><select name="reviveId"></select></td><td><input type="number" name="reviveBelow" min="0" step="1"></td><td><input type="number" name="reviveKeep" min="1" step="1"></td></tr>
+          <tr><td><input type="checkbox" name="potionOn"></td><td><b>Potion</b><select name="potionId"></select></td><td><input type="number" name="potionBelow" min="0" step="1"></td><td><input type="number" name="potionKeep" min="1" step="1"></td></tr>
+        </tbody>
+      </table>
+      <label class="check"><input type="checkbox" name="potionFirst"> <span>Comprar Potion primeiro <span class="muted">(quando o ouro não der para tudo)</span></span></label>
+      <label class="field">Não gastar se o ouro ficar abaixo de
+        <input type="number" name="goldFloor" min="0" step="1000">
+      </label>
+      <p class="hint" id="restock-status"></p>
+      <div class="actions">
+        <button type="button" class="btn" id="restock-all" title="Salva estas opções em todas as contas do PokeIdle">Usar em todas do PokeIdle</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-panel">
     <form method="dialog" id="form-panel">
       <h2 id="dlg-panel-title">Nova conta</h2>
@@ -216,6 +243,15 @@
       <label class="check"><input type="checkbox" name="keepRunningInBackground"> <span>Manter os jogos rodando em segundo plano <span class="muted">(desligado, o Chromium reduz os timers dos painéis escondidos)</span></span></label>
       <label class="check"><input type="checkbox" name="hardwareAcceleration"> <span>Aceleração de hardware (GPU) <span class="muted">(exige reiniciar)</span></span></label>
 
+      <h3>Extensões do Chrome</h3>
+      <p class="data-hint">Valem para todas as contas. Funcionam as que mexem na página do jogo (ex.: "/hunt for PokeIdle"); janelinhas de botão da barra não aparecem. Depois de instalar, recarregue os jogos.</p>
+      <ul id="ext-list" class="ext-list"></ul>
+      <div class="ext-add">
+        <input id="ext-link" placeholder="Cole o link da Chrome Web Store (chromewebstore.google.com/detail/...)">
+        <button type="button" class="btn" id="ext-add-store">Instalar</button>
+        <button type="button" class="btn" id="ext-add-folder" title="Extensão descompactada (pasta com manifest.json)">Escolher pasta…</button>
+      </div>
+
       <div class="actions">
         <button type="button" class="btn" data-close>Cancelar</button>
         <button type="submit" class="btn primary">Salvar</button>
@@ -241,5 +277,7 @@
   <script src="app.js"></script>
   <script src="lives.js"></script>
   <script src="gamelite.js"></script>
+  <script src="restock.js"></script>
+  <script src="extensions-ui.js"></script>
 </body>
 </html>

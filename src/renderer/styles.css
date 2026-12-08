@@ -526,3 +526,19 @@ dialog p { margin: 0 0 12px; color: var(--muted); }
 .gs-grid b { display: block; margin-top: 4px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gs-back { position: absolute; right: 10px; bottom: 10px; z-index: 6; display: none; }
 .panel.gs-game .gs-back { display: inline-flex; }
+
+/* Compra automática (PokeIdle) */
+.restock-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.restock-table th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 6px; }
+.restock-table td { padding: 6px; vertical-align: middle; }
+.restock-table td b { display: block; margin-bottom: 4px; }
+.restock-table select, .restock-table input[type="number"] { width: 100%; }
+
+/* Extensões do Chrome */
+.ext-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.ext-list li { display: flex; align-items: center; gap: 8px; }
+.ext-list .ext-name { font-weight: 600; }
+.ext-list small { flex: 1; }
+.ext-err { color: #f87171; }
+.ext-add { display: flex; gap: 6px; }
+.ext-add input { flex: 1; }

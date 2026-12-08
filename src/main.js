@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell,
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -40,6 +40,7 @@ const DEFAULT_CONFIG = {
 // portátil, ver portable.js). Para testes: MULTIIDLE_DATA aponta para outra pasta.
 const portable = require('./portable');
 const lite = require('./lite');
+const extensions = require('./extensions');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -296,13 +297,17 @@ function applyBackgroundThrottling() {
 
 app.on('web-contents-created', (_e, contents) => {
   contents.on('will-attach-webview', (event, webPreferences, params) => {
-    delete webPreferences.preload;
+    // Só o nosso script de início (escuta o PokeIdle para a compra automática);
+    // qualquer outro preload pedido pela página é descartado.
+    webPreferences.preload = path.join(__dirname, 'game-preload.js');
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
     webPreferences.backgroundThrottling = !config.settings.keepRunningInBackground;
     const srcOk = /^https?:\/\//i.test(params.src || '') || params.src === 'about:blank';
-    if (!isPanelPartition(params.partition) || !srcOk) event.preventDefault();
+    if (!isPanelPartition(params.partition) || !srcOk) { event.preventDefault(); return; }
+    // Conta nova: carrega as extensões na sessão dela.
+    extensions.loadInto(params.partition).catch(() => {});
   });
 
   if (contents.getType() !== 'webview') return;
@@ -431,6 +436,23 @@ function guestById(id) {
 
 function registerIpc() {
   ipcMain.handle('config:get', (e) => (fromMainWindow(e) ? config : null));
+
+  // Extensões do Chrome
+  const panelParts = () => (config.panels || []).map((p) => p.partition).filter(isPanelPartition);
+  const extDo = async (e, fn) => {
+    if (!fromMainWindow(e)) return { ok: false, error: 'negado' };
+    try { const r = await fn(); await extensions.loadAll(panelParts()); return { ok: true, added: r || null, list: extensions.view() }; }
+    catch (err) { return { ok: false, error: String(err.message || err), list: extensions.view() }; }
+  };
+  ipcMain.handle('ext:list', (e) => (fromMainWindow(e) ? extensions.view() : []));
+  ipcMain.handle('ext:add-store', (e, link) => extDo(e, () => extensions.addFromStore(link)));
+  ipcMain.handle('ext:add-folder', (e) => extDo(e, async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Pasta da extensão (com manifest.json)', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return extensions.addFolder(r.filePaths[0]);
+  }));
+  ipcMain.handle('ext:remove', (e, key) => extDo(e, () => extensions.remove(String(key))));
+  ipcMain.handle('ext:toggle', (e, key, on) => extDo(e, () => extensions.setOn(String(key), !!on, panelParts())));
 
   ipcMain.on('config:save', (e, data) => {
     if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
@@ -636,6 +658,9 @@ if (!app.requestSingleInstanceLock()) {
     const port = await portable.afterReady(session, panelPartitions).catch((err) => { console.warn('[portátil]', err); return portable.state; });
     if (DEBUG && port.portable) console.log(`[portátil] pasta=${port.dir} outroPC=${port.newMachine} logins restaurados=${port.imported}`);
     lite.init((p) => session.fromPartition(p));
+    // Extensões do Chrome: carregadas nas contas antes de abrir os painéis.
+    extensions.init({ getConfig: () => config, save: saveConfigSoon, fromPartition: (p) => session.fromPartition(p) });
+    await extensions.loadAll(panelPartitions()).catch((err) => console.warn('[extensões]', err));
     registerIpc();
     createTray();
     createWindow();
