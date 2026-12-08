@@ -1,8 +1,14 @@
 ﻿; Instalador do MultiIdle
 
 ; Fecha o MultiIdle antes de instalar (ele fica escondido na bandeja).
+; Sem /t: na atualização pelo app, este instalador foi aberto pelo próprio
+; MultiIdle, e /t (fechar "a árvore") fechava o instalador junto.
 !macro customCheckAppRunning
-  nsExec::Exec '"$SYSDIR\taskkill.exe" /f /t /im "${APP_EXECUTABLE_FILENAME}"'
+  ${if} ${isUpdated}
+    ; Atualização pelo botão: o app já está fechando sozinho (salva config e logins).
+    Sleep 5000
+  ${endIf}
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /f /im "${APP_EXECUTABLE_FILENAME}"'
   Pop $0
   Sleep 2000
 !macroend

@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.5.5',
+    itens: [
+      '⬆ **Atualização pelo botão corrigida**: clicar em "Reiniciar e atualizar" agora instala a versão nova de verdade.',
+    ],
+  },
+  {
     versao: '0.5.4',
     itens: [
       '🔔 **Avisos** na barra de cima: tudo que acontece fica registrado com o horário (internet caiu e voltou, conta travou, página não abriu, lives e bônus, compras automáticas e atualizações). O número mostra quantos avisos novos você ainda não viu.',
