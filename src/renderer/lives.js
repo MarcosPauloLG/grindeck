@@ -543,8 +543,8 @@ async function claimChest(lv) {
 // Precisa resgatar agora? Confere tudo sem abrir página.
 async function redeemDue(lv) {
   const L = lv.p.lives;
-  const titles = titlesOf(lv.site === 'twitch' ? L.rewardTwitch : L.rewardKick);
-  if (!titles.length) return false;
+  const titles = redeemTitles(lv);
+  if (!titles.length) { if (lv.prioWhy) lv.lastRedeemMsg = lv.prioWhy; return false; }
   const g = gameById(lv.p.gameId);
   const gap = ((g && g.livesGap) || 10) * 60 * 1000;
   if (Date.now() - (L.lastRedeem[lv.site] || 0) < gap || Date.now() < lv.blockedUntil || redeemLocks.has(`${lv.p.id}|${lv.site}`)) return false;
@@ -580,7 +580,8 @@ async function redeemDue(lv) {
 
 async function doRedeem(lv) {
   const L = lv.p.lives;
-  const titles = titlesOf(lv.site === 'twitch' ? L.rewardTwitch : L.rewardKick);
+  const titles = redeemTitles(lv);
+  if (!titles.length) return;
   const lock = `${lv.p.id}|${lv.site}`;
   if (redeemLocks.has(lock)) return;
   redeemLocks.add(lock);
@@ -589,6 +590,7 @@ async function doRedeem(lv) {
     if (r && r.cost) { lv.cost = r.cost; rememberCost(lv, r.title, r.cost); }
     if (r && r.ok) {
       L.lastRedeem[lv.site] = Date.now();
+      creditBonus(lv.p, lv.site, r.title);
       save();
       lv.lastRedeemMsg = `resgatou "${r.title}" às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}`;
       log(`${lv.p.name}: RESGATOU "${r.name || r.title}" (${r.cost} pontos) em ${lv.channel} (${SITE_NAME[lv.site]})${r.confirmed ? '' : ' (sem confirmação na tela)'}`);
@@ -663,6 +665,7 @@ function renderLayer() {
   const mine = livesOfPanel(p.id);
   const src = loginSource(p);
   $('#lives-sub').textContent = [mine.length ? `${mine.length} aberta(s)` : '', src !== p ? `login da Twitch/Kick de ${accountLabel(src)}` : ''].filter(Boolean).join(' · ');
+  renderBank(p);
   const empty = $('#lives-empty');
   empty.hidden = mine.length > 0;
   if (!mine.length) {
@@ -766,6 +769,25 @@ function openLivesConfig(gameId) {
     return tr;
   });
   $('#lives-accounts').replaceChildren(...rows);
+  // Prioridade dos bônus (do jogo)
+  const prio = sanitizePrio(g.bonusPrio, g);
+  form.prioOn.checked = prio.on;
+  form.prioShared.checked = prio.shared;
+  for (const site of ['twitch', 'kick']) {
+    const box = $(`#prio-${site}`);
+    box.replaceChildren();
+    for (let i = 0; i < 3; i++) {
+      const row = document.createElement('div');
+      row.className = 'prio-row';
+      const n = document.createElement('span');
+      n.textContent = `${i + 1}º`;
+      row.append(n, rewardField(`prio${i}`, bonusListOf(g), prio[site][i] || ''));
+      box.appendChild(row);
+    }
+  }
+  const syncPrio = () => $('#dlg-lives').classList.toggle('prio-on', form.prioOn.checked);
+  form.prioOn.onchange = syncPrio;
+  syncPrio();
   if (!rows.length) {
     const tr = document.createElement('tr');
     tr.innerHTML = '<td colspan="8" class="muted">Este jogo ainda não tem contas abertas.</td>';
@@ -816,6 +838,8 @@ function startLives() {
     const form = $('#form-lives');
     g.liveChannels = { twitch: cleanList(form.twitch.value), kick: cleanList(form.kick.value) };
     g.livesGap = Math.min(Math.max(parseInt(form.gap.value, 10) || 10, 1), 1440);
+    const prioList = (site) => [0, 1, 2].map((i) => rewardValue($(`#prio-${site}`), `prio${i}`)).filter(Boolean);
+    g.bonusPrio = sanitizePrio({ on: form.prioOn.checked, shared: form.prioShared.checked, twitch: prioList('twitch'), kick: prioList('kick') }, g);
     for (const tr of document.querySelectorAll('#lives-accounts tr[data-id]')) {
       const p = cfg.panels.find((x) => x.id === tr.dataset.id);
       if (!p) continue;
@@ -841,6 +865,8 @@ function startLives() {
     refreshLives();
   });
 
+  // Banco de horas: o tempo desce sozinho; atualiza a tela a cada 30 s.
+  setInterval(() => { if (livesShownFor) renderBank(cfg.panels.find((x) => x.id === livesShownFor)); }, 30000);
   setInterval(refreshLives, STATUS_EVERY);
   setInterval(stateTick, STATE_EVERY);
   refreshLives().then(() => setTimeout(stateTick, 15000));

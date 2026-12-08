@@ -45,7 +45,7 @@
       <label class="field-inline">Layout
         <select id="layout-select"></select>
       </label>
-      <label class="field-inline" title="Muda todas as contas de uma vez (cada conta também tem o seu botão). Normal: jogos aparecendo como sempre. Eco: PokeAFK em economia de bateria, PokeIdle no modo Ultra e Idle Pokemoon com resumo no lugar da tela (gasta bem menos CPU; os jogos continuam rodando).">Modo
+      <label class="field-inline" title="Muda as contas do jogo selecionado (em Todas as contas, muda todas). Cada conta também tem o seu botão. Normal: jogos aparecendo como sempre. Eco: PokeAFK em economia de bateria, PokeIdle no modo Ultra e Idle Pokemoon com resumo no lugar da tela (gasta bem menos CPU; os jogos continuam rodando).">Modo
         <select id="mode-select">
           <option value="normal">Normal</option>
           <option value="eco">Eco (pouca CPU)</option>
@@ -91,6 +91,7 @@
       <button class="btn" id="lives-open-log">Registro</button>
       <button class="btn primary" id="lives-close">Fechar</button>
     </div>
+    <div id="lives-bank" class="lives-bank" hidden></div>
     <div id="lives-body" class="lives-body"></div>
     <p id="lives-empty" class="lives-empty" hidden></p>
   </div>
@@ -107,6 +108,15 @@
           <textarea name="kick" rows="7" spellcheck="false" placeholder="canal1&#10;canal2"></textarea>
         </label>
       </div>
+      <h3>Prioridade dos bônus</h3>
+      <label class="check"><input type="checkbox" name="prioOn"> <span>Resgatar pela prioridade <span class="muted">(o MultiIdle soma as horas que resgatou de cada bônus: resgata o 1º até ter 24h; enquanto ele desce de 24h para 12h, resgata o 2º; se o 2º também chegar a 24h, o 3º. Quando o 1º cai abaixo de 12h, volta para ele. Nunca passa de 48h)</span></span></label>
+      <label class="check"><input type="checkbox" name="prioShared"> <span>Twitch e Kick dão o mesmo bônus no jogo <span class="muted">(soma as horas dos dois juntas; ex.: PokeAFK. Desmarcado: cada site tem as suas horas; ex.: PokeIdle)</span></span></label>
+      <div class="two-col prio-cols">
+        <div class="field">Ordem na Twitch<div id="prio-twitch"></div></div>
+        <div class="field">Ordem na Kick<div id="prio-kick"></div></div>
+      </div>
+      <p class="hint">As horas de cada conta aparecem em "Mostrar lives" da conta.</p>
+
       <h3>Por conta</h3>
       <div class="lives-table-wrap">
         <table class="lives-table">
@@ -124,9 +134,6 @@
       </div>
       <label class="field inline-num">Esperar no mínimo <input type="number" name="gap" min="1" max="1440" step="1"> minutos entre um resgate e outro na mesma conta</label>
       <p class="hint">A conta da Twitch/Kick usada é a que você entrar em "Mostrar lives" de cada conta, e ela precisa estar vinculada à conta do jogo. O dono do canal não ganha pontos no próprio canal.</p>
-      <h3>Seus dados (contas e logins)</h3>
-      <p class="data-hint" id="data-hint"></p>
-      <p class="data-path"><code id="data-path"></code> <button type="button" class="btn" id="btn-open-data">Abrir pasta dados</button></p>
 
       <div class="actions">
         <button type="button" class="btn" data-close>Cancelar</button>
@@ -243,6 +250,10 @@
       <label class="check"><input type="checkbox" name="keepRunningInBackground"> <span>Manter os jogos rodando em segundo plano <span class="muted">(desligado, o Chromium reduz os timers dos painéis escondidos)</span></span></label>
       <label class="check"><input type="checkbox" name="hardwareAcceleration"> <span>Aceleração de hardware (GPU) <span class="muted">(exige reiniciar)</span></span></label>
 
+      <h3>Seus dados (contas e logins)</h3>
+      <p class="data-hint" id="data-hint"></p>
+      <p class="data-path"><code id="data-path"></code> <button type="button" class="btn" id="btn-open-data">Abrir pasta dados</button></p>
+
       <h3>Extensões do Chrome</h3>
       <p class="data-hint">Valem para todas as contas. Funcionam as que mexem na página do jogo (ex.: "/hunt for PokeIdle"); janelinhas de botão da barra não aparecem. Depois de instalar, recarregue os jogos.</p>
       <ul id="ext-list" class="ext-list"></ul>
@@ -276,6 +287,7 @@
 
   <script src="app.js"></script>
   <script src="lives.js"></script>
+  <script src="bonusbank.js"></script>
   <script src="gamelite.js"></script>
   <script src="restock.js"></script>
   <script src="extensions-ui.js"></script>

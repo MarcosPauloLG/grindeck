@@ -542,3 +542,22 @@ dialog p { margin: 0 0 12px; color: var(--muted); }
 .ext-err { color: #f87171; }
 .ext-add { display: flex; gap: 6px; }
 .ext-add input { flex: 1; }
+
+/* Prioridade dos bônus e banco de horas */
+.prio-cols .prio-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.prio-cols .prio-row > span { width: 22px; color: var(--muted); }
+.prio-cols .rw-field { flex: 1; display: flex; gap: 6px; }
+.prio-cols .rw-field select, .prio-cols .rw-field input { flex: 1; }
+#dlg-lives.prio-on .lives-table th:nth-child(6), #dlg-lives.prio-on .lives-table th:nth-child(7),
+#dlg-lives.prio-on .lives-table td:nth-child(6), #dlg-lives.prio-on .lives-table td:nth-child(7) { display: none; }
+.lives-bank { display: grid; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border, #2a2f3a); }
+.bank-row { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.bank-head { display: flex; flex-direction: column; justify-content: center; min-width: 220px; max-width: 360px; }
+.bank-head small { color: var(--muted); }
+.bank-item { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.04); min-width: 130px; }
+.bank-item span { color: var(--muted); font-size: 12px; }
+.bank-item b { text-align: right; font-variant-numeric: tabular-nums; }
+.bank-item i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 4px; overflow: hidden; }
+.bank-item i em { display: block; height: 100%; background: #7c5bf2; }
+.bank-item.next { outline: 1px solid #7c5bf2; }
+.bank-item.full i em { background: #10b981; }

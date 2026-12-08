@@ -256,6 +256,7 @@ function renderSidebar() {
   } else {
     title.textContent = 'Todas as contas';
   }
+  updateModeSelect();
   const vote = $('#btn-vote');
   vote.hidden = !sel;
   if (sel) {
@@ -901,7 +902,7 @@ async function removeGame(g) {
 $('#btn-restore-defaults').addEventListener('click', () => {
   let added = 0;
   for (const d of DEFAULT_GAMES) {
-    if (!gameById(d.id)) { cfg.games.push({ ...d }); added += 1; }
+    if (!gameById(d.id)) { cfg.games.push(sanitizeGame({ ...d })); added += 1; }
   }
   toast(added ? `${added} jogo(s) padrão de volta.` : 'Todos os jogos padrão já estão no catálogo.');
   layout();
@@ -1003,8 +1004,14 @@ function openGameMenu(g, anchor) {
   ]);
 }
 
-function setAllCpu(mode) {
+// Contas que o seletor "Modo" de cima mexe: as do jogo selecionado
+// (ou todas, em "Todas as contas").
+const inSelectedGame = (p) => cfg.selectedGame === 'all' || p.gameId === cfg.selectedGame;
+
+function setAllCpu(mode, onlySelected = false) {
+  const g = onlySelected && cfg.selectedGame !== 'all' ? gameById(cfg.selectedGame) : null;
   for (const v of views.values()) {
+    if (g && v.p.gameId !== g.id) continue;
     v.p.cpu = mode;
     applyMute(v);
     applyCpu(v);
@@ -1012,10 +1019,11 @@ function setAllCpu(mode) {
   }
   save();
   updateModeSelect();
+  const quem = g ? `as contas de ${g.name}` : 'todas as contas';
   toast({
-    normal: 'Todas as contas no modo Normal (os jogos recarregam uma vez com a tela completa).',
-    eco: 'Modo Eco em todas (os jogos recarregam uma vez no modo econômico).',
-    frozen: 'Todas as contas pausadas.',
+    normal: `Modo Normal em ${quem} (os jogos recarregam uma vez com a tela completa).`,
+    eco: `Modo Eco em ${quem} (os jogos recarregam uma vez no modo econômico).`,
+    frozen: `Pausado em ${quem}.`,
   }[mode]);
 }
 
@@ -1023,7 +1031,7 @@ function setAllCpu(mode) {
 function updateModeSelect() {
   const sel = $('#mode-select');
   if (!sel) return;
-  const modes = new Set(cfg.panels.map((p) => p.cpu));
+  const modes = new Set(cfg.panels.filter(inSelectedGame).map((p) => p.cpu));
   const one = modes.size === 1 ? [...modes][0] : 'mixed';
   sel.value = ['normal', 'eco', 'frozen'].includes(one) ? one : 'mixed';
   $('option[value="mixed"]', sel).hidden = sel.value !== 'mixed';
@@ -1159,6 +1167,7 @@ function sanitizeGame(g) {
     voteUrl: normalizeUrl(g.voteUrl) || '',
     liveChannels: sanitizeChannels(g.liveChannels),
     livesGap: Number(g.livesGap) > 0 ? Number(g.livesGap) : 10,
+    bonusPrio: sanitizePrio(g.bonusPrio, g),
     ...(typeof g.icon === 'string' && /^https:\/\//i.test(g.icon) ? { icon: g.icon } : {}),
   };
 }
@@ -1177,6 +1186,7 @@ function sanitizePanel(p) {
     cpu: ['normal', 'eco', 'frozen'].includes(p.cpu) ? p.cpu : 'normal',
     lives: sanitizeLives(p.lives),
     restock: sanitizeRestock(p.restock),
+    bonusBank: sanitizeBank(p.bonusBank),
   };
 }
 
@@ -1197,7 +1207,7 @@ async function init() {
   cfg = await api.getConfig();
   cfg.games = (cfg.games || []).map(sanitizeGame).filter(Boolean);
   if (!cfg.gamesSeeded) {
-    for (const d of DEFAULT_GAMES) if (!gameById(d.id)) cfg.games.push({ ...d });
+    for (const d of DEFAULT_GAMES) if (!gameById(d.id)) cfg.games.push(sanitizeGame({ ...d }));
     cfg.gamesSeeded = true;
   }
   // Link de votação padrão nos jogos do catálogo que ainda estão sem link.
@@ -1239,7 +1249,7 @@ async function init() {
   updateModeSelect();
   modeSel.addEventListener('change', () => {
     if (modeSel.value === 'mixed') return;
-    setAllCpu(modeSel.value);
+    setAllCpu(modeSel.value, true);
   });
 
   $('#page-prev').innerHTML = ICONS.back;
