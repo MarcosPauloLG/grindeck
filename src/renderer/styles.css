@@ -212,13 +212,13 @@ pre.log { max-height: 60vh; overflow: auto; margin: 0; padding: 10px; background
 .side-bottom { display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; border-top: 1px solid var(--line); flex: none; }
 .btn.wide { width: 100%; height: 34px; }
 
-/* Doação (PIX) acima de "Adicionar jogo" */
-.doar { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; margin-bottom: 2px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .03); }
-.doar-txt { margin: 0; font-size: 11px; line-height: 1.35; color: var(--muted); text-align: center; }
+/* Doação (PIX): Configurações → Apoiar */
+.doar { display: flex; align-items: center; gap: 18px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.doar-txt { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
 .doar-txt b { color: var(--text); }
-.doar-qr { width: 100%; max-width: 200px; aspect-ratio: 1; border-radius: 6px; background: #fff; }
+.doar-qr { width: 220px; flex: none; aspect-ratio: 1; border-radius: 8px; background: #fff; }
 /* Janela baixa: o QR sai para não apertar a lista de jogos. */
-@media (max-height: 700px) { .doar { display: none; } }
+@media (max-width: 900px) { .doar { flex-direction: column; text-align: center; } }
 
 /* Barra recolhida: só os ícones */
 body.collapsed .sidebar { width: 58px; }
@@ -1284,3 +1284,12 @@ dialog.cfg .actions { margin: 0; padding: 12px 26px 16px; border-top: 1px solid 
 .cfg-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(124, 91, 242, .6); }
 .cfg-texto { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font-size: 13px; line-height: 1.5; color: var(--text); }
 .cfg-aviso { margin: 0; padding: 12px 14px 12px 32px; border: 1px solid rgba(245, 158, 11, .45); border-radius: 10px; background: rgba(245, 158, 11, .08); font-size: 13px; line-height: 1.5; display: grid; gap: 6px; }
+
+/* Links de indicação (Configurações → Criar conta) */
+.ref-lista { display: grid; gap: 8px; }
+.ref-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.ref-item .game-icon { flex: none; }
+.ref-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ref-txt b { font-size: 13px; }
+.ref-txt code { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.ref-item .btn { flex: none; }

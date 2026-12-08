@@ -149,9 +149,26 @@ Tudo volta como estava: contas, jogos, configurações e logins.
 
 ---
 
+## 🎁 Ainda não tem conta? Use o meu link
+
+Se você ainda não joga algum destes jogos, **crie a sua conta pelo meu link de indicação**. Não custa nada para você e ajuda a manter o MultiIdle grátis. Valeu! 💜
+
+| Jogo | Link de indicação |
+|---|---|
+| 🔴 **PokeIdle** | [pokeidle.io/?ref=U82MTFW](https://pokeidle.io/?ref=U82MTFW) |
+| 🟢 **PokeAFK** | [pokeafk.io/r/25c859b85c](https://pokeafk.io/r/25c859b85c) |
+| 🟣 **Idle Pokemoon** | [idlepokemoon.com.br/login?ref=HSBRPXC](https://idlepokemoon.com.br/login?ref=HSBRPXC) |
+| 🔵 **Grand Line IdleVerse** | [grandline.idleverse.online/play?ref=CXRX-PTAQ](https://grandline.idleverse.online/play?ref=CXRX-PTAQ) |
+
+No app também tem: em ⚙️ **Configurações → 🎁 Criar conta**, o botão **Criar conta** abre uma conta nova do jogo já no link. Já tem conta? Não precisa fazer nada.
+
+---
+
 ## 💜 100% grátis
 
-O MultiIdle é **totalmente grátis**: sem assinatura, sem versão paga, sem anúncio e sem nenhuma função bloqueada. Se ele te ajudou e você quiser apoiar, no app tem um **QR code de PIX para doação**. É opcional e não libera nada a mais: todo mundo tem o app completo.
+O MultiIdle é **totalmente grátis**: sem assinatura, sem versão paga, sem anúncio e sem nenhuma função bloqueada. Se ele te ajudou e você quiser apoiar, qualquer doação pelo **PIX** é bem-vinda. É só ler o QR code abaixo com o app do seu banco (no app ele fica em ⚙️ **Configurações → 💜 Apoiar**). É opcional e não libera nada a mais: todo mundo tem o app completo.
+
+<p align="center"><img src="src/renderer/doar-pix.jpg" alt="QR code PIX para doação" width="240"></p>
 
 ---
 
