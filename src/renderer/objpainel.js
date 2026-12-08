@@ -2,7 +2,7 @@
 
 /* global cfg, $, esc, gameById, gameIcon, accountsOf, save, toast, OBJETIVOS, objLer, objValor */
 
-// Aba de objetivos ao lado das contas (versão experimental).
+// Aba de objetivos ao lado das contas.
 // Uma lista de tarefas do jogo, diárias e semanais, que a pessoa marca à mão
 // (votar, pegar a recompensa do dia…). Liga ou desliga em cada jogo pelo botão
 // "Objetivos" da barra de cima. Embaixo ficam os próximos resets e as metas

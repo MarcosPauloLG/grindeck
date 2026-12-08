@@ -4,6 +4,31 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.6.2',
+    itens: [
+      'ℹ️ **Configurações → Sobre**: o MultiIdle é grátis e de código aberto, os créditos e o aviso de uso.',
+    ],
+  },
+  {
+    versao: '0.6.1',
+    itens: [
+      '💎 **Precificar** (só no PokeIdle): no jogo, clique em "Copiar p/ ChatGPT" na ficha do Pokémon e depois em "Precificar o que copiei". Mostra o preço justo em Gemas pelas vendas reais do mercado. Precificador feito pelo **Briaoale** (briaoale.github.io).',
+      '📊 **Barra de consumo** em todas as abas: o botão 📊 lá em cima mostra CPU, RAM e as contas que mais gastam, igual ao Início.',
+      '⚙️ **Configurações novas**: separadas por seção, com chaves de liga/desliga e uma explicação curta em cada opção.',
+      '🟪 Instalador com o ícone do MultiIdle.',
+    ],
+  },
+  {
+    versao: '0.6.0',
+    itens: [
+      '🏠 **Início**: resumo de todas as contas (Idle Pokemoon, PokeIdle, PokeAFK e Tibidle com XP/h, ouro, drops e capturas) e o Farming separado por jogo e conta.',
+      '⚙️ **Opções das lives** embaixo do Farming: farmar pontos, pegar baú sozinho, lives ao mesmo tempo e resgatar bônus, liga e desliga quando quiser.',
+      '📋 **Objetivos**: aba ao lado das contas (botão 📋) com tarefas diárias e semanais de cada jogo; você escolhe em qual jogo ela aparece.',
+      '🧩 **Extensões**: página própria, e cada extensão pode ser ligada ou desligada em cada conta.',
+      '✨ Visual novo e a barra de cima arrumada para caber em telas menores.',
+    ],
+  },
+  {
     versao: '0.5.9',
     itens: [
       '🔁 **Botão Eco** na barra de cima: o que você faz numa conta (cliques, rolagem e teclas) acontece igual em todas as contas do mesmo jogo. Clique de novo para desligar.',

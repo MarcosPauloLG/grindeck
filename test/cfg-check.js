@@ -26,7 +26,7 @@ module.exports = async function ({ win, quit }) {
     await ui(`document.querySelector('[name=ecoOffscreen]').closest('label').click(); true`); await sleep(200);
     await ui(`document.querySelector('#form-settings [type=submit]').click(); true`); await sleep(800);
     check('Salvar grava a opção', await ui(`!!cfg.settings.ecoOffscreen`) === !antes);
-    for (const sec of ['janela', 'atualizacoes', 'dados', 'extensoes']) {
+    for (const sec of ['janela', 'atualizacoes', 'dados', 'extensoes', 'sobre']) {
       await ui(`document.getElementById('btn-settings').click(); true`); await sleep(400);
       await ui(`document.querySelector('.cfg-tab[data-sec="${sec}"]').click(); true`); await sleep(300);
       await foto(`cfg-${sec}.png`);

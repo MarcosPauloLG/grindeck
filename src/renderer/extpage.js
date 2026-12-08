@@ -2,7 +2,7 @@
 
 /* global api, cfg, $, esc, gameById, toast */
 
-// Página "Extensões" (versão experimental): explica como funciona, liga e
+// Página "Extensões": explica como funciona, liga e
 // desliga cada extensão em todas as contas ou só em algumas, e traz um
 // catálogo pequeno de extensões conferidas na Chrome Web Store.
 
