@@ -1,7 +1,7 @@
 {
   "name": "multiidle",
   "productName": "MultiIdle Experimental",
-  "version": "0.6.0-exp.7",
+  "version": "0.6.0-exp.9",
   "description": "VÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡rias contas de jogos idle em painÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©is, cada uma com login separado.",
   "main": "src/main.js",
   "author": "MultiIdle",
@@ -19,10 +19,14 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "MultiIdle Experimental",

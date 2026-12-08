@@ -293,6 +293,7 @@ function renderSidebar() {
   const huntBtn = $('#btn-hunt');
   huntBtn.hidden = !(sel && typeof huntKind === 'function' && huntKind(sel));
   if (!huntBtn.hidden) huntBtn.innerHTML = '<span class="hunt-ico">🎯</span><span>Caçadas</span>';
+  if (typeof precoBotao === 'function') precoBotao(sel);
   const rmtBtn = $('#btn-rmt');
   rmtBtn.hidden = !(sel && typeof huntKind === 'function' && huntKind(sel) === 'pokemoon');
   if (!rmtBtn.hidden) rmtBtn.innerHTML = '<span class="hunt-ico">💰</span><span>RMT</span>';
@@ -1520,6 +1521,7 @@ async function pollMetrics() {
   if (liteMode() && (++metricsTick % 2)) return; // LITE: lê a cada 5 s
   const m = await api.metrics().catch(() => null);
   if (m) ultimaMetrica = m;
+  if (m && typeof consumoAtualizar === 'function') consumoAtualizar();
   if (m && m.sys) avisoMemoria(m.sys);
   if (!m) return;
   for (const v of views.values()) {
