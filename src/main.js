@@ -248,6 +248,29 @@ function toggleWindow() {
   if (isWindowHidden()) showWindow(); else hideWindow();
 }
 
+// Internet: a cada 30 s tenta falar com os sites dos jogos e com o GitHub (nada
+// de serviço novo). Duas falhas seguidas = caiu; a primeira resposta = voltou.
+function iniciarMonitorNet() {
+  let falhas = 0; let foraDesde = 0;
+  const alvos = () => {
+    const hosts = new Set(['https://github.com/']);
+    for (const g of config.games || []) { try { const u = new URL(g.url); if (u.protocol === 'https:') hosts.add(`${u.origin}/`); } catch { /* ignora */ } }
+    return [...hosts].slice(0, 4);
+  };
+  const tenta = (u) => net.fetch(u, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
+  const conferir = async () => {
+    const ok = (await Promise.all(alvos().map(tenta))).some(Boolean);
+    if (ok) {
+      if (foraDesde) { send('net:status', { online: true, foraMs: Date.now() - foraDesde }); foraDesde = 0; }
+      falhas = 0;
+    } else if (++falhas === 2) {
+      foraDesde = Date.now() - 30000;
+      send('net:status', { online: false });
+    }
+  };
+  setInterval(conferir, 30000);
+}
+
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
@@ -766,6 +789,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     createWindow();
     updater.init((s) => send('update:status', s));
+    iniciarMonitorNet();
     if (process.env.MULTIIDLE_SELFTEST) {
       require(process.env.MULTIIDLE_SELFTEST)({ win, tray, quit: quitApp });
     }

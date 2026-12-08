@@ -1,0 +1,49 @@
+'use strict';
+
+// "O que mudou": aparece uma vez ao abrir depois de atualizar.
+// Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
+const NOVIDADES = [
+  {
+    versao: '0.5.4',
+    itens: [
+      '🔔 **Avisos** na barra de cima: tudo que acontece fica registrado com o horário (internet caiu e voltou, conta travou, página não abriu, lives e bônus, compras automáticas e atualizações). O número mostra quantos avisos novos você ainda não viu.',
+      '📰 Esta janela: depois de cada atualização, ela mostra uma vez o que mudou.',
+    ],
+  },
+  {
+    versao: '0.5.3',
+    itens: [
+      '⬆ **Atualização automática**: quando sair uma versão nova, aparece o botão "Atualizar" lá em cima. Suas contas e logins continuam.',
+      '🪶 **Modo LITE** para PC fraco (Configurações > Modo LITE): bem menos RAM e CPU.',
+      '🖼 **Papel de parede seu** (Configurações > Aparência).',
+    ],
+  },
+];
+
+// Compara "0.5.10" com "0.5.4" do jeito certo.
+function versaoMaior(a, b) {
+  const x = String(a).split('.').map(Number); const y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+
+// Texto simples com **negrito** (sem HTML vindo de fora).
+const novMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+
+async function mostrarNovidades() {
+  const st = await api.updateState().catch(() => null);
+  const atual = st && st.current;
+  if (!atual) return;
+  const visto = cfg.settings && cfg.settings.novidadesVistas;
+  const marcar = () => { cfg.settings = { ...cfg.settings, novidadesVistas: atual }; save(); };
+  // Instalação nova (sem contas ainda): não tem "o que mudou" para mostrar.
+  if (!visto && !(cfg.panels && cfg.panels.length)) { marcar(); return; }
+  if (visto === atual) return;
+  const lista = NOVIDADES.filter((n) => !versaoMaior(n.versao, atual) && (!visto || versaoMaior(n.versao, visto)));
+  marcar();
+  if (!lista.length) return;
+  $('#novidades-titulo').textContent = `O MultiIdle foi atualizado para a versão ${atual}`;
+  $('#novidades-corpo').innerHTML = lista.map((n) => `<h3>Versão ${esc(n.versao)}</h3><ul>${n.itens.map((i) => `<li>${novMd(i)}</li>`).join('')}</ul>`).join('');
+  $('#dlg-novidades').showModal();
+  if (typeof aviso === 'function') aviso('app', `MultiIdle atualizado para a versão ${atual}.`);
+}

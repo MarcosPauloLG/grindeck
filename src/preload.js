@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => ipcRenderer.on('update:status', (_e, data) => cb(data)),
+  onNet: (cb) => ipcRenderer.on('net:status', (_e, data) => cb(data)),
   wallpaperGet: () => ipcRenderer.invoke('app:wallpaper-get'),
   wallpaperPick: () => ipcRenderer.invoke('app:wallpaper-pick'),
   wallpaperRemove: () => ipcRenderer.invoke('app:wallpaper-remove'),

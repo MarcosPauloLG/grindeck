@@ -123,6 +123,7 @@ function log(line) {
   recentLog.unshift(`${stamp}  ${line}`);
   recentLog.length = Math.min(recentLog.length, 300);
   api.livesLog(line);
+  if (typeof aviso === 'function') aviso('lives', line);
 }
 
 function parsePoints(text) {

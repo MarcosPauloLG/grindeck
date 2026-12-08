@@ -784,3 +784,20 @@ body.lite .panel-head { background-color: var(--surface-2) !important; }
 /* Atualização automática */
 .btn.update { border-color: #22c55e; color: #86efac; }
 .btn.update.ready { background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 600; }
+
+/* Avisos */
+.btn.avisos { position: relative; gap: 4px; }
+.aviso-n { margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.aviso-n.grave { background: var(--danger); }
+.avisos-lista { list-style: none; margin: 10px 0 0; padding: 0; max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; user-select: text; }
+.avisos-lista li { display: grid; grid-template-columns: 22px 150px 1fr; gap: 8px; align-items: start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: 12.5px; }
+.avisos-lista li.novo { border-color: var(--accent-2); }
+.avisos-lista li.grave { border-left: 3px solid var(--danger); }
+.avisos-lista li.vazio { display: block; text-align: center; color: var(--muted); }
+.avisos-lista time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.avisos-lista .aviso-txt { word-break: break-word; }
+#avisos-filtros .btn.on { border-color: var(--accent-2); background: var(--surface-2); }
+/* O que mudou */
+dialog.novidades { width: min(560px, calc(100vw - 40px)); }
+dialog.novidades h3 { margin: 14px 0 6px; font-size: 13px; color: var(--accent-2); }
+dialog.novidades ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }

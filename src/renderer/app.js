@@ -448,10 +448,12 @@ function createView(p) {
     if (!e.isMainFrame || e.errorCode === -3) return; // -3 = carregamento cancelado
     setOverlay(v, 'error');
     $('.overlay .msg', el).textContent = `Não foi possível abrir a página (${e.errorDescription || e.errorCode}).`;
+    aviso('conta', `${v.p.name} (${(gameById(v.p.gameId) || {}).name || 'jogo'}): a página não abriu (${e.errorDescription || e.errorCode}).`);
   });
   wv.addEventListener('render-process-gone', () => {
     v.applied = null;
     setOverlay(v, 'crash');
+    aviso('conta', `${v.p.name} (${(gameById(v.p.gameId) || {}).name || 'jogo'}) travou. Clique em Recarregar no painel dela.`, true);
   });
   wv.addEventListener('media-started-playing', () => el.classList.add('is-audible'));
   wv.addEventListener('media-paused', () => el.classList.remove('is-audible'));
@@ -1191,7 +1193,7 @@ function avisoMemoria(sys) {
   const livre = sys.free / sys.total;
   if ((livre < 0.1 || sys.free < 600 * 1024 * 1024) && Date.now() - ultimoAvisoMem > 10 * 60 * 1000) {
     ultimoAvisoMem = Date.now();
-    toast(`Memória do PC quase cheia (${Math.round(sys.free / 1048576)} MB livres). Pause ou feche alguma conta para não travar.`);
+    aviso('app', `Memória do PC quase cheia (${Math.round(sys.free / 1048576)} MB livres). Pause ou feche alguma conta para não travar.`, true);
   }
 }
 
@@ -1209,7 +1211,7 @@ function mostrarAtualizacao(s) {
     ready: `a ${s.version} está pronta para instalar`, error: `não deu para procurar agora (${s.error || 'sem internet?'})`,
   }[s.state] || '';
   $('#update-info').textContent = `Versão ${s.current || '—'}${s.enabled === false ? ' (atualização automática só na versão instalada)' : txt ? ` · ${txt}` : ''}`;
-  if (s.state === 'ready' && updAvisado !== s.version) { updAvisado = s.version; toast(`Nova versão ${s.version} pronta. Clique em "Atualizar" lá em cima quando quiser.`); }
+  if (s.state === 'ready' && updAvisado !== s.version) { updAvisado = s.version; aviso('app', `Atualização ${s.version} baixada e pronta para instalar.`); toast(`Nova versão ${s.version} pronta. Clique em "Atualizar" lá em cima quando quiser.`); }
 }
 api.onUpdate((s) => mostrarAtualizacao({ ...s, enabled: true }));
 api.updateState().then(mostrarAtualizacao).catch(() => {});
@@ -1527,6 +1529,8 @@ async function init() {
   initRestock();
   initHunts();
   initRmt();
+  initAvisos();
+  setTimeout(() => mostrarNovidades(), 1500);
   $('#btn-hunt').addEventListener('click', () => openHunts(cfg.selectedGame));
   $('#btn-rmt').addEventListener('click', () => openRmt());
   initExtensionsUi();

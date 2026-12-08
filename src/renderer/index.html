@@ -61,6 +61,7 @@
         <button id="page-next" class="btn icon" title="Próxima página"></button>
       </div>
       <div class="spacer"></div>
+      <button id="btn-avisos" class="btn avisos" title="Avisos"></button>
       <button id="btn-update" class="btn update" hidden></button>
       <span id="metrics-total" class="metrics" title="Uso total do MultiIdle"></span>
       <button id="btn-mute-all" class="btn icon" title="Mutar tudo"></button>
@@ -169,6 +170,27 @@
     <p class="hint" id="hunt-status"></p>
     <nav class="hunt-tabs" id="hunt-tabs"></nav>
     <div id="hunt-body"></div>
+  </dialog>
+
+  <dialog id="dlg-avisos" class="wide">
+    <div class="hunt-top">
+      <div>
+        <div class="hunt-kicker">Internet, contas, lives e atualizações</div>
+        <h2>🔔 Avisos</h2>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="avisos-limpar">Limpar</button>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <nav class="hunt-tabs" id="avisos-filtros"></nav>
+    <ul class="avisos-lista" id="avisos-lista"></ul>
+  </dialog>
+
+  <dialog id="dlg-novidades" class="novidades">
+    <div class="hunt-kicker">📰 O que mudou</div>
+    <h2 id="novidades-titulo">Novidades</h2>
+    <div id="novidades-corpo"></div>
+    <div class="actions"><button type="button" class="btn primary" data-close>Entendi</button></div>
   </dialog>
 
   <dialog id="dlg-rmt" class="wide">
@@ -357,6 +379,8 @@
   <script src="restock.js"></script>
   <script src="hunts.js"></script>
   <script src="rmt.js"></script>
+  <script src="avisos.js"></script>
+  <script src="novidades.js"></script>
   <script src="extensions-ui.js"></script>
 </body>
 </html>
