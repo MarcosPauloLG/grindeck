@@ -11,6 +11,9 @@
 //   PokeIdle      modo Ultra (tela de resumo do próprio jogo) e economia
 //   Idle Pokemoon modo leve do jogo, mundo coberto (o jogo para de desenhar)
 //                 e um cartão com os dados da caçada no lugar da tela
+//   Tibidle       "Modo economia", 10 jogadores na tela e sem Gráficos HD
+//                 (o jogo aplica na hora, sem recarregar)
+//   Grand Line    "Modo light" do jogo: para de desenhar o mundo e pausa o som
 // O jogo continua rodando normalmente; só a parte visual fica econômica.
 // Liga/desliga no seletor "Modo" (Normal / Eco) da barra de cima ou em
 // Configurações > "Modo leve nos jogos". No Normal o jogo volta como estava.
@@ -23,6 +26,8 @@ function gameKind(p) {
   if (p.gameId === 'pokeafk' || /pokeafk\.io/.test(u)) return 'pokeafk';
   if (p.gameId === 'pokeidle' || /pokeidle\.io/.test(u)) return 'pokeidle';
   if (p.gameId === 'pokemoon' || /idlepokemoon\.com\.br/.test(u)) return 'pokemoon';
+  if (p.gameId === 'tibidle' || /tibidle\.com/.test(u)) return 'tibidle';
+  if (p.gameId === 'grandline' || /grandline\.idleverse\.online/.test(u)) return 'grandline';
   return null;
 }
 
@@ -60,6 +65,27 @@ const OPTS = {
       set: `((v) => { if (v == null) localStorage.removeItem('pmi_cfg_leve'); else localStorage.setItem('pmi_cfg_leve', v); })`,
     }],
   },
+  tibidle: {
+    host: 'play.tibidle.com',
+    legacy: false,
+    // O jogo escuta estes eventos e aplica na hora (e avisa o servidor).
+    live: ['projeto-t:vista-do-aparelho', 'projeto-t:toggle-hd'],
+    opts: [['modo-economia', '1'], ['jogadores-na-tela', '10'], ['hd', '0']].map(([k, want]) => ({
+      id: k, want,
+      get: `localStorage.getItem('${k}')`,
+      set: `((v) => { if (v == null) localStorage.removeItem('${k}'); else localStorage.setItem('${k}', v); })`,
+    })),
+  },
+  grandline: {
+    host: 'grandline.idleverse.online',
+    legacy: false,
+    opts: [{
+      id: 'modoLight', want: true,
+      get: `(() => { try { return (JSON.parse(localStorage.getItem('gla:settings') || '{}') || {}).modoLight ?? null; } catch { return null; } })()`,
+      set: `((v) => { let s = {}; try { s = JSON.parse(localStorage.getItem('gla:settings') || '{}') || {}; } catch { s = {}; }
+        if (v == null) delete s.modoLight; else s.modoLight = v; localStorage.setItem('gla:settings', JSON.stringify(s)); })`,
+    }],
+  },
 };
 
 // Liga (on=true) ou devolve (on=false) as opções econômicas do jogo.
@@ -74,7 +100,7 @@ function liteScript(kind, on) {
     try { bk = JSON.parse(localStorage.getItem(${JSON.stringify(BACKUP_KEY)}) || '{}') || {}; } catch { bk = {}; }
     // A versão 0.2.0 trocava as opções sem guardar o valor de antes:
     // na primeira vez, o que estiver no valor econômico conta como trocado por nós.
-    const legacy = localStorage.getItem('multiidle.liteDone') !== '1';
+    const legacy = ${g.legacy === false ? 'false' : 'true'} && localStorage.getItem('multiidle.liteDone') !== '1';
     localStorage.setItem('multiidle.liteDone', '1');
     let changed = false;
     for (const o of opts) {
@@ -92,6 +118,9 @@ function liteScript(kind, on) {
     }
     if (Object.keys(bk).length) localStorage.setItem(${JSON.stringify(BACKUP_KEY)}, JSON.stringify(bk));
     else localStorage.removeItem(${JSON.stringify(BACKUP_KEY)});
+    // Jogo que aplica na hora: avisa por evento em vez de recarregar.
+    const live = ${JSON.stringify(g.live || [])};
+    if (changed && live.length) { for (const ev of live) window.dispatchEvent(new Event(ev)); return false; }
     return changed;
   })()`;
 }
@@ -135,15 +164,73 @@ const short = (v) => {
 };
 const dur = (s) => (s == null ? '—' : `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`);
 
-function summaryEl(v) {
+// Tibidle: o jogo roda no servidor e a tela só mostra. Coberto, a página
+// desenha 1 quadro por segundo em vez de 60; os números vêm da própria tela
+// do jogo (barra de nível, ouro e o Analyzer da caçada).
+const TIB_READ = (cover) => `(() => {
+  if (location.hostname !== 'play.tibidle.com') return { ok: false, where: 'site' };
+  if (!window.__miRaf) { window.__miRaf = window.requestAnimationFrame; window.__miCaf = window.cancelAnimationFrame; }
+  if (${cover ? 'true' : 'false'}) {
+    if (!window.__miLento) {
+      window.__miLento = true;
+      window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 1000);
+      window.cancelAnimationFrame = (id) => clearTimeout(id);
+    }
+  } else if (window.__miLento) {
+    window.__miLento = false;
+    window.requestAnimationFrame = window.__miRaf;
+    window.cancelAnimationFrame = window.__miCaf;
+  }
+  const el = (id) => document.querySelector('[data-testid="' + id + '"]');
+  const t = (id, sub) => { let e = el(id); if (e && sub) e = e.querySelector(sub); const s = e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return s || null; };
+  const nivel = t('rail-level-n');
+  const ouro = t('hud-gold');
+  if (nivel == null && ouro == null) return { ok: false, where: document.querySelector('input[type="password"]') ? 'login' : 'carregando' };
+  return {
+    ok: true, nivel, ouro, falta: t('rail-level-falta'),
+    xpH: t('analyzer-taxa-xp'), rawH: t('analyzer-taxa-expraw'), lucroH: t('analyzer-balance'),
+    lucro: t('analyzer-lucro-atual'), sessao: t('analyzer-session', 'b'), boost: t('analyzer-boost'),
+    hunt: t('explore-ultima-hunt-nome'), analyzer: !!el('analyzer-taxas'),
+  };
+})()`;
+
+function tibSummaryEl(v) {
+  return summaryEl(v, `
+    <div class="gs-head">
+      <div><b class="gs-trainer">${esc(v.p.name || 'Tibidle')}</b><small class="gs-sub">Lendo o jogo…</small></div>
+    </div>
+    <div class="gs-grid">
+      <div><span>Nível</span><b data-k="nivel">—</b></div>
+      <div><span>Ouro</span><b data-k="ouro">—</b></div>
+      <div><span>EXP/h</span><b data-k="xpH">—</b></div>
+      <div><span>EXP raw/h</span><b data-k="rawH">—</b></div>
+      <div><span>Lucro/h</span><b data-k="lucroH">—</b></div>
+      <div><span>Lucro atual</span><b data-k="lucro">—</b></div>
+      <div><span>Sessão</span><b data-k="sessao">—</b></div>
+      <div><span>Última hunt</span><b data-k="hunt">—</b></div>
+    </div>
+    <small class="gs-foot">Modo leve: o personagem continua caçando no servidor; a tela quase não desenha.</small>`);
+}
+
+function paintTib(box, d) {
+  if (!d || !d.ok) {
+    $('.gs-sub', box).textContent = d && d.where === 'site' ? 'Entre no jogo (Jogar) para ver o resumo'
+      : d && d.where === 'login' ? 'Faça o login: clique em "Ver jogo" no topo da conta' : 'Lendo o jogo…';
+    return;
+  }
+  $('.gs-sub', box).textContent = [d.falta, d.boost].filter(Boolean).join(' · ')
+    || (d.analyzer ? '' : 'Abra o Analyzer no jogo para ver EXP/h e lucro');
+  for (const k of ['nivel', 'ouro', 'xpH', 'rawH', 'lucroH', 'lucro', 'sessao', 'hunt']) $(`[data-k="${k}"]`, box).textContent = d[k] || '—';
+}
+
+function summaryEl(v, html) {
   let box = $('.game-summary', v.el);
   if (box) return box;
   box = document.createElement('div');
   box.className = 'game-summary';
-  box.innerHTML = `
+  box.innerHTML = html || `
     <div class="gs-head">
       <div><b class="gs-trainer">—</b><small class="gs-sub">Lendo o jogo…</small></div>
-      <button class="btn" data-gs="show">Ver jogo</button>
     </div>
     <div class="gs-poke"><b class="gs-pokemon">Aguardando Pokémon</b><small class="gs-level">Nível —</small></div>
     <div class="gs-hp"><span>Vida</span><span class="gs-hptext">—</span><i><em class="gs-hpbar"></em></i></div>
@@ -161,15 +248,30 @@ function summaryEl(v) {
       <div class="gs-rmt"><span>Dinheiro real (RMT)</span><b data-k="rmt">—</b></div>
     </div>
     <small class="gs-foot">Modo leve: o jogo continua caçando sem desenhar a tela.</small>`;
-  $('[data-gs="show"]', box).addEventListener('click', () => { v.showGame = true; renderMoon(v); });
   $('.panel-body', v.el).appendChild(box);
-  // Botão para voltar ao resumo quando o jogo estiver à mostra.
-  const back = document.createElement('button');
-  back.className = 'btn gs-back';
-  back.textContent = 'Mostrar resumo';
-  back.addEventListener('click', () => { v.showGame = false; renderMoon(v); });
-  $('.panel-body', v.el).appendChild(back);
   return box;
+}
+
+// Jogos com resumo: o botão de modo do cabeçalho vira "Resumo" / "Ver jogo".
+// Resumo = modo econômico da conta; Ver jogo = Normal. O seletor "Modo" de
+// cima continua ligando/tirando o resumo de todas.
+function resumoBtn(v) {
+  if (!SUMMARY_KINDS.includes(gameKind(v.p)) || (cfg && cfg.settings && cfg.settings.gameLite === false)) return null;
+  return liteOn(v) && !v.showGame
+    ? { text: '🎮 Ver jogo', title: 'Mostrar o jogo (sai do modo resumo)' }
+    : { text: '📋 Resumo', title: 'Modo resumo: cobre o jogo com o resumo e economiza CPU' };
+}
+
+function toggleResumo(v) {
+  const lite = typeof liteMode === 'function' && liteMode();
+  if (liteOn(v) && !v.showGame) {
+    // Saindo do resumo: volta ao Normal (no Modo LITE só mostra o jogo).
+    if (v.p.cpu === 'eco' && !lite) { v.showGame = false; setPanelCpu(v, 'normal'); } else { v.showGame = true; renderMoon(v); }
+  } else if (liteOn(v)) {
+    v.showGame = false; renderMoon(v);
+  } else {
+    v.showGame = false; setPanelCpu(v, 'eco');
+  }
 }
 
 function paintSummary(box, d) {
@@ -202,16 +304,21 @@ function paintSummary(box, d) {
   for (const [k, t] of Object.entries(val)) $(`[data-k="${k}"]`, box).textContent = t;
 }
 
+// Jogos com cartão de resumo no lugar da tela (Pokemoon e Tibidle).
+const SUMMARY_KINDS = ['pokemoon', 'tibidle'];
+
 async function renderMoon(v) {
-  const on = liteOn(v) && gameKind(v.p) === 'pokemoon';
-  const box = on ? summaryEl(v) : $('.game-summary', v.el);
+  const tib = gameKind(v.p) === 'tibidle';
+  const on = liteOn(v) && SUMMARY_KINDS.includes(gameKind(v.p));
+  const box = on ? (tib ? tibSummaryEl(v) : summaryEl(v)) : $('.game-summary', v.el);
   const cover = on && !v.showGame;
   v.el.classList.toggle('gs-on', cover);
   v.el.classList.toggle('gs-game', on && !!v.showGame);
   if (box) box.hidden = !cover;
+  if (typeof refreshHead === 'function') refreshHead(v);
   if (!v.ready) return;
-  const d = await v.wv.executeJavaScript(MOON_READ(cover)).catch(() => null);
-  if (box && cover) paintSummary(box, d);
+  const d = await v.wv.executeJavaScript(tib ? TIB_READ(cover) : MOON_READ(cover)).catch(() => null);
+  if (box && cover) (tib ? paintTib : paintSummary)(box, d);
 }
 
 // Chamado a cada carregamento do painel.
@@ -221,12 +328,14 @@ async function applyGameLite(v) {
   clearInterval(v.moonTimer);
   v.moonTimer = null;
   const on = liteOn(v);
+  // Entrou no modo resumo (pelo botão ou pelo "Modo" de cima): mostra o resumo.
+  if (v.liteState !== on) v.showGame = false;
   v.liteState = on;
   const changed = await v.wv.executeJavaScript(liteScript(kind, on)).catch(() => false);
   // Opção que o jogo só lê ao abrir: recarrega uma vez.
   if (changed && !v.liteReloaded) { v.liteReloaded = true; v.wv.reload(); return; }
-  if (!on) { if (kind === 'pokemoon') renderMoon(v); return; }
-  if (kind === 'pokemoon') {
+  if (!on) { if (SUMMARY_KINDS.includes(kind)) renderMoon(v); return; }
+  if (SUMMARY_KINDS.includes(kind)) {
     renderMoon(v);
     v.moonTimer = setInterval(() => renderMoon(v), typeof liteMode === 'function' && liteMode() ? 15000 : SUMMARY_EVERY);
   }

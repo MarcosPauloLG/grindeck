@@ -65,7 +65,6 @@ function save() {
     selectedGame: cfg.selectedGame,
     sidebarCollapsed: cfg.sidebarCollapsed,
     layout: cfg.layout,
-    page: cfg.page,
     globalMuted: cfg.globalMuted,
     settings: cfg.settings,
   });
@@ -165,19 +164,18 @@ function quickAdd(gameId) {
   if (!p) return;
   cfg.selectedGame = gameId;
   maximizedId = null;
-  const list = visiblePanels();
-  cfg.page = Math.floor(list.indexOf(p) / perPageFor(list.length));
   currentId = p.id;
   layout();
+  rolarPara(p.id);
   save();
   toast(`${gameById(gameId).name}: ${p.name} aberta. Faça o login dentro do painel.`);
 }
 
 function selectGame(id) {
   cfg.selectedGame = id === 'all' || gameById(id) ? id : 'all';
-  cfg.page = 0;
   maximizedId = null;
   layout();
+  grid.scrollTop = 0;
   if (liteMode()) applyAll();
   save();
 }
@@ -352,8 +350,8 @@ function focusPanel(id) {
   if (idx < 0) return;
   currentId = id;
   if (maximizedId && maximizedId !== id) maximizedId = id;
-  if (!maximizedId) cfg.page = Math.floor(idx / perPageFor(list.length));
   layout();
+  rolarPara(id);
   const v = views.get(id);
   if (v) {
     v.el.classList.add('flash');
@@ -504,7 +502,12 @@ function refreshHead(v) {
   mute.classList.toggle('on', muted);
   mute.title = cfg.globalMuted ? 'Tudo está mutado (botão no topo)' : p.muted ? 'Desmutar este painel' : 'Mutar este painel';
 
-  $('.cpu-btn', el).textContent = CPU_LABEL[p.cpu];
+  // Pokemoon e Tibidle: o botão de modo vira "Resumo" / "Ver jogo" (gamelite.js).
+  const rb = typeof resumoBtn === 'function' ? resumoBtn(v) : null;
+  const cpuBtn = $('.cpu-btn', el);
+  cpuBtn.textContent = rb ? rb.text : CPU_LABEL[p.cpu];
+  cpuBtn.title = rb ? rb.title : 'Modo de CPU: Normal → Eco → Pausado';
+  cpuBtn.classList.toggle('resumo', !!rb);
   const max = $('[data-act="max"]', el);
   max.innerHTML = maximizedId === p.id ? ICONS.restore : ICONS.max;
   max.title = maximizedId === p.id ? 'Voltar para a grade' : 'Maximizar';
@@ -638,7 +641,10 @@ function onPanelAction(v, act, btn) {
       if (cfg.globalMuted) { toast('Tudo está mutado. Use o botão de som no topo.'); break; }
       p.muted = !p.muted; applyMute(v); save();
       break;
-    case 'cpu': setPanelCpu(v, CPU_NEXT[p.cpu] || 'normal'); break;
+    case 'cpu':
+      if (typeof resumoBtn === 'function' && resumoBtn(v)) toggleResumo(v);
+      else setPanelCpu(v, CPU_NEXT[p.cpu] || 'normal');
+      break;
     case 'max': toggleMaximize(p.id); break;
     case 'lives': showLivesFor(p.id); break;
     case 'menu': openPanelMenu(v, btn); break;
@@ -700,21 +706,54 @@ function dimsFor(n) {
   return cfg.layout.auto ? autoDims(n) : [cfg.layout.cols, cfg.layout.rows];
 }
 
-function perPageFor(n) {
-  const [c, r] = dimsFor(n);
-  return c * r;
+// Altura de uma linha: a área visível dividida pelo número de linhas do layout.
+// Com mais contas do que cabem, a grade ganha barra de rolagem para baixo.
+function rowHeight(rows) {
+  const cs = getComputedStyle(grid);
+  const gap = parseFloat(cs.rowGap) || 0;
+  const h = grid.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  return Math.max(120, Math.floor((h - gap * (rows - 1)) / rows));
+}
+
+// Conta que saiu da vista pela rolagem: entra no Eco automático (como as
+// contas de outra página faziam antes).
+const gridVista = new IntersectionObserver((entries) => {
+  for (const en of entries) {
+    const v = views.get(en.target.dataset.id);
+    if (!v || v.el.classList.contains('offscreen')) continue;
+    // Encostar na borda não conta: precisa aparecer pelo menos 3% da conta.
+    const fora = !en.isIntersecting || en.intersectionRatio < 0.03;
+    if (v.offscreen === fora) continue;
+    v.offscreen = fora;
+    refreshHead(v);
+    applyCpu(v);
+  }
+}, { root: grid, threshold: [0, 0.03, 0.5, 1] });
+
+// Janela mudou de tamanho: recalcula a altura das linhas da rolagem.
+let gridAltura = 0;
+new ResizeObserver(() => {
+  if (grid.clientHeight === gridAltura) return;
+  gridAltura = grid.clientHeight;
+  if (grid.classList.contains('rola')) layout();
+}).observe(grid);
+
+function rolarPara(id) {
+  const v = views.get(id);
+  if (v && !maximizedId) v.el.scrollIntoView({ block: 'nearest' });
 }
 
 function layout() {
   const list = visiblePanels();
   const [cols, rows] = dimsFor(list.length);
-  const perPage = cols * rows;
-  const pages = Math.max(1, Math.ceil(list.length / perPage));
-  cfg.page = Math.min(Math.max(cfg.page || 0, 0), pages - 1);
+  const totalRows = Math.max(1, Math.ceil(list.length / cols));
   if (maximizedId && !list.some((p) => p.id === maximizedId)) maximizedId = null;
+  const rola = !maximizedId && totalRows > rows;
 
+  grid.classList.toggle('rola', rola);
   grid.style.gridTemplateColumns = maximizedId ? '1fr' : `repeat(${cols}, minmax(0, 1fr))`;
-  grid.style.gridTemplateRows = maximizedId ? '1fr' : `repeat(${rows}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows = maximizedId ? '1fr'
+    : rola ? `repeat(${totalRows}, ${rowHeight(rows)}px)` : `repeat(${rows}, minmax(0, 1fr))`;
 
   const pos = new Map(list.map((p, i) => [p.id, i]));
   for (const p of cfg.panels) {
@@ -729,19 +768,22 @@ function layout() {
       v.el.style.gridColumn = '1';
       v.el.style.gridRow = '1';
     } else {
-      const slot = i % perPage;
-      onscreen = Math.floor(i / perPage) === cfg.page;
-      v.el.style.gridColumn = String((slot % cols) + 1);
-      v.el.style.gridRow = String(Math.floor(slot / cols) + 1);
+      onscreen = true;
+      v.el.style.gridColumn = String((i % cols) + 1);
+      v.el.style.gridRow = String(Math.floor(i / cols) + 1);
     }
-    v.offscreen = !onscreen;
+    v.el.dataset.id = p.id;
     v.el.classList.toggle('offscreen', !onscreen);
+    // Na grade, quem decide se está à vista é a rolagem (gridVista).
+    if (!onscreen || maximizedId) v.offscreen = !onscreen;
+    else if (!rola) v.offscreen = false;
+    gridVista.unobserve(v.el);
+    if (onscreen && !maximizedId) gridVista.observe(v.el);
     refreshHead(v);
     applyCpu(v);
   }
 
-  $('#pager').hidden = pages <= 1 || !!maximizedId;
-  $('#page-label').textContent = `${cfg.page + 1} / ${pages}`;
+  $('#pager').hidden = true;
   $('#layout-select').value = cfg.layout.auto ? 'auto' : `${cfg.layout.cols}x${cfg.layout.rows}`;
 
   const empty = $('#empty');
@@ -757,12 +799,11 @@ function layout() {
   renderSidebar();
 }
 
+// Ctrl+PageUp / Ctrl+PageDown: rola uma tela de contas.
 function goPage(delta) {
-  const list = visiblePanels();
-  const pages = Math.max(1, Math.ceil(list.length / perPageFor(list.length)));
-  cfg.page = (cfg.page + delta + pages) % pages;
-  layout();
-  save();
+  const [, rows] = dimsFor(visiblePanels().length);
+  const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+  grid.scrollBy({ top: delta * rows * (rowHeight(rows) + gap), behavior: 'smooth' });
 }
 
 // ---------------------------------------------------------------------------
@@ -843,10 +884,9 @@ $('#form-panel').addEventListener('submit', (e) => {
   if (!p) return;
   cfg.selectedGame = gameId;
   maximizedId = null;
-  const list = visiblePanels();
-  cfg.page = Math.floor(list.indexOf(p) / perPageFor(list.length));
   currentId = p.id;
   layout();
+  rolarPara(p.id);
   save();
 });
 

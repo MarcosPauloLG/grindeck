@@ -123,21 +123,24 @@ module.exports = async function selftest({ win, tray, quit }) {
       check('Iframe volta a rodar', fb - fa > 10, `+${fb - fa} em 1s`);
     }
 
-    // Layout 1x1: só um painel na tela, paginação aparece, os outros ficam em eco automático
+    // Layout 1x1: uma conta por tela, barra de rolagem, as de fora da vista em eco automático
     await ui('(() => { const s=document.getElementById("layout-select"); s.value="1x1"; s.dispatchEvent(new Event("change")) })()');
     await sleep(800);
-    const lay = JSON.parse(await ui(`JSON.stringify({
-      off: document.querySelectorAll(".panel.offscreen").length,
-      pager: !document.getElementById("pager").hidden,
-      label: document.getElementById("page-label").textContent,
-      auto: [...document.querySelectorAll(".panel")].map(p => p.dataset.autoEco)
-    })`));
-    check('Layout 1×1 deixa 3 fora da tela', lay.off === 3, JSON.stringify(lay));
-    check('Paginação aparece', lay.pager && lay.label === '1 / 4');
-    check('Eco automático fora da tela', lay.auto.filter((a) => a === '1').length === 3);
-    await ui('document.getElementById("page-next").click()');
-    await sleep(500);
-    check('Próxima página', (await ui('document.getElementById("page-label").textContent')) === '2 / 4');
+    const estado = `JSON.stringify((() => { const g = document.getElementById("grid"); const ps = [...document.querySelectorAll(".panel")];
+      const vis = ps.filter(p => { const r = p.getBoundingClientRect(), gr = g.getBoundingClientRect(); return r.bottom > gr.top + 5 && r.top < gr.bottom - 5; });
+      return { rola: g.classList.contains("rola"), barra: g.scrollHeight > g.clientHeight + 50, pager: !document.getElementById("pager").hidden,
+        hidden: document.querySelectorAll(".panel.offscreen").length, vis: vis.map(p => ps.indexOf(p)),
+        altura: Math.round(ps[0].getBoundingClientRect().height), gradeAltura: g.clientHeight,
+        auto: ps.map(p => p.dataset.autoEco) }; })())`;
+    const lay = JSON.parse(await ui(estado));
+    check('Layout 1×1 rola em vez de paginar', lay.rola && lay.barra && !lay.pager && lay.hidden === 0, JSON.stringify(lay));
+    check('Uma conta por tela no 1×1', lay.vis.length === 1 && lay.vis[0] === 0 && lay.altura > lay.gradeAltura * 0.8, JSON.stringify(lay));
+    check('Eco automático fora da vista', lay.auto.filter((a) => a === '1').length === 3, JSON.stringify(lay.auto));
+    await ui('document.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", ctrlKey: true, bubbles: true }))');
+    await sleep(800);
+    const lay2 = JSON.parse(await ui(estado));
+    check('Rolar mostra a próxima conta', lay2.vis.length === 1 && lay2.vis[0] === 1, JSON.stringify(lay2.vis));
+    check('Conta que entrou na vista sai do eco automático', lay2.auto[1] !== '1' && lay2.auto[0] === '1', JSON.stringify(lay2.auto));
     await shot('03-layout-1x1');
 
     // Webviews não recarregaram com as trocas de layout (o contador segue vivo)

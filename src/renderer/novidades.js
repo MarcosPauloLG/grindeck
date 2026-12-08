@@ -4,6 +4,15 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.5.6',
+    itens: [
+      '🪶 **Modo econômico no Tibidle**: em Eco a tela do jogo é coberta por um resumo (nível, ouro, EXP/h, lucro/h, sessão) e quase não desenha; o personagem continua caçando. Também liga o Modo economia do jogo, 10 jogadores na tela e tira os Gráficos HD.',
+      '📋 **Botão Resumo / Ver jogo** no Idle Pokemoon e no Tibidle: fica no topo de cada conta, no lugar do botão de modo. O "Modo" lá em cima liga ou tira o resumo de todas.',
+      '🪶 **Modo econômico no Grand Line IdleVerse**: em Eco liga o Modo light do próprio jogo.',
+      '↕ **Barra de rolagem** no lugar das páginas: com mais contas do que cabem, é só rolar para baixo. As contas fora da vista continuam no Eco automático.',
+    ],
+  },
+  {
     versao: '0.5.5',
     itens: [
       '⬆ **Atualização pelo botão corrigida**: clicar em "Reiniciar e atualizar" agora instala a versão nova de verdade.',

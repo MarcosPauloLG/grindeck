@@ -13,7 +13,7 @@ A partir da versão 0.5.3 o MultiIdle **se atualiza sozinho**: procura ao abrir 
 
 - **Login separado por painel**: cada conta tem sua própria sessão (cookies e armazenamento). Dá para abrir várias contas do mesmo jogo ao mesmo tempo.
 - **Controles por painel**: voltar, recarregar (F5), página inicial, zoom (25% a 200%), mudo, modo de CPU, maximizar, DevTools (F12), sair da conta e remover.
-- **Layouts em grade**: de 1×1 até 4×4. Quando há mais contas que espaços na grade, elas vão para outras páginas (Ctrl+PageUp e Ctrl+PageDown). Para trocar dois painéis de lugar, arraste um pelo cabeçalho até o outro.
+- **Layouts em grade**: de 1×1 até 4×4. Quando há mais contas que espaços na grade, aparece uma barra de rolagem para baixo (Ctrl+PageUp e Ctrl+PageDown rolam uma tela). Para trocar dois painéis de lugar, arraste um pelo cabeçalho até o outro.
 - **Bandeja**: fechar a janela esconde o app na bandeja e os jogos continuam rodando. O menu da bandeja tem mutar tudo, eco, pausar, recarregar e sair.
 - **Economia de CPU**:
   - *Eco*: limita a CPU do painel (de 2× a 20× mais lento, ajustável).

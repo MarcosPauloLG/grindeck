@@ -319,6 +319,12 @@ select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1
   padding: 6px;
   min-height: 0;
 }
+/* Mais contas do que cabem: rola para baixo. */
+.grid.rola { overflow-y: auto; scrollbar-gutter: stable; }
+.grid.rola::-webkit-scrollbar { width: 10px; }
+.grid.rola::-webkit-scrollbar-track { background: transparent; }
+.grid.rola::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+.grid.rola::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
 
 .panel {
   position: relative;
@@ -383,6 +389,8 @@ select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1
 .panel[data-cpu="eco"] .cpu-btn { color: var(--eco) !important; }
 .panel[data-cpu="frozen"] .cpu-btn { color: var(--frozen) !important; }
 .panel[data-auto-eco="1"] .cpu-btn::after { content: " auto"; font-weight: 400; color: var(--eco); }
+.cpu-btn.resumo { color: var(--text) !important; min-width: 84px !important; }
+.cpu-btn.resumo::after { content: none !important; }
 
 .panel.loading [data-act="reload"] svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -524,8 +532,6 @@ dialog p { margin: 0 0 12px; color: var(--muted); }
 .gs-grid div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); min-width: 0; }
 .gs-grid span { display: block; font-size: 11px; color: var(--muted); }
 .gs-grid b { display: block; margin-top: 4px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gs-back { position: absolute; right: 10px; bottom: 10px; z-index: 6; display: none; }
-.panel.gs-game .gs-back { display: inline-flex; }
 
 /* Compra automática (PokeIdle) */
 .restock-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
