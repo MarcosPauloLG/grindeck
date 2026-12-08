@@ -154,7 +154,8 @@ function limiteDoJogo(gameId) {
   return false;
 }
 
-function createAccount(gameId, name, color) {
+// startUrl: página só para abrir agora (ex.: link de indicação); o início da conta continua g.url.
+function createAccount(gameId, name, color, startUrl) {
   const g = gameById(gameId);
   if (!g) return null;
   if (!limiteDoJogo(gameId)) return null;
@@ -163,7 +164,7 @@ function createAccount(gameId, name, color) {
     id,
     gameId,
     name: name || nextAccountName(gameId),
-    url: g.url,
+    url: startUrl || g.url,
     color: color || COLORS[accountsOf(gameId).length % COLORS.length],
     partition: `persist:painel-${id}`,
     muted: false,
@@ -173,6 +174,7 @@ function createAccount(gameId, name, color) {
   };
   cfg.panels.push(p);
   createView(p);
+  p.url = g.url;
   return p;
 }
 

@@ -40,10 +40,6 @@
     </div>
 
     <div class="side-bottom">
-      <div class="doar">
-        <p class="doar-txt">💜 Gostou do MultiIdle? Se quiser ajudar a manter o projeto, qualquer doação pelo <b>PIX</b> é bem-vinda!</p>
-        <img class="doar-qr" src="doar-pix.jpg" alt="QR code PIX para doação" draggable="false">
-      </div>
       <button id="btn-add-game" class="btn wide" title="Cadastrar um jogo uma vez só (nome e endereço)">+ Adicionar jogo</button>
       <button id="btn-add" class="btn wide primary" title="Adicionar conta (Ctrl+N)">+ Adicionar conta</button>
     </div>
@@ -339,6 +335,8 @@
         <button type="button" class="cfg-tab" data-sec="atualizacoes"><span>🔄</span>Atualizações</button>
         <button type="button" class="cfg-tab" data-sec="dados"><span>💾</span>Seus dados</button>
         <button type="button" class="cfg-tab" data-sec="extensoes"><span>🧩</span>Extensões</button>
+        <button type="button" class="cfg-tab" data-sec="indique"><span>🎁</span>Criar conta</button>
+        <button type="button" class="cfg-tab" data-sec="apoiar"><span>💜</span>Apoiar</button>
         <button type="button" class="cfg-tab" data-sec="sobre"><span>ℹ️</span>Sobre</button>
       </aside>
 
@@ -436,11 +434,33 @@
           </div>
         </section>
 
+        <section class="cfg-sec" data-sec="indique">
+          <header><h2>Ainda não tem conta?</h2><p>Crie pelo link do criador do MultiIdle e ajude o projeto.</p></header>
+          <div class="cfg-grupo">
+            <p class="cfg-texto">Se você ainda não joga algum destes jogos, crie a sua conta pelo <b>link de indicação</b> do criador do MultiIdle. Não custa nada para você e ajuda a manter o app grátis. 💜<br><span class="muted">Já tem conta? Não precisa fazer nada: é só entrar normalmente.</span></p>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Links de indicação</div>
+            <div class="ref-lista" id="ref-lista"></div>
+            <small class="muted">"Criar conta" abre uma conta nova do jogo aqui no MultiIdle, já na página do link. "Copiar" é para abrir no navegador ou mandar para um amigo.</small>
+          </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="apoiar">
+          <header><h2>Apoiar o MultiIdle</h2><p>Totalmente opcional: o app é e continua grátis.</p></header>
+          <div class="cfg-grupo">
+            <div class="doar">
+              <img class="doar-qr" src="doar-pix.jpg" alt="QR code PIX para doação" draggable="false">
+              <p class="doar-txt">💜 Gostou do MultiIdle? Se quiser ajudar a manter o projeto, qualquer doação pelo <b>PIX</b> é bem-vinda! É só ler o QR code com o app do seu banco.<br><span class="muted">A doação não libera nada a mais: todo mundo tem o app completo.</span></p>
+            </div>
+          </div>
+        </section>
+
         <section class="cfg-sec" data-sec="sobre">
           <header><h2>Sobre o MultiIdle</h2><p>Projeto independente da comunidade, grátis e de código aberto.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">100% grátis</div>
-            <p class="cfg-texto">Sem assinatura, sem versão paga, sem anúncio e sem nada bloqueado. A doação pelo PIX é opcional e não libera nada a mais.</p>
+            <p class="cfg-texto">Sem assinatura, sem versão paga, sem anúncio e sem nada bloqueado. A doação pelo PIX (aba <b>Apoiar</b>) é opcional e não libera nada a mais.</p>
           </div>
           <div class="cfg-grupo">
             <div class="cfg-rot">Aviso importante</div>
@@ -500,6 +520,7 @@
   <script src="objpainel.js"></script>
   <script src="inicio.js"></script>
   <script src="consumo.js"></script>
+  <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
 </body>
 </html>
