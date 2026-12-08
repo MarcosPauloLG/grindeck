@@ -267,6 +267,12 @@ function renderSidebar() {
   const livesBtn = $('#btn-lives');
   livesBtn.hidden = !sel;
   if (sel) livesBtn.innerHTML = `ICONS_LIVE<span>Lives</span>`.replace('ICONS_LIVE', ICONS.live);
+  const huntBtn = $('#btn-hunt');
+  huntBtn.hidden = !(sel && typeof huntKind === 'function' && huntKind(sel));
+  if (!huntBtn.hidden) huntBtn.innerHTML = '<span class="hunt-ico">🎯</span><span>Caçadas</span>';
+  const rmtBtn = $('#btn-rmt');
+  rmtBtn.hidden = !(sel && typeof huntKind === 'function' && huntKind(sel) === 'pokemoon');
+  if (!rmtBtn.hidden) rmtBtn.innerHTML = '<span class="hunt-ico">💰</span><span>RMT</span>';
 }
 
 function accountsBlock(g) {
@@ -300,6 +306,10 @@ function accountsBlock(g) {
 // Votar: abre o link de votação do jogo numa janela com o login da conta
 // ---------------------------------------------------------------------------
 
+// Nome do navegador usado na votação (Brave, ou Chrome/Edge se não tiver).
+let voteBrowser = null;
+api.voteBrowserName().then((n) => { voteBrowser = n; }).catch(() => {});
+
 function openVote(anchor) {
   const g = gameById(cfg.selectedGame);
   if (!g) return;
@@ -310,10 +320,24 @@ function openVote(anchor) {
   }
   const accounts = accountsOf(g.id);
   const open = (p) => api.openWindow(g.voteUrl, p ? p.partition : null);
-  if (accounts.length <= 1) { open(accounts[0]); return; }
+  // O Google não deixa entrar dentro de apps: vota no Brave (ou Chrome/Edge)
+  // com um perfil só daquela conta, onde o login do Google fica guardado.
+  const nav = voteBrowser || 'navegador';
+  const brave = async (p) => {
+    const r = await api.voteOpenBrowser(g.voteUrl, p ? p.name : 'votacao', p ? p.id : null).catch(() => null);
+    if (r && r.ok) toast(`Votação aberta no ${r.browser}${p ? ` com o perfil de ${p.name}` : ''}. Na 1ª vez, entre com o Google; depois fica logado.`);
+    else toast(`Não consegui abrir: ${(r && r.why) || 'erro'}.`);
+  };
+  const inApp = accounts.length
+    ? accounts.map((p) => ({ label: `Votar com ${p.name} (dentro do app)`, run: () => open(p) }))
+    : [{ label: 'Votar dentro do app', run: () => open(null) }];
   openMenu(anchor, [
-    ...accounts.map((p) => ({ label: `Votar com ${p.name}`, run: () => open(p) })),
-    { label: 'Votar com todas (uma janela por conta)', run: () => accounts.forEach(open) },
+    ...(accounts.length
+      ? accounts.map((p) => ({ label: `Votar com ${p.name} (${nav})`, run: () => brave(p) }))
+      : [{ label: `Votar no ${nav}`, run: () => brave(null) }]),
+    ...(accounts.length > 1 ? [{ label: `Votar com todas (${nav}, uma janela por conta)`, run: () => accounts.forEach((p, i) => setTimeout(() => brave(p), i * 700)) }] : []),
+    '-',
+    ...inApp,
     '-',
     { label: 'Mudar o link de votação…', run: () => openGameDialog(g, 'voteUrl') },
   ]);
@@ -987,6 +1011,8 @@ function openPanelMenu(v, anchor) {
     { label: 'Renomear ou mudar a cor…', run: () => openPanelDialog(v.p) },
     { label: 'Abrir outra conta deste jogo', run: () => quickAdd(v.p.gameId) },
     { label: 'Mostrar lives desta conta', run: () => showLivesFor(v.p.id) },
+    ...((gameKind(v.p) === 'pokemoon' || gameKind(v.p) === 'pokeafk') ? [{ label: 'Caçadas boas para o meu nível…', run: () => openHunts(v.p.gameId, v.p.id) }] : []),
+    ...(gameKind(v.p) === 'pokemoon' ? [{ label: '💰 Dinheiro real (RMT) das contas…', run: () => openRmt() }] : []),
     ...(gameKind(v.p) === 'pokeidle' ? [{ label: `Compra automática (Pokébola, Potion, Revive)…${v.p.restock && v.p.restock.on ? '  ✓' : ''}`, run: () => openRestock(v) }] : []),
     { label: 'Abrir ferramentas do desenvolvedor (F12)', run: () => api.openDevTools(v.wcId) },
     '-',
@@ -1100,12 +1126,43 @@ function openSettings() {
     if (!d) return;
     $('#data-path').textContent = d.dir;
     $('#data-hint').textContent = d.portable
-      ? 'Tudo fica nesta pasta. Para levar a outro PC: feche o MultiIdle (bandeja > Sair), copie a pasta "dados" e cole por cima da pasta "dados" do MultiIdle no outro PC. Ao abrir, tudo estará configurado e logado. Atenção: essa pasta dá acesso às suas contas; trate-a como uma senha.'
-      : 'Os dados ficam nesta pasta deste PC.';
+      ? 'Tudo fica nesta pasta. Para levar a outro PC: clique em Exportar dados, leve a pasta salva e, no outro PC, clique em Importar dados e depois em Reiniciar. Atenção: essa pasta dá acesso às suas contas; trate-a como uma senha.'
+      : 'Os dados ficam nesta pasta deste PC. Use Exportar/Importar para levar a outro PC.';
   });
 }
 
 $('#btn-open-data').addEventListener('click', () => api.openDataFolder());
+
+// Exportar / importar a pasta dados.
+function dataMsg(text, bad) {
+  const m = $('#data-io-msg');
+  m.hidden = !text;
+  m.textContent = text || '';
+  m.classList.toggle('bad', !!bad);
+}
+async function dataBusy(btn, label, fn) {
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = label;
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = old; }
+}
+$('#btn-export-data').addEventListener('click', async (e) => {
+  dataMsg('');
+  const r = await dataBusy(e.currentTarget, 'Exportando…', () => api.dataExport());
+  if (!r || r.canceled) return;
+  if (!r.ok) { dataMsg(`Não deu para exportar: ${r.why}`, true); return; }
+  dataMsg(`Pronto! Cópia salva em ${r.dir}${r.failed.filter((f) => !/cookies/i.test(f)).length ? ` (${r.failed.filter((f) => !/cookies/i.test(f)).length} arquivo(s) em uso ficaram de fora)` : ''}. Leve essa pasta e use "Importar dados" no outro MultiIdle. Ela dá acesso às suas contas: trate como uma senha.`);
+});
+$('#btn-import-data').addEventListener('click', async (e) => {
+  dataMsg('');
+  $('#btn-data-restart').hidden = true;
+  const r = await dataBusy(e.currentTarget, 'Importando…', () => api.dataImport());
+  if (!r || r.canceled) return;
+  if (!r.ok) { dataMsg(`Não deu para importar: ${r.why}.`, true); return; }
+  dataMsg(`Pasta pronta (${r.panels} conta(s)). Clique em Reiniciar para o MultiIdle abrir com ela. A pasta atual fica guardada como backup ("dados-antes-importar").`);
+  $('#btn-data-restart').hidden = false;
+});
+$('#btn-data-restart').addEventListener('click', () => api.relaunch());
 
 $('#form-settings').ecoRate.addEventListener('input', (e) => {
   $('#eco-rate-label').textContent = `${e.target.value}×`;
@@ -1308,6 +1365,10 @@ async function init() {
   pollMetrics();
   startLives();
   initRestock();
+  initHunts();
+  initRmt();
+  $('#btn-hunt').addEventListener('click', () => openHunts(cfg.selectedGame));
+  $('#btn-rmt').addEventListener('click', () => openRmt());
   initExtensionsUi();
 }
 

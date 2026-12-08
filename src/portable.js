@@ -18,12 +18,13 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const dataio = require('./dataio');
 
 const STATE_FILE = 'portatil.json';
 const LOGINS_FILE = 'logins.json';
 const EXTRA_PARTITIONS = ['persist:votacao'];
 
-const st = { portable: false, dir: null, newMachine: false, machine: null, imported: 0, exportTimer: null };
+const st = { justImported: false, portable: false, dir: null, newMachine: false, machine: null, imported: 0, exportTimer: null };
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
@@ -69,12 +70,17 @@ function setup(app) {
   }
   const dir = app.getPath('userData');
   st.dir = dir;
+  // Pasta importada nas Configurações: entra no lugar da atual agora, antes de qualquer uso.
+  st.justImported = dataio.applyPending(dir);
   st.portable = !!process.env.MULTIIDLE_PORTABLE || (app.isPackaged && dir === path.join(path.dirname(process.execPath), 'dados'));
-  if (!st.portable) return st;
+  if (!st.portable && !st.justImported) return st;
 
   st.machine = machineId(app);
   const saved = readJson(path.join(dir, STATE_FILE));
   st.newMachine = !!(saved && saved.machine && saved.machine !== st.machine);
+  // Pasta recém-importada: o arquivo de cookies fica preso pelo Windows ao exportar
+  // e não vai junto; os logins vêm do logins.json (no mesmo PC ou em outro).
+  if (st.justImported && fs.existsSync(path.join(dir, LOGINS_FILE))) st.newMachine = true;
   if (st.newMachine) {
     // Chave e cookies criptografados do outro PC: sem uso aqui.
     removeIfExists(path.join(dir, 'Local State'));
@@ -110,15 +116,22 @@ async function importLogins(session) {
   return n;
 }
 
-async function exportLogins(session, partitions) {
-  if (!st.portable) return;
+async function collectLogins(session, partitions) {
   const out = { savedAt: new Date().toISOString(), partitions: {} };
   for (const part of [...new Set([...partitions, ...EXTRA_PARTITIONS])]) {
     try {
-      const cookies = await session.fromPartition(part).cookies.get({});
+      const ses = session.fromPartition(part);
+      await ses.cookies.flushStore().catch(() => {});
+      const cookies = await ses.cookies.get({});
       if (cookies.length) out.partitions[part] = cookies;
     } catch { /* partição sem sessão */ }
   }
+  return out;
+}
+
+async function exportLogins(session, partitions) {
+  if (!st.portable) return;
+  const out = await collectLogins(session, partitions);
   // Proteção: uma cópia vazia nunca substitui uma cópia com logins.
   const total = Object.values(out.partitions).reduce((n, a) => n + a.length, 0);
   const old = readJson(path.join(st.dir, LOGINS_FILE));
@@ -131,11 +144,14 @@ async function exportLogins(session, partitions) {
 // Depois do app pronto e antes de abrir os painéis: restaura os logins se
 // mudou de PC e passa a guardar a cópia dos logins de tempos em tempos.
 async function afterReady(session, getPartitions) {
-  if (!st.portable) return st;
+  if (!st.portable) {
+    if (st.newMachine) st.imported = await importLogins(session);
+    return st;
+  }
   if (st.newMachine) st.imported = await importLogins(session);
   await exportLogins(session, getPartitions()).catch(() => {});
   st.exportTimer = setInterval(() => exportLogins(session, getPartitions()).catch(() => {}), 2 * 60 * 1000);
   return st;
 }
 
-module.exports = { setup, afterReady, exportLogins, state: st };
+module.exports = { setup, afterReady, exportLogins, collectLogins, machineId, state: st };

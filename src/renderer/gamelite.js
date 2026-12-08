@@ -157,6 +157,7 @@ function summaryEl(v) {
       <div><span>Ouro</span><b data-k="gold">—</b></div>
       <div><span>Shinies</span><b data-k="shinies">—</b></div>
       <div><span>Saldo por hora</span><b data-k="goldHour">—</b></div>
+      <div class="gs-rmt"><span>Dinheiro real (RMT)</span><b data-k="rmt">—</b></div>
     </div>
     <small class="gs-foot">Modo leve: o jogo continua caçando sem desenhar a tela.</small>`;
   $('[data-gs="show"]', box).addEventListener('click', () => { v.showGame = true; renderMoon(v); });
@@ -195,6 +196,7 @@ function paintSummary(box, d) {
     gold: short(d.gold),
     shinies: fmt(d.shinies),
     goldHour: d.goldHour != null ? `${short(d.goldHour)}/h` : '—',
+    rmt: typeof rmtHora === 'function' && rmtHora(d.goldHour) != null ? `${brl(rmtHora(d.goldHour))}/h` : '—',
   };
   for (const [k, t] of Object.entries(val)) $(`[data-k="${k}"]`, box).textContent = t;
 }

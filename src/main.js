@@ -41,6 +41,9 @@ const DEFAULT_CONFIG = {
 const portable = require('./portable');
 const lite = require('./lite');
 const extensions = require('./extensions');
+const votelogin = require('./votelogin');
+const huntdata = require('./huntdata');
+const dataio = require('./dataio');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -534,7 +537,32 @@ function registerIpc() {
     return shell.openPath(app.getPath('userData'));
   });
 
+  // Exportar: copia a pasta "dados" (sem caches) + cópia dos logins para onde escolher.
+  ipcMain.handle('app:data-export', async (e) => {
+    if (!fromMainWindow(e)) return null;
+    const dia = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
+    const pick = await dialog.showSaveDialog(win, { title: 'Salvar os dados do MultiIdle', buttonLabel: 'Salvar', defaultPath: path.join(app.getPath('desktop'), `MultiIdle dados ${dia}`) });
+    if (pick.canceled || !pick.filePath) return { ok: false, canceled: true };
+    try {
+      saveConfigNow();
+      const parts = (config.panels || []).map((p) => p.partition).filter(isPanelPartition);
+      const logins = await portable.collectLogins(session, parts);
+      const r = await dataio.exportTo(app.getPath('userData'), pick.filePath, logins, portable.machineId(app));
+      shell.showItemInFolder(path.join(r.dir, 'dados'));
+      return { ok: true, ...r };
+    } catch (err) { return { ok: false, why: err.message }; }
+  });
+
+  // Importar: escolhe uma pasta "dados"; ela entra no lugar da atual ao reiniciar.
+  ipcMain.handle('app:data-import', async (e) => {
+    if (!fromMainWindow(e)) return null;
+    const pick = await dialog.showOpenDialog(win, { title: 'Escolha a pasta dados para importar', buttonLabel: 'Importar esta pasta', properties: ['openDirectory'] });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
+    try { return await dataio.stageImport(app.getPath('userData'), pick.filePaths[0]); } catch (err) { return { ok: false, why: err.message }; }
+  });
+
   ipcMain.handle('app:hide', (e) => { if (fromMainWindow(e)) hideWindow(); });
+
 
   // ---------- Lives: quem está no ar e registro de resgates ----------
 
@@ -607,6 +635,25 @@ function registerIpc() {
       const lines = fs.readFileSync(livesLogPath, 'utf8').trim().split('\n');
       return lines.slice(-400).reverse().join('\n');
     } catch { return ''; }
+  });
+
+  // Caçadas: dados públicos do Pokemoon/PokeAFK (ver src/huntdata.js).
+  ipcMain.handle('hunt:data', async (e, { game, force, partition }) => {
+    if (!fromMainWindow(e)) return { ok: false, why: 'origem inválida' };
+    const ses = isPanelPartition(partition) ? session.fromPartition(partition) : null;
+    try { return { ok: true, data: await huntdata.load(String(game), !!force, ses) }; } catch (err) { return { ok: false, why: err.message }; }
+  });
+
+  // Votação no Brave (ou Chrome/Edge) com um perfil por conta: lá o login
+  // com Google funciona e fica guardado.
+  ipcMain.handle('vote:browser-name', (e) => {
+    if (!fromMainWindow(e)) return null;
+    const b = votelogin.findBrowser();
+    return b ? b.name : null;
+  });
+  ipcMain.handle('vote:open-browser', (e, { url, name, legacy }) => {
+    if (!fromMainWindow(e)) return { ok: false, why: 'origem inválida' };
+    return votelogin.open(app.getPath('userData'), name, url, legacy);
   });
 
   // Janela avulsa (ex.: site de votação) usando o login de uma conta.

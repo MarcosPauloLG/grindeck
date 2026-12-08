@@ -41,6 +41,8 @@
       <div id="view-title" class="view-title"></div>
       <button id="btn-vote" class="btn vote" title="Abrir a votação deste jogo" hidden></button>
       <button id="btn-lives" class="btn lives" title="Lives da Twitch e da Kick deste jogo" hidden></button>
+      <button id="btn-hunt" class="btn hunt" title="Melhores caçadas para o seu nível" hidden></button>
+      <button id="btn-rmt" class="btn hunt" title="Quanto de dinheiro real as contas do Pokemoon fazem por hora" hidden></button>
       <div class="sep"></div>
       <label class="field-inline">Layout
         <select id="layout-select"></select>
@@ -152,6 +154,35 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-hunt" class="wide hunt">
+    <div class="hunt-top">
+      <div>
+        <div class="hunt-kicker" id="hunt-base"></div>
+        <h2 id="hunt-title">Caçadas</h2>
+      </div>
+      <span class="spacer"></span>
+      <label class="hunt-acc">Conta <select id="hunt-account"></select></label>
+      <button type="button" class="btn" id="hunt-reload" title="Baixar de novo os dados do jogo e reler a conta">↻ Atualizar</button>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <p class="hint" id="hunt-status"></p>
+    <nav class="hunt-tabs" id="hunt-tabs"></nav>
+    <div id="hunt-body"></div>
+  </dialog>
+
+  <dialog id="dlg-rmt" class="wide">
+    <div class="hunt-top">
+      <div>
+        <div class="hunt-kicker">Pokemoon · atualiza a cada 5 s</div>
+        <h2>💰 Dinheiro real (RMT)</h2>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <p class="hint rmt-taxa">Saldo por hora × <label>R$ <input id="rmt-rate" inputmode="decimal" size="7"></label> por <select id="rmt-per"><option value="1">1 de ouro</option><option value="1000">1 mil de ouro</option><option value="1000000">1 milhão de ouro</option></select></p>
+    <div id="rmt-body"></div>
+  </dialog>
+
   <dialog id="dlg-restock" class="wide">
     <form method="dialog" id="form-restock">
       <h2 id="restock-title">Compra automática</h2>
@@ -253,6 +284,12 @@
       <h3>Seus dados (contas e logins)</h3>
       <p class="data-hint" id="data-hint"></p>
       <p class="data-path"><code id="data-path"></code> <button type="button" class="btn" id="btn-open-data">Abrir pasta dados</button></p>
+      <div class="data-io">
+        <button type="button" class="btn" id="btn-export-data" title="Salva uma cópia da pasta dados (com os logins) onde você escolher">⬆ Exportar dados</button>
+        <button type="button" class="btn" id="btn-import-data" title="Escolha uma pasta dados para usar no lugar desta">⬇ Importar dados</button>
+      </div>
+      <p class="data-io-msg" id="data-io-msg" hidden></p>
+      <button type="button" class="btn primary data-restart" id="btn-data-restart" hidden>↻ Reiniciar</button>
 
       <h3>Extensões do Chrome</h3>
       <p class="data-hint">Valem para todas as contas. Funcionam as que mexem na página do jogo (ex.: "/hunt for PokeIdle"); janelinhas de botão da barra não aparecem. Depois de instalar, recarregue os jogos.</p>
@@ -290,6 +327,8 @@
   <script src="bonusbank.js"></script>
   <script src="gamelite.js"></script>
   <script src="restock.js"></script>
+  <script src="hunts.js"></script>
+  <script src="rmt.js"></script>
   <script src="extensions-ui.js"></script>
 </body>
 </html>
