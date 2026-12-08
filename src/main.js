@@ -484,6 +484,10 @@ function registerIpc() {
   }));
   ipcMain.handle('ext:remove', (e, key) => extDo(e, () => extensions.remove(String(key))));
   ipcMain.handle('ext:toggle', (e, key, on) => extDo(e, () => extensions.setOn(String(key), !!on, panelParts())));
+  ipcMain.handle('ext:toggle-conta', (e, key, partition, on) => extDo(e, async () => {
+    if (!panelParts().includes(partition)) throw new Error('conta não encontrada');
+    await extensions.setOnFor(String(key), partition, !!on);
+  }));
 
   ipcMain.on('config:save', (e, data) => {
     if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
@@ -508,6 +512,36 @@ function registerIpc() {
     const wc = guestById(wcId);
     if (!wc) return { ok: false, error: 'Painel não encontrado' };
     return setCpuMode(wc, ['eco', 'frozen'].includes(mode) ? mode : 'normal', rate);
+  });
+
+  // Contas que saíram da lista mas ainda têm o login guardado na pasta (removidas antes
+  // de existir "Contas salvas"). Diz de que site é cada uma pelo armazenamento local.
+  ipcMain.handle('panel:orphans', async (e, { known, hosts }) => {
+    if (!fromMainWindow(e) || !Array.isArray(known) || !Array.isArray(hosts)) return [];
+    const dir = path.join(app.getPath('userData'), 'Partitions');
+    const out = [];
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { return []; }
+    for (const name of names) {
+      const partition = 'persist:' + name;
+      if (!isPanelPartition(partition) || known.includes(partition)) continue;
+      const base = path.join(dir, name);
+      if (!fs.existsSync(path.join(base, 'Network', 'Cookies'))) continue;
+      let text = '';
+      try {
+        const ls = path.join(base, 'Local Storage', 'leveldb');
+        for (const f of fs.readdirSync(ls)) {
+          if (!/\.(log|ldb)$/.test(f)) continue;
+          try { text += fs.readFileSync(path.join(ls, f), 'latin1'); } catch { /* arquivo em uso */ }
+        }
+      } catch { /* sem armazenamento */ }
+      const host = hosts.find((h) => typeof h === 'string' && h && text.includes('_https://' + h));
+      if (!host) continue;
+      let mtime = 0;
+      try { mtime = fs.statSync(base).mtimeMs; } catch { /* ignora */ }
+      out.push({ partition, host, mtime });
+    }
+    return out;
   });
 
   ipcMain.handle('panel:clear-data', async (e, partition) => {
@@ -544,7 +578,7 @@ function registerIpc() {
       memMB: acc.memMB + (m.memory.workingSetSize || 0) / 1024,
     }), { cpu: 0, memMB: 0 });
     total.memMB = Math.round(total.memMB);
-    return { total, byWc, sys: { free: os.freemem(), total: os.totalmem() } };
+    return { total, byWc, sys: { free: os.freemem(), total: os.totalmem(), cores: os.cpus().length } };
   });
 
   ipcMain.handle('app:relaunch', (e) => {
@@ -774,7 +808,7 @@ if (!app.requestSingleInstanceLock()) {
     // Alguns sites bloqueiam o "Electron" no user agent; apresenta-se como Chrome.
     app.userAgentFallback = app.userAgentFallback
       .replace(/\sElectron\/\S+/i, '')
-      .replace(/\smultiidle\/\S+/i, '');
+      .replace(/\smultiidle[\w-]*\/\S+/i, ''); // também "MultiIdleExperimental/…"
 
     appIcon = makeIcon(64);
     // Modo portátil: restaura os logins se a pasta veio de outro PC (antes de abrir os painéis).

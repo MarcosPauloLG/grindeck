@@ -231,7 +231,12 @@ function kickWatcher(key, partition, channel) {
     clearSocket();
   };
   w.refresh = points;
-  w.rewards = async () => [];
+  // Prêmios do canal (lista pública da Kick): preço e se está pausado, sem abrir página.
+  w.rewards = async () => {
+    const r = await getJson(ses, `https://kick.com/api/v2/channels/${channel}/rewards`, { headers: { Accept: 'application/json', Referer: `https://kick.com/${channel}` } });
+    const list = (r.body && Array.isArray(r.body.data)) ? r.body.data : [];
+    return list.map((x) => ({ name: x.title, cost: x.cost, ok: !!x.is_enabled && !x.is_paused && !x.is_user_input_required }));
+  };
   return w;
 }
 

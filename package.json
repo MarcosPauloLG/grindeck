@@ -1,7 +1,7 @@
 {
   "name": "multiidle",
-  "productName": "MultiIdle",
-  "version": "0.5.8",
+  "productName": "MultiIdle Experimental",
+  "version": "0.6.0-exp.7",
   "description": "VÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡rias contas de jogos idle em painÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©is, cada uma com login separado.",
   "main": "src/main.js",
   "author": "MultiIdle",
@@ -12,8 +12,8 @@
     "portatil": "node scripts/portatil.js"
   },
   "build": {
-    "appId": "com.multiidle.app",
-    "productName": "MultiIdle",
+    "appId": "com.multiidle.experimental",
+    "productName": "MultiIdle Experimental",
     "files": [
       "src/**/*",
       "package.json"
@@ -25,18 +25,10 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "MultiIdle",
+      "shortcutName": "MultiIdle Experimental",
       "include": "build/installer.nsh",
-      "artifactName": "Instalar-MultiIdle-${version}.${ext}"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "MarcosPauloLG",
-        "repo": "multiidle",
-        "releaseType": "release"
-      }
-    ]
+      "artifactName": "Instalar-MultiIdle-Experimental-${version}.${ext}"
+    }
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -44,5 +36,6 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
-  }
+  },
+  "experimental": true
 }

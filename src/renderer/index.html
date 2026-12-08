@@ -9,11 +9,19 @@
 <body>
   <aside id="sidebar" class="sidebar">
     <div class="side-top">
-      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">MultiIdle</span></div>
+      <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-name">MultiIdle <em class="exp-tag" title="Versão experimental: para testar antes de ir para o MultiIdle normal">EXPERIMENTAL</em></span></div>
       <button id="btn-collapse" class="collapse" title="Recolher a barra lateral"></button>
     </div>
 
     <div class="side-scroll">
+      <button id="game-home" class="game-row all home" title="Início: resumo de todas as contas, lives e monitor">
+        <span class="game-icon all-icon home-icon">⌂</span>
+        <span class="game-name">Início</span>
+      </button>
+      <button id="game-ext" class="game-row all home" title="Extensões: ligar e desligar por conta, catálogo">
+        <span class="game-icon all-icon home-icon">🧩</span>
+        <span class="game-name">Extensões</span>
+      </button>
       <button id="game-all" class="game-row all" title="Ver todas as contas">
         <span class="game-icon all-icon"></span>
         <span class="game-name">Todas as contas</span>
@@ -45,6 +53,7 @@
       <div id="view-title" class="view-title"></div>
       <button id="btn-vote" class="btn vote" title="Abrir a votação deste jogo" hidden></button>
       <button id="btn-lives" class="btn lives" title="Lives da Twitch e da Kick deste jogo" hidden></button>
+      <button id="btn-eco" class="btn eco" hidden></button>
       <button id="btn-hunt" class="btn hunt" title="Melhores caçadas para o seu nível" hidden></button>
       <button id="btn-rmt" class="btn hunt" title="Quanto de dinheiro real as contas do Pokemoon fazem por hora" hidden></button>
       <div class="sep"></div>
@@ -65,6 +74,7 @@
         <button id="page-next" class="btn icon" title="Próxima página"></button>
       </div>
       <div class="spacer"></div>
+      <button id="btn-obj" class="btn obj" title="Mostrar ou esconder a aba de objetivos deste jogo">📋</button>
       <button id="btn-avisos" class="btn avisos" title="Avisos"></button>
       <button id="btn-update" class="btn update" hidden></button>
       <span id="metrics-total" class="metrics" title="Uso total do MultiIdle"></span>
@@ -74,7 +84,11 @@
       <button id="btn-tray" class="btn icon" title="Esconder na bandeja"></button>
     </header>
 
-    <main id="grid" class="grid"></main>
+    <section id="inicio" class="inicio" hidden></section>
+    <div class="area-jogos">
+      <main id="grid" class="grid"></main>
+      <aside id="obj-painel" class="obj-painel" hidden></aside>
+    </div>
 
     <div id="empty" class="empty" hidden>
       <div class="empty-card">
@@ -250,6 +264,10 @@
         <div id="color-row" class="color-row"></div>
       </div>
       <p class="hint" id="dlg-panel-hint">O painel abre com uma sessão nova e vazia: faça o login da conta dentro dele.</p>
+      <div id="salvas" class="salvas" hidden>
+        <div class="salvas-tit">Contas salvas <span class="muted">(removidas, com o login guardado)</span></div>
+        <div id="salvas-lista"></div>
+      </div>
       <div class="actions">
         <button type="button" class="btn" data-close>Cancelar</button>
         <button type="submit" class="btn primary" id="dlg-panel-ok">Adicionar</button>
@@ -378,6 +396,7 @@
 
   <script src="app.js"></script>
   <script src="lives.js"></script>
+  <script src="eco.js"></script>
   <script src="bonusbank.js"></script>
   <script src="gamelite.js"></script>
   <script src="restock.js"></script>
@@ -385,6 +404,10 @@
   <script src="rmt.js"></script>
   <script src="avisos.js"></script>
   <script src="novidades.js"></script>
+  <script src="objetivos.js"></script>
+  <script src="extpage.js"></script>
+  <script src="objpainel.js"></script>
+  <script src="inicio.js"></script>
   <script src="extensions-ui.js"></script>
 </body>
 </html>

@@ -21,6 +21,8 @@ function init(send) {
   notify = send;
   // Só na versão instalada (ou quando um teste aponta para um servidor de teste).
   if (!app.isPackaged && !process.env.MULTIIDLE_UPDATE_TEST) return;
+  // Versão experimental: instala do lado da normal e nunca se atualiza sozinha.
+  if (require('../package.json').experimental) return;
   try {
     ({ autoUpdater: updater } = require('electron-updater'));
   } catch (err) {

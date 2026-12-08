@@ -56,7 +56,7 @@ async function loadInto(partition) {
   const done = loaded.get(partition) || new Map();
   loaded.set(partition, done);
   for (const x of list()) {
-    if (!x.on || done.has(x.key)) continue;
+    if (!x.on || done.has(x.key) || (x.off || []).includes(partition)) continue;
     try {
       const e = await extApi(ses).loadExtension(dirOf(x), { allowFileAccess: false });
       done.set(x.key, e.id);
@@ -169,6 +169,23 @@ async function setOn(key, on, partitions) {
   else await loadAll(partitions);
 }
 
-const view = () => list().map(({ key, name, version, on, from, error }) => ({ key, name, version, on, from, error: error || '' }));
+// Liga/desliga numa conta só (as outras continuam como estão).
+async function setOnFor(key, partition, on) {
+  const x = list().find((e) => e.key === key);
+  if (!x) return;
+  const off = new Set(x.off || []);
+  if (on) off.delete(partition); else off.add(partition);
+  x.off = [...off];
+  saveSoon();
+  if (on) { await loadInto(partition); return; }
+  const done = loaded.get(partition);
+  const id = done && done.get(key);
+  if (id) {
+    try { extApi(sessionFor(partition)).removeExtension(id); } catch { /* já saiu */ }
+    done.delete(key);
+  }
+}
 
-module.exports = { init, loadInto, loadAll, addFolder, addFromStore, remove, setOn, view };
+const view = () => list().map(({ key, name, version, on, from, error, off }) => ({ key, name, version, on, from, error: error || '', off: off || [] }));
+
+module.exports = { init, loadInto, loadAll, addFolder, addFromStore, remove, setOn, setOnFor, view };
