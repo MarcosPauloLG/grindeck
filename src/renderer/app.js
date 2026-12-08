@@ -31,8 +31,8 @@ const ICONS = {
 const DEFAULT_GAMES = [
   { id: 'pokeafk', name: 'PokeAFK', url: 'https://pokeafk.io/', color: '#10b981', voteUrl: 'https://topidle.com/jogo/pokeafk-445391' },
   { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/app', color: '#ef4444', voteUrl: 'https://topidle.com/jogo/pokeidle-io-5f9969' },
-  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/', color: '#8b5cf6', voteUrl: 'https://topidle.com/jogo/idle-pokemoon-43659f' },
-  { id: 'tibidle', name: 'Tibidle', url: 'https://tibidle.com/', color: '#f59e0b' },
+  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/login?aba=jogar', color: '#8b5cf6', voteUrl: 'https://topidle.com/jogo/idle-pokemoon-43659f' },
+  { id: 'tibidle', name: 'Tibidle', url: 'https://play.tibidle.com/', color: '#f59e0b' },
   { id: 'grandline', name: 'Grand Line IdleVerse', url: 'https://grandline.idleverse.online/play/', color: '#3b82f6' },
 ];
 
@@ -138,9 +138,24 @@ function nextAccountName(gameId) {
   return `Conta ${n}`;
 }
 
+// Limite de contas pela regra de cada jogo (contas a mais podem dar banimento).
+// Grand Line: termos do jogo, "no máximo duas contas" por pessoa e por IP.
+const GAME_LIMITS = { pokeafk: 4, pokeidle: 4, pokemoon: 3, tibidle: 4, grandline: 2 };
+
+function limiteDoJogo(gameId) {
+  const max = GAME_LIMITS[gameId];
+  if (!max || accountsOf(gameId).length < max) return true;
+  const g = gameById(gameId);
+  const nome = g ? g.name : 'este jogo';
+  if (typeof aviso === 'function') aviso('conta', `Na regra do ${nome} só pode ter ${max} contas. Para abrir outra, remova uma conta de ${nome}.`, true);
+  else toast(`Na regra do ${nome} só pode ter ${max} contas.`);
+  return false;
+}
+
 function createAccount(gameId, name, color) {
   const g = gameById(gameId);
   if (!g) return null;
+  if (!limiteDoJogo(gameId)) return null;
   const id = uid();
   const p = {
     id,
@@ -152,6 +167,7 @@ function createAccount(gameId, name, color) {
     muted: false,
     zoom: 1,
     cpu: 'normal',
+    lives: sanitizeLives(null),
   };
   cfg.panels.push(p);
   createView(p);
@@ -268,6 +284,7 @@ function renderSidebar() {
   const livesBtn = $('#btn-lives');
   livesBtn.hidden = !sel;
   if (sel) livesBtn.innerHTML = `ICONS_LIVE<span>Lives</span>`.replace('ICONS_LIVE', ICONS.live);
+  if (typeof ecoBotao === 'function') ecoBotao(sel);
   const huntBtn = $('#btn-hunt');
   huntBtn.hidden = !(sel && typeof huntKind === 'function' && huntKind(sel));
   if (!huntBtn.hidden) huntBtn.innerHTML = '<span class="hunt-ico">🎯</span><span>Caçadas</span>';
@@ -426,6 +443,7 @@ function createView(p) {
     v.applied = null; // a cada carregamento reaplica o modo de CPU
     applyCpu(v);
     applyGameLite(v);
+    if (typeof ecoPronto === 'function') ecoPronto(v);
   });
   wv.addEventListener('did-start-loading', () => {
     el.classList.add('loading');
@@ -858,6 +876,7 @@ function openPanelDialog(p = null, gameId = null) {
   $('#dlg-panel-hint').textContent = p
     ? 'O login salvo desta conta continua o mesmo.'
     : 'O painel abre com uma sessão nova e vazia: faça o login da conta dentro dele.';
+  renderSalvas();
   $('#dlg-panel').showModal();
   form.pname.select();
 }
@@ -865,7 +884,103 @@ function openPanelDialog(p = null, gameId = null) {
 $('#game-select').addEventListener('change', (e) => {
   const form = $('#form-panel');
   if (/^Conta \d+$/.test(form.pname.value)) form.pname.value = nextAccountName(e.target.value);
+  renderSalvas();
 });
+
+// ---------------------------------------------------------------------------
+// Contas salvas: as removidas ficam guardadas (com o login na pasta) para voltar.
+// ---------------------------------------------------------------------------
+
+// Pastas apagadas de vez: não aparecem de novo como conta salva.
+function esquecer(partition) {
+  if (!Array.isArray(cfg.apagadas)) cfg.apagadas = [];
+  if (!cfg.apagadas.includes(partition)) cfg.apagadas.push(partition);
+}
+
+function guardarRemovida(p) {
+  if (!Array.isArray(cfg.removedPanels)) cfg.removedPanels = [];
+  cfg.removedPanels = cfg.removedPanels.filter((x) => x.partition !== p.partition);
+  cfg.removedPanels.unshift({ ...JSON.parse(JSON.stringify(p)), removedAt: Date.now() });
+}
+
+function renderSalvas() {
+  const box = $('#salvas');
+  const lista = Array.isArray(cfg.removedPanels) ? cfg.removedPanels : [];
+  const gid = $('#form-panel').game.value;
+  const meus = editingId ? [] : lista.filter((x) => x.gameId === gid);
+  box.hidden = !meus.length;
+  const el = $('#salvas-lista');
+  el.textContent = '';
+  for (const s of meus) {
+    const row = document.createElement('div');
+    row.className = 'salva';
+    const quando = s.achada ? `usada em ${new Date(s.achada).toLocaleDateString('pt-BR')}` : s.removedAt ? `removida em ${new Date(s.removedAt).toLocaleDateString('pt-BR')}` : 'achada na pasta de dados';
+    row.innerHTML = '<span class="dot"></span><span class="nm"></span><span class="qd"></span><button type="button" class="btn primary small" data-voltar>Colocar de volta</button><button type="button" class="btn small" data-apagar title="Apagar o login e tirar da lista">Apagar</button>';
+    $('.dot', row).style.background = s.color || '#888';
+    $('.nm', row).textContent = s.name;
+    $('.qd', row).textContent = quando;
+    $('[data-voltar]', row).addEventListener('click', () => voltarConta(s));
+    $('[data-apagar]', row).addEventListener('click', () => apagarSalva(s));
+    el.appendChild(row);
+  }
+}
+
+function voltarConta(s) {
+  if (!gameById(s.gameId)) { toast('O jogo desta conta não está mais cadastrado.'); return; }
+  if (!limiteDoJogo(s.gameId)) return;
+  const { removedAt, achada, ...resto } = s;
+  // Passa pela mesma limpeza das contas salvas no arquivo (lives, reposição, banco de bônus).
+  const p = sanitizePanel(resto);
+  if (cfg.panels.some((x) => x.id === p.id)) p.id = uid();
+  if (achada) {
+    // Conta achada na pasta (sem a configuração antiga): nome livre e as lives iguais às
+    // das outras contas do jogo.
+    p.name = nextAccountName(p.gameId);
+    const irma = accountsOf(p.gameId).find((x) => x.lives && x.lives.on) || accountsOf(p.gameId)[0];
+    if (irma && irma.lives) p.lives = sanitizeLives({ ...irma.lives, loginFrom: '', lastRedeem: {} });
+  }
+  cfg.removedPanels = cfg.removedPanels.filter((x) => x !== s);
+  cfg.panels.push(p);
+  createView(p);
+  $('#dlg-panel').close();
+  cfg.selectedGame = p.gameId;
+  maximizedId = null;
+  currentId = p.id;
+  layout();
+  rolarPara(p.id);
+  save();
+  if (typeof refreshLives === 'function') refreshLives().catch(() => {});
+  toast(`"${p.name}" voltou com o login salvo.`);
+}
+
+async function apagarSalva(s) {
+  const r = await confirmBox({ title: `Apagar "${s.name}" de vez?`, message: 'Apaga o login e os dados desta conta. Não dá para voltar.', ok: 'Apagar', danger: true });
+  if (!r.ok) return;
+  cfg.removedPanels = cfg.removedPanels.filter((x) => x !== s);
+  esquecer(s.partition);
+  await api.clearData(s.partition);
+  save();
+  renderSalvas();
+}
+
+// Contas removidas antes de existir esta lista: se o login ainda está na pasta, entra nela.
+async function acharContasAntigas() {
+  if (!api.orphans) return;
+  if (!Array.isArray(cfg.removedPanels)) cfg.removedPanels = [];
+  const known = [...cfg.panels, ...cfg.removedPanels].map((p) => p.partition).concat(cfg.apagadas || []);
+  const hostOf = (u) => { try { return new URL(u).host; } catch { return ''; } };
+  const hosts = cfg.games.map((g) => hostOf(g.url)).filter(Boolean);
+  const achadas = await api.orphans(known, hosts).catch(() => []);
+  let mudou = false;
+  for (const o of achadas) {
+    const g = cfg.games.find((x) => hostOf(x.url) === o.host);
+    if (!g) continue;
+    const id = o.partition.replace('persist:painel-', '');
+    cfg.removedPanels.push({ id, gameId: g.id, name: 'Conta salva', achada: o.mtime || Date.now(), url: g.url, color: '#888888', partition: o.partition, muted: false, zoom: 1, cpu: 'normal' });
+    mudou = true;
+  }
+  if (mudou) save();
+}
 
 $('#form-panel').addEventListener('submit', (e) => {
   const form = e.target;
@@ -1033,13 +1148,15 @@ async function closePanel(p, clearData) {
 async function removePanel(v) {
   const r = await confirmBox({
     title: `Remover "${v.p.name}"?`,
-    message: 'O painel desta conta é fechado.',
+    message: 'O painel desta conta é fechado. Ela fica em "Contas salvas" (no "+ Adicionar conta") para colocar de volta com o mesmo login.',
     ok: 'Remover',
     danger: true,
-    checkbox: 'Apagar também o login e os dados salvos desta conta',
-    checked: true,
+    checkbox: 'Apagar de vez o login e os dados desta conta (não dá para voltar)',
+    checked: false,
   });
   if (!r.ok) return;
+  if (!r.checked) guardarRemovida(v.p);
+  else esquecer(v.p.partition);
   await closePanel(v.p, r.checked);
   layout();
   save();
@@ -1459,6 +1576,15 @@ async function init() {
     for (const d of DEFAULT_GAMES) if (!gameById(d.id)) cfg.games.push(sanitizeGame({ ...d }));
     cfg.gamesSeeded = true;
   }
+  // Links antigos do catálogo: troca pelos que já abrem o jogo logado.
+  const LINKS_ANTIGOS = { pokemoon: ['https://idlepokemoon.com.br/', 'https://idlepokemoon.com.br/play'], tibidle: ['https://tibidle.com/'] };
+  for (const d of DEFAULT_GAMES) {
+    const g = gameById(d.id);
+    const velhos = LINKS_ANTIGOS[d.id];
+    if (!g || !velhos || !velhos.includes(g.url)) continue;
+    for (const p of cfg.panels || []) if (p.gameId === g.id && velhos.includes(p.url)) p.url = d.url;
+    g.url = d.url;
+  }
   // Link de votação padrão nos jogos do catálogo que ainda estão sem link.
   for (const d of DEFAULT_GAMES) {
     const g = gameById(d.id);
@@ -1542,6 +1668,7 @@ async function init() {
   setCollapsed(cfg.sidebarCollapsed);
   refreshGlobalButtons();
   for (const p of cfg.panels) createView(p);
+  acharContasAntigas();
   layout();
   save();
 

@@ -45,6 +45,7 @@
       <div id="view-title" class="view-title"></div>
       <button id="btn-vote" class="btn vote" title="Abrir a votação deste jogo" hidden></button>
       <button id="btn-lives" class="btn lives" title="Lives da Twitch e da Kick deste jogo" hidden></button>
+      <button id="btn-eco" class="btn eco" hidden></button>
       <button id="btn-hunt" class="btn hunt" title="Melhores caçadas para o seu nível" hidden></button>
       <button id="btn-rmt" class="btn hunt" title="Quanto de dinheiro real as contas do Pokemoon fazem por hora" hidden></button>
       <div class="sep"></div>
@@ -250,6 +251,10 @@
         <div id="color-row" class="color-row"></div>
       </div>
       <p class="hint" id="dlg-panel-hint">O painel abre com uma sessão nova e vazia: faça o login da conta dentro dele.</p>
+      <div id="salvas" class="salvas" hidden>
+        <div class="salvas-tit">Contas salvas <span class="muted">(removidas, com o login guardado)</span></div>
+        <div id="salvas-lista"></div>
+      </div>
       <div class="actions">
         <button type="button" class="btn" data-close>Cancelar</button>
         <button type="submit" class="btn primary" id="dlg-panel-ok">Adicionar</button>
@@ -378,6 +383,7 @@
 
   <script src="app.js"></script>
   <script src="lives.js"></script>
+  <script src="eco.js"></script>
   <script src="bonusbank.js"></script>
   <script src="gamelite.js"></script>
   <script src="restock.js"></script>

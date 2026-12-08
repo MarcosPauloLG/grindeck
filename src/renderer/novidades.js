@@ -4,6 +4,16 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.5.9',
+    itens: [
+      '🔁 **Botão Eco** na barra de cima: o que você faz numa conta (cliques, rolagem e teclas) acontece igual em todas as contas do mesmo jogo. Clique de novo para desligar.',
+      '♻️ **Contas salvas**: remover uma conta não apaga mais o login. Ela fica em "+ Adicionar conta" para colocar de volta do jeito que estava.',
+      '🟢 **Resgate na Kick** mais firme: não depende mais do painel de pontos abrir, e a mesma conta não resgata duas vezes seguidas.',
+      '🪶 **Modo econômico sem recarregar** no PokeAFK, PokeIdle, Idle Pokemoon e Grand Line: troca na hora pelo próprio jogo.',
+      '🔗 **Links novos** do Idle Pokemoon e do Tibidle (as contas já salvas mudam sozinhas) e limite de contas por jogo, conforme a regra de cada um.',
+    ],
+  },
+  {
     versao: '0.5.6',
     itens: [
       '🪶 **Modo econômico no Tibidle**: em Eco a tela do jogo é coberta por um resumo (nível, ouro, EXP/h, lucro/h, sessão) e quase não desenha; o personagem continua caçando. Também liga o Modo economia do jogo, 10 jogadores na tela e tira os Gráficos HD.',

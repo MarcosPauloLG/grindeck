@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   saveConfig: (data) => ipcRenderer.send('config:save', data),
   setCpu: (wcId, mode, rate) => ipcRenderer.invoke('panel:cpu', { wcId, mode, rate }),
   clearData: (partition) => ipcRenderer.invoke('panel:clear-data', partition),
+  orphans: (known, hosts) => ipcRenderer.invoke('panel:orphans', { known, hosts }),
   openDevTools: (wcId) => ipcRenderer.invoke('panel:devtools', wcId),
   metrics: () => ipcRenderer.invoke('app:metrics'),
   relaunch: () => ipcRenderer.invoke('app:relaunch'),

@@ -295,6 +295,54 @@ const KICK_REDEEM = (titles, dry) => `(async (titles, dry) => { ${KICK_FIND} ${M
   return { ok: true, label, confirmed: (balance != null && balAfter != null && balAfter < balance) || /resgatad|redeemed|sucesso/.test(after), balAfter, ...info };
 })(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'})`;
 
+// Kick, jeito principal: o mesmo pedido que o botão "Resgatar" do site faz
+// (POST /api/v2/channels/<canal>/rewards/<id>/redeem), feito de dentro da página da live
+// com o login da conta. Não depende do painel abrir. Sem o login na página (noToken),
+// o app usa o jeito antigo, clicando no painel.
+const KICK_REDEEM_API = (titles, dry) => `(async (titles, dry) => { ${KICK_FIND} ${MATCH_SRC}
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitFor = async (fn, t = 6000) => { const end = Date.now() + t; while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(200); } return null; };
+  const ck = (n) => { const c = document.cookie.split('; ').find((x) => x.startsWith(n + '=')); return c ? decodeURIComponent(c.slice(n.length + 1)) : null; };
+  // Espera a página montar (o botão de pontos só aparece com login e a live carregada).
+  await waitFor(kPointsBtn, 45000);
+  const token = ck('session_token');
+  if (!token) return { ok: false, noToken: true, reason: 'sem o login na página' };
+  const slug = location.pathname.split('/').filter(Boolean)[0];
+  const H = { Accept: 'application/json', 'x-app-platform': 'web', Authorization: 'Bearer ' + token };
+  const get = async (u) => { const r = await fetch(u, { headers: H, credentials: 'include' }); let b = null; try { b = await r.json(); } catch (e) { b = null; } return { status: r.status, body: b }; };
+  const points = async () => { const r = await get('/api/v2/channels/' + slug + '/points').catch(() => ({})); const n = r.body && r.body.data && r.body.data.points; return typeof n === 'number' ? n : null; };
+  const rw = await get('/api/v2/channels/' + slug + '/rewards').catch((e) => ({ status: 0, err: e.message }));
+  if (rw.status === 401) return { ok: false, reason: 'sem login na Kick: entre de novo pela conta' };
+  const list = rw.body && Array.isArray(rw.body.data) ? rw.body.data : null;
+  if (!list) return { ok: false, noToken: true, reason: 'não consegui ler os prêmios (a Kick respondeu ' + rw.status + ')' };
+  const cards = list.map((x) => ({ id: x.id, name: x.title, cost: x.cost, disabled: !x.is_enabled || x.is_paused, input: !!x.is_user_input_required }));
+  const found = pickReward(cards, titles);
+  if (!found) return { ok: false, reason: 'prêmio não encontrado', seen: cards.map((x) => x.name + ' (' + x.cost + ')').slice(0, 25) };
+  const pick = found.c;
+  const balance = await points();
+  const info = { title: found.t, name: pick.name, cost: pick.cost, balance };
+  if (pick.disabled) return { ok: false, reason: 'prêmio pausado ou em espera', wait: true, ...info };
+  if (pick.input) return { ok: false, reason: 'esse prêmio pede um texto; escolha outro', ...info };
+  if (balance != null && pick.cost != null && pick.cost > balance) return { ok: false, reason: 'pontos insuficientes (' + balance + ' de ' + pick.cost + ')', wait: true, ...info };
+  if (dry) return { ok: false, dry: true, reason: 'ensaio: encontrado e dá para pagar', wait: true, ...info };
+  // Código do pedido no formato que o site usa (ULID): 10 letras do horário + 16 aleatórias.
+  const AB = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  let tid = ''; let t = Date.now(); for (let i = 0; i < 10; i++) { tid = AB[t % 32] + tid; t = Math.floor(t / 32); }
+  const rnd = crypto.getRandomValues(new Uint8Array(16)); for (const b of rnd) tid += AB[b % 32];
+  const r = await fetch('/api/v2/channels/' + slug + '/rewards/' + pick.id + '/redeem', {
+    method: 'POST', credentials: 'include', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ transaction_id: tid, message: '' }),
+  }).catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
+  const txt = String(await r.text().catch(() => '')).slice(0, 200);
+  if (!r.ok) {
+    if (r.status === 401) return { ok: false, reason: 'sem login na Kick: entre de novo pela conta', ...info };
+    if (r.status === 400 || r.status === 422) return { ok: false, reason: 'a Kick não deixou resgatar agora (prêmio pausado ou em espera)', wait: true, ...info };
+    return { ok: false, noToken: r.status === 0 || r.status === 403, reason: 'a Kick respondeu ' + r.status + (txt ? ': ' + txt : ''), ...info };
+  }
+  await sleep(1500);
+  const balAfter = await points();
+  return { ok: true, label: 'Resgatar', confirmed: true, balAfter, ...info };
+})(${JSON.stringify(titles)}, ${dry ? 'true' : 'false'})`;
+
 // ---------------------------------------------------------------------------
 // Lives leves
 //
@@ -549,8 +597,8 @@ async function redeemDue(lv) {
   const g = gameById(lv.p.gameId);
   const gap = ((g && g.livesGap) || 10) * 60 * 1000;
   if (Date.now() - (L.lastRedeem[lv.site] || 0) < gap || Date.now() < lv.blockedUntil || redeemLocks.has(`${lv.p.id}|${lv.site}`)) return false;
-  // Twitch: preço dos prêmios pela API (sem página).
-  if (lv.site === 'twitch' && Date.now() - lv.rewardsAt > REWARDS_EVERY) {
+  // Preço dos prêmios pela API (sem página), na Twitch e na Kick.
+  if (Date.now() - lv.rewardsAt > REWARDS_EVERY) {
     const list = await api.liteRewards(lv.key).catch(() => []);
     if (list.length) {
       lv.rewardsAt = Date.now();
@@ -587,7 +635,18 @@ async function doRedeem(lv) {
   if (redeemLocks.has(lock)) return;
   redeemLocks.add(lock);
   try {
-    const r = await runIn(lv, lv.site === 'twitch' ? TWITCH_REDEEM(titles, false, lv.balance) : KICK_REDEEM(titles), lv.site === 'kick' ? 150000 : 40000).catch((err) => ({ ok: false, reason: err.message }));
+    // Duas lives da mesma conta podem passar na conferência no mesmo minuto: confere de novo
+    // aqui, já com a trava, para não gastar pontos duas vezes seguidas.
+    const g = gameById(lv.p.gameId);
+    if (Date.now() - (L.lastRedeem[lv.site] || 0) < ((g && g.livesGap) || 10) * 60 * 1000) return;
+    let r;
+    if (lv.site === 'kick') {
+      r = await runIn(lv, KICK_REDEEM_API(titles), 90000).catch((err) => ({ ok: false, noToken: true, reason: err.message }));
+      // Sem o login na página ou sem resposta da API: tenta pelo painel, como antes.
+      if (r && r.noToken) r = await runIn(lv, KICK_REDEEM(titles), 150000).catch((err) => ({ ok: false, reason: err.message }));
+    } else {
+      r = await runIn(lv, TWITCH_REDEEM(titles, false, lv.balance), 40000).catch((err) => ({ ok: false, reason: err.message }));
+    }
     if (r && r.cost) { lv.cost = r.cost; rememberCost(lv, r.title, r.cost); }
     if (r && r.ok) {
       L.lastRedeem[lv.site] = Date.now();

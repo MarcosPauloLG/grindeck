@@ -815,3 +815,18 @@ body.lite .panel-head { background-color: var(--surface-2) !important; }
 dialog.novidades { width: min(560px, calc(100vw - 40px)); }
 dialog.novidades h3 { margin: 14px 0 6px; font-size: 13px; color: var(--accent-2); }
 dialog.novidades ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }
+
+/* Contas salvas (removidas) na janela de nova conta */
+.salvas { margin: 4px 0 12px; padding: 10px; border: 1px solid var(--border, #333); border-radius: 8px; }
+.salvas-tit { font-weight: 600; margin-bottom: 6px; }
+.salva { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.salva:first-child { border-top: 0; }
+.salva .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.salva .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.salva .qd { font-size: 11px; color: var(--muted); }
+
+/* Eco: repete o que você faz numa conta nas outras do mesmo jogo */
+.btn.eco { gap: 6px; }
+.btn.eco[hidden] { display: none; }
+.btn.eco.on { background: rgba(16, 185, 129, .16); border-color: #10b981; color: #6ee7b7; }
+.panel.eco-conta { box-shadow: inset 0 0 0 2px rgba(16, 185, 129, .75); }

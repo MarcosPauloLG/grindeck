@@ -125,6 +125,82 @@ function liteScript(kind, on) {
   })()`;
 }
 
+// Troca na hora, sem recarregar: usa o mesmo botão (ou função) que a pessoa usaria no
+// próprio jogo, deixando o jogo igual ao que ficou gravado pelo liteScript. Devolve true
+// só se conferiu que o jogo ficou no modo certo; senão o app recarrega como antes.
+const ESPERA = 'const espera = (ms) => new Promise((r) => setTimeout(r, ms));';
+const LIVE_APPLY = {
+  // Função do próprio jogo (a mesma do botão "Modo leve").
+  pokemoon: () => `(() => {
+    if (typeof window.modoLeveSet !== 'function') return false;
+    window.modoLeveSet(localStorage.getItem('pmi_cfg_leve') === '1');
+    return document.documentElement.classList.contains('leve') === (localStorage.getItem('pmi_cfg_leve') === '1');
+  })()`,
+  // Ligar: a opção "Economia de bateria" das Configurações do jogo. Desligar: "VOLTAR AO JOGO".
+  pokeafk: () => `(async () => { ${ESPERA}
+    let perf = 'normal';
+    try { perf = (JSON.parse(localStorage.getItem('pokeafk.ui.settings') || '{}') || {}).perf || 'normal'; } catch (e) { perf = 'normal'; }
+    const quer = perf === 'battery' || perf === 'ultra';
+    const html = document.documentElement;
+    if (html.classList.contains('hs-saver-on') === quer) return true;
+    if (quer) {
+      const painel = document.querySelector('.hud-settings-panel');
+      if (!painel) return false;
+      const b = document.createElement('button');
+      b.type = 'button'; b.hidden = true; b.dataset.hsPerf = perf;
+      painel.appendChild(b); b.click(); b.remove();
+    } else {
+      const voltar = document.querySelector('[data-sv="back"]');
+      if (!voltar) return false;
+      voltar.click();
+    }
+    await espera(500);
+    return html.classList.contains('hs-saver-on') === quer;
+  })()`,
+  // O jogo marca a página com "modo-economia" e "modo-ultra" e lê as duas opções do
+  // localStorage. Os botões do jogo invertem o que está gravado, então antes de apertar
+  // o app tira a opção gravada (o liteScript acabou de gravar o valor desejado).
+  // Ligar: atalho de economia da caçada e a chave "Ultra" das Configurações.
+  // Desligar: os botões "sair" da tela Ultra e da economia.
+  pokeidle: () => `(async () => { ${ESPERA}
+    const html = document.documentElement;
+    const eco = () => html.classList.contains('modo-economia');
+    const ultra = () => html.classList.contains('modo-ultra');
+    const querEco = localStorage.getItem('cfg-economia') === '1';
+    const querUltra = localStorage.getItem('cfg-ultra') === '1';
+    const esperar = async (fn, ms) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (fn()) return true; await espera(150); } return fn(); };
+    const clicar = (id) => { const b = document.getElementById(id); if (b) b.click(); return !!b; };
+    // Desligar primeiro o que não deve ficar.
+    if (!querUltra && ultra()) { clicar('ultra-sair'); await esperar(() => !ultra(), 2000); }
+    if (!querEco && eco()) { clicar('eco-sair'); await esperar(() => !eco(), 2000); }
+    if (querEco && !eco()) {
+      localStorage.removeItem('cfg-economia');
+      if (!clicar('hunt-eco') && !clicar('arena-eco')) { localStorage.setItem('cfg-economia', '1'); return false; }
+      if (!(await esperar(eco, 2000))) { localStorage.setItem('cfg-economia', '1'); return false; }
+    }
+    if (querUltra && !ultra()) {
+      // A chave do Ultra fica nas Configurações do jogo (botão de engrenagem).
+      if (!clicar('btn-config')) return false;
+      const chave = await esperar(() => document.getElementById('cfg-ultra'), 3000) && document.getElementById('cfg-ultra');
+      if (!chave) return false;
+      localStorage.removeItem('cfg-ultra');
+      chave.click();
+      if (!(await esperar(ultra, 3000))) { localStorage.setItem('cfg-ultra', '1'); return false; }
+    }
+    return eco() === querEco && ultra() === querUltra;
+  })()`,
+  // A chave "Modo light" das Configurações do jogo.
+  grandline: () => `(async () => { ${ESPERA}
+    let quer = false;
+    try { quer = !!(JSON.parse(localStorage.getItem('gla:settings') || '{}') || {}).modoLight; } catch (e) { quer = false; }
+    const chave = document.querySelector('input[data-config="modo-light"]');
+    if (!chave) return false;
+    if (chave.checked !== quer) chave.click();
+    await espera(300);
+    return chave.checked === quer;
+  })()`,
+};
+
 // Pokemoon: cobre o mundo (ou descobre) e lê o resumo da caçada.
 const MOON_READ = (cover) => `(() => {
   if (location.hostname !== 'idlepokemoon.com.br' || !/^\\/play/.test(location.pathname)) return { ok: false, where: location.pathname };
@@ -332,8 +408,12 @@ async function applyGameLite(v) {
   if (v.liteState !== on) v.showGame = false;
   v.liteState = on;
   const changed = await v.wv.executeJavaScript(liteScript(kind, on)).catch(() => false);
-  // Opção que o jogo só lê ao abrir: recarrega uma vez.
-  if (changed && !v.liteReloaded) { v.liteReloaded = true; v.wv.reload(); return; }
+  // Opção que o jogo só lê ao abrir: tenta trocar na hora pelo próprio jogo; se não der,
+  // recarrega uma vez.
+  if (changed && !v.liteReloaded) {
+    const naHora = LIVE_APPLY[kind] ? await v.wv.executeJavaScript(LIVE_APPLY[kind]()).catch(() => false) : false;
+    if (!naHora) { v.liteReloaded = true; v.wv.reload(); return; }
+  }
   if (!on) { if (SUMMARY_KINDS.includes(kind)) renderMoon(v); return; }
   if (SUMMARY_KINDS.includes(kind)) {
     renderMoon(v);

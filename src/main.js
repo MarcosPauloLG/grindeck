@@ -510,6 +510,36 @@ function registerIpc() {
     return setCpuMode(wc, ['eco', 'frozen'].includes(mode) ? mode : 'normal', rate);
   });
 
+  // Contas que saíram da lista mas ainda têm o login guardado na pasta (removidas antes
+  // de existir "Contas salvas"). Diz de que site é cada uma pelo armazenamento local.
+  ipcMain.handle('panel:orphans', async (e, { known, hosts }) => {
+    if (!fromMainWindow(e) || !Array.isArray(known) || !Array.isArray(hosts)) return [];
+    const dir = path.join(app.getPath('userData'), 'Partitions');
+    const out = [];
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { return []; }
+    for (const name of names) {
+      const partition = 'persist:' + name;
+      if (!isPanelPartition(partition) || known.includes(partition)) continue;
+      const base = path.join(dir, name);
+      if (!fs.existsSync(path.join(base, 'Network', 'Cookies'))) continue;
+      let text = '';
+      try {
+        const ls = path.join(base, 'Local Storage', 'leveldb');
+        for (const f of fs.readdirSync(ls)) {
+          if (!/\.(log|ldb)$/.test(f)) continue;
+          try { text += fs.readFileSync(path.join(ls, f), 'latin1'); } catch { /* arquivo em uso */ }
+        }
+      } catch { /* sem armazenamento */ }
+      const host = hosts.find((h) => typeof h === 'string' && h && text.includes('_https://' + h));
+      if (!host) continue;
+      let mtime = 0;
+      try { mtime = fs.statSync(base).mtimeMs; } catch { /* ignora */ }
+      out.push({ partition, host, mtime });
+    }
+    return out;
+  });
+
   ipcMain.handle('panel:clear-data', async (e, partition) => {
     if (!fromMainWindow(e) || !isPanelPartition(partition)) return false;
     const s = session.fromPartition(partition);
