@@ -32,6 +32,37 @@ ${janela('m-kk', 'Bônus na Kick', 'Kick', cartao('🥷', 'XP', 200, '') + carta
   document.addEventListener('click', (e) => { if (e.target.closest('.card')) cliques.push('CARTAO'); }, true);
 </script>`;
 
+const cardAfk = (nome, sub, p) => `<div class="card"><b>+10% ${nome}</b><small>${sub}</small><div class="tab">
+  <span>1h</span><span>${p[0]}</span><span>3h</span><span>${p[1]}</span><span>5h</span><span>${p[2]}</span><span>10h</span><span>${p[3]}</span></div><small>pontos por resgate</small></div>`;
+const PAGINA_AFK = `<!doctype html><meta charset="utf-8"><title>pokeAFK falso</title>
+<style>.modal{position:fixed;inset:0;background:#0008}.modal[hidden]{display:none}.box{background:#223;color:#fff;margin:20px;padding:10px;width:900px}
+.head{display:flex;justify-content:space-between}.cards{display:flex;gap:8px}.card{border:1px solid;padding:6px}.chip{border:1px solid;padding:2px;cursor:pointer}
+.g{display:flex;gap:20px}</style>
+<div class="treinador">LoboGB <span>Treinador · Nv. 186</span> <span class="chip" id="chip-twitch"><svg width="8" height="8"></svg>Twitch</span> <span class="chip" id="chip-kick">Kick</span></div>
+<a href="https://www.twitch.tv/">Twitch</a>
+<main>mapa do jogo</main>
+<div class="modal" id="m-live" hidden><div class="box">
+  <div class="head"><h2>✦ Bônus de live ✦</h2><button id="fechar"><svg width="12" height="12"></svg></button></div>
+  <div><b>+10%</b> Assista aos streamers parceiros e troque os pontos do canal por bônus no pokeAFK.</div>
+  <div class="cards">${cardAfk('Drop', 'Drops das hunts', [200, 550, 900, '1.700'])}${cardAfk('XP', 'Treinador e Pokémon', [300, 800, '1.300', '2.500'])}${cardAfk('Captura', 'Chance de cada bola', [450, '1.250', '2.000', '3.800'])}</div>
+  <p>Resgate o bônus na live: 1h, 3h, 5h ou 10h, quantas vezes quiser. Os resgates somam tempo, até 48h guardadas em cada bônus.</p>
+  <div class="guard"><b>Seus bônus guardados</b><div class="g">
+    <div><span>+10% Drop</span> <span><span id="g-drop">0h</span> de 48h</span></div>
+    <div><span>+10% XP</span> <span><span id="g-xp">38h</span> de 48h</span></div>
+    <div><span>+10% Captura</span> <span><span id="g-cap">0h</span> de 48h</span></div></div>
+  <small>Cada bônus guarda até 48h e o espaço volta conforme é usado.</small></div>
+  <h4>Offline agora</h4><div>bio1uc · Offline</div>
+</div></div>
+<script>
+  window.cliques = [];
+  const abre = (id) => () => { cliques.push(id); setTimeout(() => { document.getElementById('m-live').hidden = false; }, 200); };
+  document.getElementById('chip-twitch').onclick = abre('chip-twitch');
+  document.getElementById('chip-kick').onclick = abre('chip-kick');
+  document.getElementById('fechar').onclick = () => { cliques.push('fechar'); document.getElementById('m-live').hidden = true; };
+  document.querySelector('a').onclick = (e) => { e.preventDefault(); cliques.push('LINK'); };
+  document.addEventListener('click', (e) => { if (e.target.closest('.card')) cliques.push('CARTAO'); }, true);
+</script>`;
+
 module.exports = async function ({ win, quit }) {
   const ui = (js) => win.webContents.executeJavaScript(js, true);
   const out = process.env.MULTIIDLE_SHOTS;
@@ -65,7 +96,7 @@ module.exports = async function ({ win, quit }) {
     // 3) Banco de horas usa as horas do jogo.
     const esc = await ui(`(() => { const p = cfg.panels.find((x) => x.id === 'b1'); const t = chooseBonus(p, 'twitch'), k = chooseBonus(p, 'kick');
       return { tw: shortBonus(t.titles[0]), kk: shortBonus(k.titles[0]), why: t.why, jogo: p.bonusBank.twitch.jogo > 0 }; })()`);
-    check('Twitch: XP cheio (26 dias), vai para Captura', esc.tw === 'Captura', JSON.stringify(esc));
+    check('Twitch: XP cheio (26 dias) e Shiny desligado: liga o Shiny (nenhum bônus off)', esc.tw === 'Shiny', JSON.stringify(esc));
     check('Kick: tudo parado, vai para XP', esc.kk === 'XP', JSON.stringify(esc));
     check('Marca que as horas vieram do jogo', esc.jogo);
     const linhas = await ui(`JSON.stringify(bankRows(cfg.panels.find((x) => x.id === 'b1')).map((r) => [r.label, r.why, r.items.map((i) => fmtHoras(i.rem)).join(' ')]))`);
@@ -83,6 +114,34 @@ module.exports = async function ({ win, quit }) {
     const cfgDisco = JSON.parse(fs.readFileSync(path.join(process.env.MULTIIDLE_DATA, 'config.json'), 'utf8'));
     const bb = (cfgDisco.panels.find((x) => x.id === 'b1') || {}).bonusBank || {};
     check('Horas salvas no config', bb.twitch && bb.twitch.jogo > 0 && bb.twitch.until[0] > Date.now() + 26 * 24 * H, JSON.stringify(bb).slice(0, 160));
+
+    // 6) PokeAFK: "Bônus de live" com "Seus bônus guardados" (um banco só).
+    session.fromPartition('persist:painel-b2').protocol.handle('https', () => new Response(PAGINA_AFK, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    await ui(`views.get('b2').ready = false; views.get('b2').wv.loadURL('https://pokeafk.io/'); true`);
+    for (let i = 0; i < 40 && !(await ui(`!!(views.get('b2') || {}).ready`)); i++) await sleep(500);
+    await sleep(1500);
+    const pa = (js) => ui(`views.get('b2').wv.executeJavaScript(${JSON.stringify(js)})`);
+    const ra0 = await ui(`lerBonusJogo(views.get('b2'), false)`);
+    check('PokeAFK sem abrir: não clica nem lê janela fechada', !ra0.lido && (await pa('cliques.length')) === 0, JSON.stringify(ra0));
+    const ra = await ui(`lerBonusJogo(views.get('b2'), true)`);
+    check('PokeAFK: lê Drop 0h, XP 38h, Captura 0h', ra && ra.lido && ra.lido.XP === 38 * H && ra.lido.Drop === 0 && ra.lido.Captura === 0, JSON.stringify(ra));
+    check('PokeAFK: clicou só na etiqueta (Twitch ou Kick) e no X', /^chip-(twitch|kick),fechar$/.test(await pa('cliques.join()')), await pa('cliques.join()'));
+    check('PokeAFK: fechou a janela', ra.fechou && await pa(`document.getElementById('m-live').hidden`));
+    const ea = await ui(`(() => { const p = cfg.panels.find((x) => x.id === 'b2'); return [shortBonus(chooseBonus(p, 'twitch').titles[0]), shortBonus(chooseBonus(p, 'kick').titles[0])].join('/'); })()`);
+    check('PokeAFK: XP com 38h (passou de 24h) → resgata Drop pela Twitch e pela Kick', ea === 'Drop/Drop', ea);
+    // Drop chegou a 12h: vai para Captura.
+    await pa(`document.getElementById('g-drop').textContent = '12h'; document.getElementById('m-live').hidden = false; true`);
+    await ui(`lerBonusJogo(views.get('b2'), false)`);
+    const eb = await ui(`shortBonus(chooseBonus(cfg.panels.find((x) => x.id === 'b2'), 'twitch').titles[0])`);
+    check('PokeAFK: Drop em 12h → Captura', eb === 'Captura', eb);
+    await pa(`document.getElementById('g-cap').textContent = '12h'; true`);
+    await ui(`lerBonusJogo(views.get('b2'), false)`);
+    const ec = await ui(`shortBonus(chooseBonus(cfg.panels.find((x) => x.id === 'b2'), 'twitch').titles[0])`);
+    check('PokeAFK: XP 38h, Drop 12h, Captura 12h → continua no XP', ec === 'XP', ec);
+    await pa(`document.getElementById('g-xp').textContent = '11h 50m'; true`);
+    await ui(`lerBonusJogo(views.get('b2'), false)`);
+    const ed = await ui(`shortBonus(chooseBonus(cfg.panels.find((x) => x.id === 'b2'), 'twitch').titles[0])`);
+    check('PokeAFK: XP caiu para 11h50 → volta para XP', ed === 'XP', ed);
   } catch (e) {
     check('Erro inesperado', false, String(e && e.stack || e).slice(0, 300));
   }
