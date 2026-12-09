@@ -38,16 +38,20 @@ module.exports = async function bonusCheck({ win, quit }) {
     check('XP bateu 24h: passa para Drop', await pick('a1', 'twitch') === 'Drop');
     await setRem('a1', 'all', [13]);
     check('XP descendo (13h): continua Drop', await pick('a1', 'twitch') === 'Drop');
-    await setRem('a1', 'all', [13, 24]);
-    check('Drop também bateu 24h: passa para Captura', await pick('a1', 'twitch') === 'Captura');
-    await setRem('a1', 'all', [11.9, 20]);
+    await setRem('a1', 'all', [13, 11.5]);
+    check('Drop em 11h30: continua Drop', await pick('a1', 'twitch') === 'Drop');
+    await setRem('a1', 'all', [13, 12]);
+    check('Drop bateu 12h: passa para Captura', await pick('a1', 'twitch') === 'Captura');
+    await setRem('a1', 'all', [11.9, 12]);
     check('XP caiu abaixo de 12h: volta para XP', await pick('a1', 'twitch') === 'XP');
-    await setRem('a1', 'all', [24]);
-    check('XP cheio de novo e Drop em 20h (ainda cheio): Captura', await pick('a1', 'twitch') === 'Captura');
-    await setRem('a1', 'all', [30, 30, 30]);
-    check('Todos cheios: o de menos horas', await pick('a1', 'twitch') !== '' && !/nenhum/.test(await pick('a1', 'twitch')));
-    await setRem('a1', 'all', [47.5, 47.5, 47.5]);
-    check('Todos perto de 48h: guarda os pontos', /nenhum/.test(await pick('a1', 'twitch')), await pick('a1', 'twitch'));
+    await setRem('a1', 'all', [24, 11, 12]);
+    check('XP cheio de novo e Drop desceu para 11h: volta para Drop', await pick('a1', 'twitch') === 'Drop');
+    await setRem('a1', 'all', [20, 12, 11.9]);
+    check('XP descendo, Drop em 12h, Captura em 11h54: Captura', await pick('a1', 'twitch') === 'Captura');
+    await setRem('a1', 'all', [20, 12, 12]);
+    check('Todos cheios (XP desce de 24h, os outros em 12h): guarda os pontos', /nenhum/.test(await pick('a1', 'twitch')), await pick('a1', 'twitch'));
+    await setRem('a1', 'all', [30, 0, 0]);
+    check('Sem limite de 48h: XP com 30h passa para Drop', await pick('a1', 'twitch') === 'Drop');
 
     // PokeIdle: Twitch e Kick com horas separadas
     await ui(`creditBonus(cfg.panels.find((x) => x.id === 'b2'), 'twitch', 'Bônus +15% XP PokeIdle'); true`);
