@@ -22,12 +22,12 @@ module.exports = async function ({ win, quit }) {
     let msg = '';
     for (let i = 0; i < 40 && !msg; i++) { await sleep(250); msg = await ui(`document.getElementById('data-io-msg').hidden ? '' : document.getElementById('data-io-msg').textContent`); }
     const dia = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
-    check('Abre só o "Salvar como"', !!pedido && pedido.title === 'Salvar os dados do MultiIdle');
-    check('Nome já preenchido', pedido && path.basename(pedido.defaultPath) === `MultiIdle dados ${dia}`, pedido && pedido.defaultPath);
+    check('Abre só o "Salvar como"', !!pedido && pedido.title === 'Salvar os dados do Grindeck');
+    check('Nome já preenchido', pedido && path.basename(pedido.defaultPath) === `Grindeck dados ${dia}`, pedido && pedido.defaultPath);
     check('Lugar padrão: Área de Trabalho', pedido && path.dirname(pedido.defaultPath) === app.getPath('desktop'));
-    const fora = path.join(destino, `MultiIdle dados ${dia}`);
+    const fora = path.join(destino, `Grindeck dados ${dia}`);
     const pasta = path.join(fora, 'dados');
-    check('Pasta "dados" dentro da "MultiIdle dados"', fs.existsSync(path.join(pasta, 'config.json')) && fs.readdirSync(fora).join() === 'dados', fs.readdirSync(fora).join());
+    check('Pasta "dados" dentro da "Grindeck dados"', fs.existsSync(path.join(pasta, 'config.json')) && fs.readdirSync(fora).join() === 'dados', fs.readdirSync(fora).join());
     check('Mensagem de pronto (sem aviso confuso)', /^Pronto!/.test(msg) && !/em uso/.test(msg), msg.slice(0, 140));
     check('Pasta criada com config.json', fs.existsSync(path.join(pasta, 'config.json')));
     const cfg = JSON.parse(fs.readFileSync(path.join(pasta, 'config.json'), 'utf8'));

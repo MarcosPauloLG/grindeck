@@ -42,7 +42,7 @@ function extPaginaHtml() {
   return `
   <div class="ini-hero ext-hero">
     <h1>Extensões</h1>
-    <p>Cada conta do MultiIdle é um navegador separado, com o login dela. Uma extensão instalada aqui entra dentro desses navegadores, igual no Chrome, e você escolhe se ela fica ligada em todas as contas ou só em algumas.</p>
+    <p>Cada conta do Grindeck é um navegador separado, com o login dela. Uma extensão instalada aqui entra dentro desses navegadores, igual no Chrome, e você escolhe se ela fica ligada em todas as contas ou só em algumas.</p>
     <div class="ext-como">
       <div><b>1. Instale</b><span>Pelo link da Chrome Web Store ou por uma pasta, logo abaixo.</span></div>
       <div><b>2. Escolha as contas</b><span>A chave liga em todas. Clique nas contas para deixar só em algumas.</span></div>

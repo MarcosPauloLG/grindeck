@@ -1,9 +1,9 @@
 'use strict';
 
 // Votar no navegador de verdade (Brave; se não tiver, Chrome ou Edge), com um
-// perfil só para cada conta do MultiIdle. O Google deixa entrar porque é o
+// perfil só para cada conta do Grindeck. O Google deixa entrar porque é o
 // navegador mesmo, e o login fica guardado no perfil daquela conta, dentro da
-// pasta de dados do MultiIdle (separado do navegador normal do usuário).
+// pasta de dados do Grindeck (separado do navegador normal do usuário).
 
 const fs = require('fs');
 const path = require('path');

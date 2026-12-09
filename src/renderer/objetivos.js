@@ -3,7 +3,7 @@
 /* global cfg, views, liveViews, statusOf, esc, fmt, aviso, toast */
 
 // Objetivos diários e semanais.
-// Só conta o que o MultiIdle mede de verdade: tempo com contas rodando, pontos
+// Só conta o que o Grindeck mede de verdade: tempo com contas rodando, pontos
 // ganhos nas lives da Twitch e da Kick e baús pegos. Tudo fica neste computador
 // e zera sozinho todo dia (meia-noite) e toda semana (segunda-feira).
 

@@ -1,12 +1,20 @@
 <div align="center">
 
-# 🟪 MultiIdle
+<img src="src/renderer/logo.svg" alt="" width="96">
+
+# Grindeck
 
 **Todas as suas contas de jogos idle numa janela só. Leve, seguro e de código aberto.**
 
-[![Baixar](https://img.shields.io/github/v/release/MarcosPauloLG/multiidle?label=Baixar&style=for-the-badge&color=7c5bf2)](https://github.com/MarcosPauloLG/multiidle/releases/latest)
+<sub>Antes se chamava <b>MultiIdle</b>. Quem já usa não precisa fazer nada: o app se atualiza e mantém as contas.</sub>
+
+[![Baixar](https://img.shields.io/github/v/release/MarcosPauloLG/grindeck?label=Baixar&style=for-the-badge&color=ffb020)](https://github.com/MarcosPauloLG/grindeck/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d6?style=for-the-badge)
 ![Código aberto](https://img.shields.io/badge/c%C3%B3digo-aberto-10b981?style=for-the-badge)
+
+<br>
+
+<img src="docs/img/contas.png" alt="Grindeck com contas de PokeIdle, PokeAFK, Idle Pokemoon e Grand Line abertas lado a lado" width="900">
 
 </div>
 
@@ -14,11 +22,11 @@
 
 ## ⬇️ Como instalar
 
-1. Abra a **[página da última versão](https://github.com/MarcosPauloLG/multiidle/releases/latest)**.
-2. Clique em **`Instalar-MultiIdle-….exe`** para baixar.
+1. Abra a **[página da última versão](https://github.com/MarcosPauloLG/grindeck/releases/latest)**.
+2. Clique em **`Instalar-Grindeck-….exe`** para baixar.
 3. Abra o arquivo baixado e siga o instalador.
 
-Pronto: o MultiIdle **se atualiza sozinho** depois disso. Quando sai uma versão nova, aparece o botão **⬆ Atualizar** lá em cima; suas contas e logins continuam onde estavam.
+Pronto: o Grindeck **se atualiza sozinho** depois disso. Quando sai uma versão nova, aparece o botão **⬆ Atualizar** lá em cima; suas contas e logins continuam onde estavam.
 
 > O Windows pode mostrar o aviso "O Windows protegeu o computador" porque o instalador não tem uma assinatura paga. Clique em **Mais informações → Executar assim mesmo**. Se quiser conferir antes, todo o código está aqui no GitHub.
 
@@ -44,7 +52,7 @@ E qualquer outro jogo de navegador: é só clicar em **+ Adicionar jogo** e cola
 
 ## ⚡ Consumo muito baixo
 
-O MultiIdle foi feito para deixar várias contas e lives rodando o dia todo **gastando muito pouco** de CPU e memória:
+O Grindeck foi feito para deixar várias contas e lives rodando o dia todo **gastando muito pouco** de CPU e memória:
 
 - **Modo Eco**: deixa a conta mais lenta no processador (de 2× a 20×) e liga o modo leve do próprio jogo. O jogo continua rodando, só gasta bem menos.
 - **Eco automático**: as contas que não estão na tela, ou com a janela minimizada, entram em Eco sozinhas.
@@ -53,9 +61,13 @@ O MultiIdle foi feito para deixar várias contas e lives rodando o dia todo **ga
 - **Modo LITE** para PC fraco: tira os efeitos visuais e economiza ainda mais memória.
 - **📊 Barra de consumo**: em qualquer aba, o botão 📊 mostra quanto de CPU e RAM o app está usando e quais contas gastam mais.
 
+<p align="center"><img src="docs/img/consumo.png" alt="Barra de consumo com CPU, RAM e as contas que mais gastam" width="800"></p>
+
 ---
 
 ## ✨ Recursos
+
+<p align="center"><img src="docs/img/inicio.png" alt="Tela Início com o resumo das contas e o monitor de CPU e RAM" width="800"></p>
 
 - 🏠 **Início**: resumo de todas as contas numa tela só (XP/h, ouro, drops, capturas) e o monitor de CPU e RAM.
 - 📺 **Lives da Twitch e da Kick**: fica farmando pontos e resgata os bônus dos jogos sozinho, sem vídeo ([veja como funciona](#-lives-da-twitch-e-da-kick-farm-e-resgate-automáticos)).
@@ -72,7 +84,7 @@ O MultiIdle foi feito para deixar várias contas e lives rodando o dia todo **ga
 
 ## 📺 Lives da Twitch e da Kick: farm e resgate automáticos
 
-Muitos jogos idle dão **bônus para quem assiste as lives** dos streamers parceiros (ex.: +15% de XP, Capture Boost ou Shiny Boost por 1 hora), pagos com os **pontos de canal** da Twitch e da Kick. O MultiIdle cuida disso sozinho, para cada conta:
+Muitos jogos idle dão **bônus para quem assiste as lives** dos streamers parceiros (ex.: +15% de XP, Capture Boost ou Shiny Boost por 1 hora), pagos com os **pontos de canal** da Twitch e da Kick. O Grindeck cuida disso sozinho, para cada conta:
 
 1. **Assiste as lives**: você escolhe os canais de cada jogo e quantas lives cada conta assiste (no botão **Lives**, lá em cima). O app fica "assistindo" os que estiverem ao vivo e, quando uma live acaba, passa para o próximo canal da lista.
 2. **Junta os pontos**: os pontos de canal entram na sua conta da Twitch/Kick como se você estivesse assistindo.
@@ -99,7 +111,7 @@ Cada conta usa o **seu próprio login** da Twitch e da Kick (você entra uma vez
 
 Quanto vale o seu Pokémon? No PokeIdle, abra a ficha do Pokémon, clique em **"Copiar p/ ChatGPT"** e depois em **💎 Precificar → Precificar o que copiei**. Aparece o **preço justo em Gemas**, a faixa de preço e as vendas parecidas, tudo com base nas vendas reais do mercado do jogo.
 
-> 🙌 **Créditos:** o precificador é do **[Briaoale](https://briaoale.github.io/tools/precificador-pokemon/)**: todo o cálculo e os dados de vendas são dele. O MultiIdle só abre a página dele dentro do app, numa área separada das suas contas, e passa a ficha que você copiou. Valeu, Briaoale!
+> 🙌 **Créditos:** o precificador é do **[Briaoale](https://briaoale.github.io/tools/precificador-pokemon/)**: todo o cálculo e os dados de vendas são dele. O Grindeck só abre a página dele dentro do app, numa área separada das suas contas, e passa a ficha que você copiou. Valeu, Briaoale!
 
 ---
 
@@ -107,9 +119,9 @@ Quanto vale o seu Pokémon? No PokeIdle, abra a ficha do Pokémon, clique em **"
 
 Sim, e você pode conferir:
 
-- **Código aberto**: tudo o que o MultiIdle faz está aqui neste repositório, para qualquer pessoa ler.
-- **Suas senhas não passam pelo MultiIdle**: você entra na conta pela própria página do jogo, como no navegador. O app não pede, não guarda à parte e não envia sua senha para lugar nenhum.
-- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Não existe servidor do MultiIdle recebendo nada.
+- **Código aberto**: tudo o que o Grindeck faz está aqui neste repositório, para qualquer pessoa ler.
+- **Suas senhas não passam pelo Grindeck**: você entra na conta pela própria página do jogo, como no navegador. O app não pede, não guarda à parte e não envia sua senha para lugar nenhum.
+- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Não existe servidor do Grindeck recebendo nada.
 - **Cada conta separada**: cada conta tem a sua própria sessão, isolada das outras. Páginas de fora (como o precificador) abrem numa área à parte, sem acesso às suas contas.
 - **Atualizações daqui do GitHub**: o app só baixa versões novas publicadas nesta página.
 
@@ -119,11 +131,11 @@ Sim, e você pode conferir:
 
 ## 🖥️ Um aplicativo 100% local
 
-O MultiIdle é um programa que roda **no seu computador**, como um navegador feito só para jogos idle. Não tem conta no MultiIdle, não tem cadastro e não tem servidor nosso no meio: ele abre os sites dos jogos direto, igual você abriria no Chrome. A internet só é usada para falar com os próprios jogos, com a Twitch e a Kick (lives), com o precificador e com o GitHub (atualizações).
+O Grindeck é um programa que roda **no seu computador**, como um navegador feito só para jogos idle. Não tem conta no Grindeck, não tem cadastro e não tem servidor nosso no meio: ele abre os sites dos jogos direto, igual você abriria no Chrome. A internet só é usada para falar com os próprios jogos, com a Twitch e a Kick (lives), com o precificador e com o GitHub (atualizações).
 
 ## 📁 A pasta `dados`
 
-É onde fica **tudo o que é seu** no MultiIdle. Ela fica ao lado do programa instalado (em ⚙️ **Configurações → Seus dados → Abrir pasta dados** você vê onde está).
+É onde fica **tudo o que é seu** no Grindeck. Ela fica ao lado do programa instalado (em ⚙️ **Configurações → Seus dados → Abrir pasta dados** você vê onde está).
 
 | Dentro dela | O que é |
 |---|---|
@@ -132,7 +144,7 @@ O MultiIdle é um programa que roda **no seu computador**, como um navegador fei
 | `logins.json` e `portatil.json` | cópia dos logins (salva a cada 2 minutos e ao sair), para a pasta funcionar também em outro PC |
 | demais arquivos | cache dos jogos e dados de apoio do app |
 
-- **Atualizar ou reinstalar nunca apaga a pasta `dados`**. Ao desinstalar, o MultiIdle pergunta se você quer apagar; o padrão é **não**.
+- **Atualizar ou reinstalar nunca apaga a pasta `dados`**. Ao desinstalar, o Grindeck pergunta se você quer apagar; o padrão é **não**.
 - Apagar a pasta `dados` é como começar do zero: o app volta sem contas e sem logins.
 - Ela dá acesso às suas contas dos jogos. **Trate como uma senha:** não envie para ninguém.
 
@@ -143,7 +155,7 @@ O MultiIdle é um programa que roda **no seu computador**, como um navegador fei
 Em **⚙️ Configurações → Seus dados**:
 
 1. Clique em **⬆ Exportar dados** e salve a cópia num pendrive ou na nuvem.
-2. No outro PC, instale o MultiIdle, clique em **⬇ Importar dados**, escolha a cópia e depois em **↻ Reiniciar**.
+2. No outro PC, instale o Grindeck, clique em **⬇ Importar dados**, escolha a cópia e depois em **↻ Reiniciar**.
 
 Tudo volta como estava: contas, jogos, configurações e logins.
 
@@ -151,7 +163,7 @@ Tudo volta como estava: contas, jogos, configurações e logins.
 
 ## 🎁 Ainda não tem conta? Use o meu link
 
-Se você ainda não joga algum destes jogos, **crie a sua conta pelo meu link de indicação**. Não custa nada para você e ajuda a manter o MultiIdle grátis. Valeu! 💜
+Se você ainda não joga algum destes jogos, **crie a sua conta pelo meu link de indicação**. Não custa nada para você e ajuda a manter o Grindeck grátis. Valeu! 💜
 
 | Jogo | Link de indicação |
 |---|---|
@@ -162,11 +174,13 @@ Se você ainda não joga algum destes jogos, **crie a sua conta pelo meu link de
 
 No app também tem: em ⚙️ **Configurações → 🎁 Criar conta**, o botão **Criar conta** abre uma conta nova do jogo já no link. Já tem conta? Não precisa fazer nada.
 
+<p align="center"><img src="docs/img/criar-conta.png" alt="Configurações, aba Criar conta, com os links de indicação" width="700"></p>
+
 ---
 
 ## 💜 100% grátis
 
-O MultiIdle é **totalmente grátis**: sem assinatura, sem versão paga, sem anúncio e sem nenhuma função bloqueada. Se ele te ajudou e você quiser apoiar, qualquer doação pelo **PIX** é bem-vinda. É só ler o QR code abaixo com o app do seu banco (no app ele fica em ⚙️ **Configurações → 💜 Apoiar**). É opcional e não libera nada a mais: todo mundo tem o app completo.
+O Grindeck é **totalmente grátis**: sem assinatura, sem versão paga, sem anúncio e sem nenhuma função bloqueada. Se ele te ajudou e você quiser apoiar, qualquer doação pelo **PIX** é bem-vinda. É só ler o QR code abaixo com o app do seu banco (no app ele fica em ⚙️ **Configurações → 💜 Apoiar**). É opcional e não libera nada a mais: todo mundo tem o app completo.
 
 <p align="center"><img src="src/renderer/doar-pix.jpg" alt="QR code PIX para doação" width="240"></p>
 
@@ -174,11 +188,11 @@ O MultiIdle é **totalmente grátis**: sem assinatura, sem versão paga, sem an�
 
 ## ⚠️ Aviso importante
 
-- O MultiIdle é um projeto independente da comunidade. **Não tem ligação oficial** com nenhum dos jogos (PokeAFK, PokeIdle, Idle Pokemoon, Tibidle, Grand Line IdleVerse ou outros), nem com a Twitch ou a Kick. Os nomes dos jogos e das plataformas pertencem aos seus donos.
+- O Grindeck é um projeto independente da comunidade. **Não tem ligação oficial** com nenhum dos jogos (PokeAFK, PokeIdle, Idle Pokemoon, Tibidle, Grand Line IdleVerse ou outros), nem com a Twitch ou a Kick. Os nomes dos jogos e das plataformas pertencem aos seus donos.
 - **Cada jogo tem as suas regras** (por exemplo, quantas contas cada pessoa pode ter). Na dúvida, confira as regras do jogo que você usa.
 - **Twitch e Kick também têm as suas regras.** O farm de lives funciona como outras ferramentas parecidas que a comunidade já usa; mesmo assim, use seguindo as regras de cada plataforma.
 - O uso é **por sua conta e risco**. O app é oferecido como está, sem garantia, e o autor não se responsabiliza por contas suspensas, banidas ou por perda de itens, pontos ou progresso.
-- Se você é dono de um dos jogos ou de uma das ferramentas citadas e quer que algo mude ou seja retirado, é só abrir uma [issue aqui no GitHub](https://github.com/MarcosPauloLG/multiidle/issues).
+- Se você é dono de um dos jogos ou de uma das ferramentas citadas e quer que algo mude ou seja retirado, é só abrir uma [issue aqui no GitHub](https://github.com/MarcosPauloLG/grindeck/issues).
 
 ---
 

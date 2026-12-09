@@ -223,8 +223,8 @@ module.exports = async function selftest({ win, tray, quit }) {
     await ui('document.getElementById("btn-vote").click()');
     await sleep(300);
     const menu = await ui('[...document.querySelectorAll("#popover button")].map(b => b.textContent)');
-    check('Com 2 contas, Votar pergunta qual conta', menu.includes('Votar com Conta 1') && menu.includes('Votar com Conta 2'), menu.join(' | '));
-    await ui('[...document.querySelectorAll("#popover button")].find(b => b.textContent === "Votar com Conta 2").click()');
+    check('Com 2 contas, Votar pergunta qual conta', menu.includes('Votar com Conta 1 (dentro do app)') && menu.includes('Votar com Conta 2 (dentro do app)'), menu.join(' | '));
+    await ui('[...document.querySelectorAll("#popover button")].find(b => b.textContent === "Votar com Conta 2 (dentro do app)").click()');
     await sleep(2500);
     const voteWins = BrowserWindow.getAllWindows().filter((w) => w !== win);
     const voteWin = voteWins[voteWins.length - 1];

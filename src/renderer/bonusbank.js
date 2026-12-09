@@ -6,7 +6,7 @@
 // Prioridade dos bônus e banco de horas
 //
 // Cada jogo tem uma ordem de bônus (ex.: 1º XP, 2º Drop, 3º Captura). O
-// MultiIdle soma as horas que ELE resgatou em cada bônus (não lê o jogo):
+// Grindeck soma as horas que ELE resgatou em cada bônus (não lê o jogo):
 // resgatou 1h, soma 1h; o tempo vai descendo sozinho.
 //   - Resgata o primeiro bônus da ordem que ainda não está "cheio".
 //   - Um bônus fica cheio quando chega a 24h e só volta a ser resgatado

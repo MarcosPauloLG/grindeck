@@ -18,7 +18,7 @@ module.exports = async function cpuMap({ win, quit }) {
     const map = {};
     for (const wc of webContents.getAllWebContents()) {
       const pid = wc.getOSProcessId();
-      const label = names[wc.id] || (wc === win.webContents ? 'janela do MultiIdle' : `${wc.getType()} ${wc.getURL().slice(0, 60)}`);
+      const label = names[wc.id] || (wc === win.webContents ? 'janela do Grindeck' : `${wc.getType()} ${wc.getURL().slice(0, 60)}`);
       map[pid] = map[pid] ? `${map[pid]} + ${label}` : label;
     }
     fs.writeFileSync(path.join(out, 'cpu-map.json'), JSON.stringify(map));

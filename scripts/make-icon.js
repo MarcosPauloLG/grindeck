@@ -1,47 +1,13 @@
 'use strict';
-// Gera build/icon.ico (ícone do instalador e do .exe) com o mesmo desenho do
-// ícone do app (makeIcon em src/main.js): quadrado roxo arredondado com 4
-// quadradinhos brancos. Bordas suavizadas (várias amostras por pixel).
+// Gera build/icon.ico (ícone do instalador e do .exe) com o desenho de
+// src/icone.js, o mesmo da janela e da bandeja.
 // Uso: node scripts/make-icon.js
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const ROXO = [0x7c, 0x5b, 0xf2];
-const AMOSTRAS = 4;
-
-function cor(size, x, y) {
-  const r = size * 0.22; const pad = size * 0.2; const gap = Math.max(1, size * 0.08);
-  const cell = (size - pad * 2 - gap) / 2;
-  const cx = Math.min(Math.max(x, r), size - r); const cy = Math.min(Math.max(y, r), size - r);
-  if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) return null;
-  for (const ox of [pad, pad + cell + gap]) {
-    for (const oy of [pad, pad + cell + gap]) {
-      if (x >= ox && x < ox + cell && y >= oy && y < oy + cell) return [255, 255, 255];
-    }
-  }
-  return ROXO;
-}
-
-function rgba(size) {
-  const px = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let r = 0; let g = 0; let b = 0; let a = 0;
-      for (let sy = 0; sy < AMOSTRAS; sy++) {
-        for (let sx = 0; sx < AMOSTRAS; sx++) {
-          const c = cor(size, x + (sx + 0.5) / AMOSTRAS, y + (sy + 0.5) / AMOSTRAS);
-          if (!c) continue;
-          r += c[0]; g += c[1]; b += c[2]; a += 1;
-        }
-      }
-      const i = (y * size + x) * 4;
-      if (a) { px[i] = r / a; px[i + 1] = g / a; px[i + 2] = b / a; }
-      px[i + 3] = Math.round((a / (AMOSTRAS * AMOSTRAS)) * 255);
-    }
-  }
-  return px;
-}
+const { pixels } = require('../src/icone');
+const rgba = (size) => pixels(size);
 
 const CRC = (() => {
   const t = new Uint32Array(256);

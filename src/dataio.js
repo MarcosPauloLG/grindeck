@@ -66,7 +66,7 @@ function freeName(target) {
 // target: caminho da pasta a criar (nome escolhido no "Salvar como").
 async function exportTo(dataDir, target, logins, machine) {
   const top = freeName(target);
-  const dst = path.join(top, 'dados'); // "MultiIdle dados <dia>dados..."
+  const dst = path.join(top, 'dados'); // "Grindeck dados <dia>dados..."
   const stats = await copyTree(dataDir, dst);
   if (logins) {
     fs.writeFileSync(path.join(dst, 'logins.json'), JSON.stringify(logins));
@@ -77,9 +77,9 @@ async function exportTo(dataDir, target, logins, machine) {
 
 async function stageImport(dataDir, picked) {
   const src = findData(picked);
-  if (!src) return { ok: false, why: 'essa pasta não é uma pasta "dados" do MultiIdle (não tem config.json)' };
+  if (!src) return { ok: false, why: 'essa pasta não é uma pasta "dados" do Grindeck (não tem config.json)' };
   const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
-  if (same(src, dataDir)) return { ok: false, why: 'essa já é a pasta de dados que o MultiIdle está usando' };
+  if (same(src, dataDir)) return { ok: false, why: 'essa já é a pasta de dados que o Grindeck está usando' };
   const stage = stagingOf(dataDir);
   if (same(src, stage)) return { ok: false, why: 'escolha a pasta original, não a cópia em preparo' };
   await fs.promises.rm(stage, { recursive: true, force: true });
@@ -95,7 +95,7 @@ function renameRetry(a, b) {
   for (let i = 0; ; i++) {
     try { fs.renameSync(a, b); return; } catch (err) {
       if (i >= 20) throw err;
-      sleepSync(250); // o MultiIdle anterior ainda pode estar fechando
+      sleepSync(250); // o Grindeck anterior ainda pode estar fechando
     }
   }
 }

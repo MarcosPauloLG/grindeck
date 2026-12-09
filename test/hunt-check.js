@@ -25,6 +25,12 @@ module.exports = async function huntCheck({ win, quit }) {
     await ui(`document.getElementById('btn-hunt').click(); true`);
     let base = '';
     for (let i = 0; i < 40 && !/áreas/.test(base); i++) { await sleep(500); base = await ui(`document.getElementById('hunt-base').textContent`); }
+    // Desde 12/2026 o Pokemoon só manda as áreas para conta logada (a conta de teste não tem login).
+    if (!/\d+ áreas/.test(base)) {
+      const msg = await ui(`document.getElementById('hunt-body').textContent`);
+      check('Sem login no Pokemoon: avisa para entrar com uma conta logada', /logada|entre no jogo/i.test(msg), msg.slice(0, 120));
+      return;
+    }
     check('Carrega as áreas do Pokemoon', /\d+ áreas/.test(base), base);
     await sleep(800);
     await set('poke', 'Tyranitar');
