@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.3',
+    itens: [
+      '🗡️ **Huntera no catálogo:** o MMORPG de navegador estilo Tibia, com caça automática, já aparece na lista de jogos. É só adicionar uma conta.',
+    ],
+  },
+  {
     versao: '0.7.2',
     itens: [
       '⏱️ **PokeAFK também usa as horas do jogo.** O Grindeck lê "Seus bônus guardados" na janela "Bônus de live" e segue a regra 24h / 12h / 12h: com o XP acima de 24h, resgata Drop até 12h, depois Captura até 12h.',
