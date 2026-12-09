@@ -4,6 +4,13 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.2',
+    itens: [
+      '⏱️ **PokeAFK também usa as horas do jogo.** O Grindeck lê "Seus bônus guardados" na janela "Bônus de live" e segue a regra 24h / 12h / 12h: com o XP acima de 24h, resgata Drop até 12h, depois Captura até 12h.',
+      '🛟 **Nenhum bônus desliga:** qualquer bônus com menos de 1h passa na frente. E com tudo cheio, em vez de guardar os pontos, continua resgatando XP (no PokeAFK, até o máximo de 48h do jogo).',
+    ],
+  },
+  {
     versao: '0.7.1',
     itens: [
       '⏱️ **PokeIdle: horas de bônus do próprio jogo.** O Grindeck lê nas janelas "Bônus Twitch" e "Bônus na Kick" quanto falta de XP, Capture e Shiny, e resgata com base nisso. Veja em "Mostrar lives" da conta.',

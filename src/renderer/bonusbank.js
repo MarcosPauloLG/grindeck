@@ -6,15 +6,18 @@
 // Prioridade dos bônus e banco de horas
 //
 // Cada jogo tem uma ordem de bônus (ex.: 1º XP, 2º Drop, 3º Captura). O
-// Grindeck soma as horas que ELE resgatou em cada bônus (no PokeIdle, troca
-// pelas horas lidas do próprio jogo: bonusjogo.js):
+// Grindeck soma as horas que ELE resgatou em cada bônus (no PokeIdle e no
+// PokeAFK, troca pelas horas lidas do próprio jogo: bonusjogo.js):
 // resgatou 1h, soma 1h; o tempo vai descendo sozinho.
+// A meta é nenhum bônus desligar.
+//   - Emergência: bônus com menos de 1h é resgatado antes de tudo.
 //   - Resgata o primeiro bônus da ordem que ainda não está "cheio".
 //   - O 1º (ex.: XP) enche em 24h e só volta a ser resgatado quando cai
 //     abaixo de 12h. Enquanto ele desce de 24h para 12h, vão os outros.
 //   - Os outros (2º, 3º...) enchem em 12h: o 2º vai até 12h, aí passa
 //     para o 3º, que também vai até 12h.
-//   - Todos cheios: guarda os pontos até algum baixar.
+//   - Todos cheios: continua resgatando o 1º (no PokeAFK, sem passar de
+//     48h, o máximo que o jogo guarda).
 // No PokeAFK o bônus da Twitch e o da Kick são o mesmo no jogo (um banco só);
 // no PokeIdle cada site tem o seu.
 // ---------------------------------------------------------------------------
@@ -24,6 +27,8 @@ const BANK_FULL = 24 * HORA;
 const BANK_LOW = 12 * HORA;
 // Limite de cada bônus: o 1º até 24h, os outros até 12h.
 const bankLimit = (i) => (i === 0 ? BANK_FULL : BANK_LOW);
+const BANK_URGENTE = 1 * HORA; // abaixo disso o bônus passa na frente (para não desligar)
+const BANK_CAP_AFK = 48 * HORA; // o PokeAFK guarda no máximo 48h por bônus
 
 const isPokeAfk = (g) => !!g && (g.id === 'pokeafk' || /pokeafk/i.test(g.url || ''));
 
@@ -90,11 +95,23 @@ function poolStatus(p, prio, site) {
 function chooseBonus(p, site) {
   const prio = prioOfPanel(p);
   if (!prio || !prio.on || !prio[site].length) return null;
-  const { list, pool } = poolStatus(p, prio, site);
-  const pick = list.findIndex((_, i) => !pool.full[i]);
-  if (pick < 0) return { titles: [], why: 'todos cheios (1º em 24h, os outros em 12h): guardando os pontos' };
-  const why = pick === 0 ? 'prioridade 1' : `prioridade ${pick + 1} (1º bateu 24h e ainda não caiu de 12h${pick > 1 ? '; os do meio em 12h' : ''})`;
-  return { titles: [list[pick], ...list.filter((_, i) => i !== pick)], pick, why };
+  const { list, pool, rem } = poolStatus(p, prio, site);
+  const fila = (pick) => [list[pick], ...list.filter((_, i) => i !== pick)];
+  // Emergência: nenhum bônus pode desligar. O que tiver menos de 1h vai na frente.
+  const urg = list.findIndex((_, i) => rem[i] < BANK_URGENTE);
+  if (urg >= 0) return { titles: fila(urg), pick: urg, why: `${shortBonus(list[urg])} com menos de 1h: resgata antes de desligar` };
+  let pick = list.findIndex((_, i) => !pool.full[i]);
+  if (pick >= 0) {
+    const why = pick === 0 ? 'prioridade 1' : `prioridade ${pick + 1} (1º bateu 24h e ainda não caiu de 12h${pick > 1 ? '; os do meio em 12h' : ''})`;
+    return { titles: fila(pick), pick, why };
+  }
+  // Todos cheios: continua no 1º (XP). No PokeAFK o jogo guarda até 48h por
+  // bônus; se não cabe, vai o de menos horas que caiba; nenhum cabe, guarda.
+  const cabe = (i) => !isPokeAfk(gameById(p.gameId)) || rem[i] + durOf(list[i]) <= BANK_CAP_AFK;
+  if (cabe(0)) return { titles: fila(0), pick: 0, why: 'todos cheios: continua no 1º' };
+  pick = list.map((_, i) => i).filter(cabe).sort((a, b) => rem[a] - rem[b])[0];
+  if (pick === undefined) return { titles: [], why: 'todos perto de 48h (o máximo do PokeAFK): guardando os pontos' };
+  return { titles: fila(pick), pick, why: '1º perto de 48h (máximo do PokeAFK): o de menos horas' };
 }
 
 // Títulos a tentar no resgate: pela prioridade (se ligada) ou o prêmio fixo da conta.
