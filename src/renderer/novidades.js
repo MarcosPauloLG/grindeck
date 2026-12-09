@@ -4,6 +4,13 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.1',
+    itens: [
+      '⏱️ **PokeIdle: horas de bônus do próprio jogo.** O Grindeck lê nas janelas "Bônus Twitch" e "Bônus na Kick" quanto falta de XP, Capture e Shiny, e resgata com base nisso. Veja em "Mostrar lives" da conta.',
+      '📋 **Regra nova dos bônus:** o 1º (XP) vai até 24h; enquanto ele desce para 12h, o 2º vai até 12h e depois o 3º até 12h. XP abaixo de 12h, volta para o XP. Tudo cheio: guarda os pontos.',
+    ],
+  },
+  {
     versao: '0.7.0',
     itens: [
       '⚙️ **O MultiIdle agora se chama Grindeck!** Nome novo, ícone novo (a engrenagem com as suas contas) e um tema novo nas cores dele. Suas contas, logins e configurações continuam todos aqui.',

@@ -6,14 +6,15 @@
 // Prioridade dos bônus e banco de horas
 //
 // Cada jogo tem uma ordem de bônus (ex.: 1º XP, 2º Drop, 3º Captura). O
-// Grindeck soma as horas que ELE resgatou em cada bônus (não lê o jogo):
+// Grindeck soma as horas que ELE resgatou em cada bônus (no PokeIdle, troca
+// pelas horas lidas do próprio jogo: bonusjogo.js):
 // resgatou 1h, soma 1h; o tempo vai descendo sozinho.
 //   - Resgata o primeiro bônus da ordem que ainda não está "cheio".
-//   - Um bônus fica cheio quando chega a 24h e só volta a ser resgatado
-//     quando cai abaixo de 12h. Enquanto o XP desce de 24h para 12h, vai o
-//     2º (drop); se o 2º também encher, vai o 3º (captura).
-//   - Todos cheios: resgata o de menos horas, sem passar de 48h (o máximo
-//     que o jogo guarda); se passaria, guarda os pontos.
+//   - O 1º (ex.: XP) enche em 24h e só volta a ser resgatado quando cai
+//     abaixo de 12h. Enquanto ele desce de 24h para 12h, vão os outros.
+//   - Os outros (2º, 3º...) enchem em 12h: o 2º vai até 12h, aí passa
+//     para o 3º, que também vai até 12h.
+//   - Todos cheios: guarda os pontos até algum baixar.
 // No PokeAFK o bônus da Twitch e o da Kick são o mesmo no jogo (um banco só);
 // no PokeIdle cada site tem o seu.
 // ---------------------------------------------------------------------------
@@ -21,7 +22,8 @@
 const HORA = 3600 * 1000;
 const BANK_FULL = 24 * HORA;
 const BANK_LOW = 12 * HORA;
-const BANK_CAP = 48 * HORA;
+// Limite de cada bônus: o 1º até 24h, os outros até 12h.
+const bankLimit = (i) => (i === 0 ? BANK_FULL : BANK_LOW);
 
 const isPokeAfk = (g) => !!g && (g.id === 'pokeafk' || /pokeafk/i.test(g.url || ''));
 
@@ -48,6 +50,7 @@ function sanitizeBank(b) {
     out[k] = {
       until: (Array.isArray(v.until) ? v.until : []).slice(0, 4).map((n) => Number(n) || 0),
       full: (Array.isArray(v.full) ? v.full : []).slice(0, 4).map((n) => !!n),
+      jogo: Math.max(0, Number(v.jogo) || 0), // quando as horas foram lidas do jogo (0 = nunca)
     };
   }
   return out;
@@ -68,14 +71,18 @@ function poolOf(p, key, n) {
   return pool;
 }
 
-// Horas que sobram em cada bônus + atualiza o "cheio" (24h liga, abaixo de 12h desliga).
+// Horas que sobram em cada bônus + atualiza o "cheio":
+// 1º: 24h liga, abaixo de 12h desliga. Os outros: cheio a partir de 12h.
 function poolStatus(p, prio, site) {
   const list = prio[site];
   const pool = poolOf(p, poolKey(prio, site), list.length);
   const now = Date.now();
   const rem = list.map((_, i) => Math.max(0, (pool.until[i] || 0) - now));
   // Folga de 1 min: "bateu 24h" mesmo que o relógio já tenha andado uns segundos.
-  rem.forEach((r, i) => { if (r >= BANK_FULL - 60000) pool.full[i] = true; else if (r < BANK_LOW) pool.full[i] = false; });
+  rem.forEach((r, i) => {
+    if (r >= bankLimit(i) - 60000) pool.full[i] = true;
+    else if (i > 0 || r < BANK_LOW) pool.full[i] = false;
+  });
   return { list, pool, rem };
 }
 
@@ -83,14 +90,10 @@ function poolStatus(p, prio, site) {
 function chooseBonus(p, site) {
   const prio = prioOfPanel(p);
   if (!prio || !prio.on || !prio[site].length) return null;
-  const { list, pool, rem } = poolStatus(p, prio, site);
-  let pick = list.findIndex((_, i) => !pool.full[i]);
-  let why = pick === 0 ? 'prioridade 1' : `prioridade ${pick + 1} (as anteriores estão acima de 12h depois de bater 24h)`;
-  if (pick < 0) {
-    const best = rem.indexOf(Math.min(...rem));
-    if (rem[best] + durOf(list[best]) <= BANK_CAP) { pick = best; why = 'todos cheios: o de menos horas'; }
-  }
-  if (pick < 0) return { titles: [], why: 'todos os bônus perto de 48h: guardando os pontos' };
+  const { list, pool } = poolStatus(p, prio, site);
+  const pick = list.findIndex((_, i) => !pool.full[i]);
+  if (pick < 0) return { titles: [], why: 'todos cheios (1º em 24h, os outros em 12h): guardando os pontos' };
+  const why = pick === 0 ? 'prioridade 1' : `prioridade ${pick + 1} (1º bateu 24h e ainda não caiu de 12h${pick > 1 ? '; os do meio em 12h' : ''})`;
   return { titles: [list[pick], ...list.filter((_, i) => i !== pick)], pick, why };
 }
 
@@ -117,7 +120,32 @@ function creditBonus(p, site, title) {
   save();
 }
 
-const fmtHoras = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+// Horas lidas do próprio jogo (bonusjogo.js): trocam a conta do Grindeck pelo
+// número real. lido = { XP: ms, Captura: ms, Shiny: ms } (0 = bônus parado).
+function bonusDoJogo(p, site, lido) {
+  const prio = prioOfPanel(p);
+  if (!prio || !prio[site] || !prio[site].length || !lido) return false;
+  const pool = poolOf(p, poolKey(prio, site), prio[site].length);
+  const agora = Date.now();
+  let mudou = false;
+  prio[site].forEach((t, i) => {
+    const nome = Object.keys(lido).find((k) => k.toLowerCase() === shortBonus(t).toLowerCase());
+    if (!nome) return;
+    const ate = agora + Math.max(0, Number(lido[nome]) || 0);
+    // Só grava se mudou mais de 2 min (o relógio do jogo mostra minutos).
+    if (Math.abs((pool.until[i] || 0) - ate) > 120000) { pool.until[i] = ate; mudou = true; }
+  });
+  pool.jogo = agora;
+  poolStatus(p, prio, site);
+  save();
+  return mudou;
+}
+
+const fmtHoras = (ms) => {
+  const m = Math.round(ms / 60000);
+  if (m >= 48 * 60) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
+  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+};
 
 // Curto nome do bônus para a tela: "pokeAFK +10% Drop · 1h" -> "Drop".
 function shortBonus(t) {
@@ -137,8 +165,8 @@ function bankRows(p) {
     return {
       label,
       next: c && c.titles.length ? shortBonus(c.titles[0]) : null,
-      why: c ? c.why : '',
-      items: list.map((t, i) => ({ name: shortBonus(t), title: t, rem: rem[i], full: pool.full[i] })),
+      why: (c ? c.why : '') + (pool.jogo ? ` · horas do jogo (lidas há ${Math.max(0, Math.round((Date.now() - pool.jogo) / 60000))} min)` : ''),
+      items: list.map((t, i) => ({ i, name: shortBonus(t), title: t, rem: rem[i], full: pool.full[i] })),
     };
   });
 }
@@ -160,11 +188,11 @@ function renderBank(p) {
     for (const it of r.items) {
       const cell = document.createElement('div');
       cell.className = `bank-item${it.full ? ' full' : ''}${r.next === it.name ? ' next' : ''}`;
-      cell.title = `${it.title}\n${it.full ? 'Cheio (bateu 24h): volta a resgatar abaixo de 12h' : 'Resgatando até 24h'}`;
+      cell.title = `${it.title}\n${it.i === 0 ? (it.full ? 'Cheio (bateu 24h): volta a resgatar abaixo de 12h' : 'Resgata até 24h') : (it.full ? 'Cheio (12h)' : 'Resgata até 12h')}`;
       cell.innerHTML = '<span></span><b></b><i><em></em></i>';
       cell.querySelector('span').textContent = it.name;
       cell.querySelector('b').textContent = fmtHoras(it.rem);
-      cell.querySelector('em').style.width = `${Math.min(100, (it.rem / BANK_CAP) * 100)}%`;
+      cell.querySelector('em').style.width = `${Math.min(100, (it.rem / bankLimit(it.i)) * 100)}%`;
       row.appendChild(cell);
     }
     return row;
