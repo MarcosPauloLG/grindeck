@@ -6,7 +6,6 @@
 
 **Todas as suas contas de jogos idle numa janela só. Leve, seguro e de código aberto.**
 
-<sub>Antes se chamava <b>MultiIdle</b>. Quem já usa não precisa fazer nada: o app se atualiza e mantém as contas.</sub>
 
 [![Baixar](https://img.shields.io/github/v/release/MarcosPauloLG/grindeck?label=Baixar&style=for-the-badge&color=ffb020)](https://github.com/MarcosPauloLG/grindeck/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d6?style=for-the-badge)
