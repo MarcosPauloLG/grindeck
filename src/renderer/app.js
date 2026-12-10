@@ -414,6 +414,7 @@ function createView(p) {
           <button data-act="zoom-in" title="Aumentar zoom">${ICONS.plus}</button>
         </span>
         <button data-act="lives" class="lives-badge" hidden></button>
+        <button data-act="espelho" class="espelho-btn" hidden></button>
         <button data-act="mute" title="Mutar este painel"></button>
         <button data-act="cpu" class="cpu-btn" title="Modo de CPU: Normal → Eco → Pausado"></button>
         <button data-act="max" title="Maximizar"></button>
@@ -668,6 +669,7 @@ function onPanelAction(v, act, btn) {
     case 'zoom-in': stepZoom(v, 1); break;
     case 'zoom-out': stepZoom(v, -1); break;
     case 'zoom-reset': p.zoom = 1; applyZoom(v); save(); break;
+    case 'espelho': if (typeof ecoAlternarConta === 'function') ecoAlternarConta(v); break; // eslint-disable-line no-undef
     case 'mute':
       if (cfg.globalMuted) { toast('Tudo está mutado. Use o botão de som no topo.'); break; }
       p.muted = !p.muted; applyMute(v); save();

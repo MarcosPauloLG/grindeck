@@ -3,7 +3,7 @@ Remove-Item -LiteralPath $Out -Recurse -Force -ErrorAction SilentlyContinue
 $data = Join-Path $Out 'dados'
 $shots = Join-Path $Out 'shots'
 New-Item -ItemType Directory -Force $data, $shots | Out-Null
-[IO.File]::WriteAllText((Join-Path $data 'config.json'), '{"panels":[{"id":"a1","name":"Conta 1","gameId":"pokeafk","url":"https://example.com/","partition":"persist:painel-a1","muted":true,"zoom":1,"cpu":"normal"},{"id":"a2","name":"Conta 2","gameId":"pokeafk","url":"https://example.com/","partition":"persist:painel-a2","muted":true,"zoom":1,"cpu":"normal"},{"id":"a3","name":"Conta 3","gameId":"pokeafk","url":"https://example.com/","partition":"persist:painel-a3","muted":true,"zoom":1,"cpu":"normal"}],"layout":{"cols":2,"rows":1},"selectedGame":"all","trayHintShown":true,"window":{"x":-3000,"y":0,"width":1300,"height":900}}')
+[IO.File]::WriteAllText((Join-Path $data 'config.json'), '{"panels":[{"id":"a1","name":"Conta 1","gameId":"pokeafk","url":"https://example.com/","partition":"persist:painel-a1","muted":true,"zoom":1,"cpu":"normal"},{"id":"a2","name":"Conta 2","gameId":"pokeafk","url":"https://example.com/","partition":"persist:painel-a2","muted":true,"zoom":1,"cpu":"normal"},{"id":"a3","name":"Conta 3","gameId":"pokeafk","url":"https://example.com/","partition":"persist:painel-a3","muted":true,"zoom":1,"cpu":"normal"}],"layout":{"cols":2,"rows":1},"selectedGame":"all","trayHintShown":true,"window":{"x":100,"y":100,"width":1300,"height":900}}')
 # Conta antiga removida (login na pasta) e uma pasta sem login.
 $root = Split-Path $PSScriptRoot
 $env:MULTIIDLE_DATA = $data

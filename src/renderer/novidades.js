@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.7',
+    itens: [
+      '🪞 **Escolha quais telas espelhar:** com o Espelhar ligado, cada tela ganha um botão 🪞 na barra de cima. Clique nele para deixar aquela tela de fora (ela fica cinza) e espelhe só as que quiser, por exemplo a 3 e a 4. A escolha fica guardada.',
+    ],
+  },
+  {
     versao: '0.7.6',
     itens: [
       '🧹 **Botão Liberar RAM** no painel 📊 Consumo: recolhe a memória que o app e os jogos não estão usando e devolve ao Windows. A memória volta a subir aos poucos conforme os jogos precisam, então dá para apertar de novo quando quiser.',
