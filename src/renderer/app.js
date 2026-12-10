@@ -336,7 +336,7 @@ function accountsBlock(g) {
 // Votar: abre o link de votação do jogo numa janela com o login da conta
 // ---------------------------------------------------------------------------
 
-// Nome do navegador usado na votação (Brave, ou Chrome/Edge se não tiver).
+// Nome do navegador usado na votação (o padrão da pessoa; ou Brave/Chrome/Edge).
 let voteBrowser = null;
 api.voteBrowserName().then((n) => { voteBrowser = n; }).catch(() => {});
 
@@ -350,7 +350,7 @@ function openVote(anchor) {
   }
   const accounts = accountsOf(g.id);
   const open = (p) => api.openWindow(g.voteUrl, p ? p.partition : null);
-  // O Google não deixa entrar dentro de apps: vota no Brave (ou Chrome/Edge)
+  // O Google não deixa entrar dentro de apps: vota no navegador padrão (ou Brave/Chrome/Edge)
   // com um perfil só daquela conta, onde o login do Google fica guardado.
   const nav = voteBrowser || 'navegador';
   const brave = async (p) => {
