@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
   orphans: (known, hosts) => ipcRenderer.invoke('panel:orphans', { known, hosts }),
   openDevTools: (wcId) => ipcRenderer.invoke('panel:devtools', wcId),
   metrics: () => ipcRenderer.invoke('app:metrics'),
+  freeRam: () => ipcRenderer.invoke('app:free-ram'),
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
   hideToTray: () => ipcRenderer.invoke('app:hide'),
   dataInfo: () => ipcRenderer.invoke('app:data-info'),

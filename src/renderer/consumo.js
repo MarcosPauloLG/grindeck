@@ -50,6 +50,21 @@ function consumoMostrar(on) {
 
 $('#btn-consumo').addEventListener('click', () => consumoMostrar(!consumoAberto));
 $('#consumo-fechar').addEventListener('click', () => consumoMostrar(false));
+$('#consumo-liberar').addEventListener('click', async () => {
+  const b = $('#consumo-liberar');
+  if (b.disabled) return;
+  b.disabled = true;
+  b.textContent = '🧹 Liberando…';
+  try {
+    const r = await window.api.freeRam();
+    if (r) {
+      const ganho = Math.max(0, r.antes - r.depois);
+      toast(ganho > 0 ? `RAM liberada: ${memTxt(r.antes)} → ${memTxt(r.depois)} (−${memTxt(ganho)})` : 'A memória já estava enxuta.'); // eslint-disable-line no-undef
+    }
+  } catch { toast('Não foi possível liberar a RAM agora.'); } // eslint-disable-line no-undef
+  b.disabled = false;
+  b.textContent = '🧹 Liberar RAM';
+});
 $('#consumo-corpo').addEventListener('click', (e) => {
   const linha = e.target.closest('.consumo-conta');
   if (linha && typeof focusPanel === 'function') focusPanel(linha.dataset.id); // eslint-disable-line no-undef

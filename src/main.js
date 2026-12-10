@@ -436,6 +436,48 @@ async function setCpuMode(wc, mode, rate) {
 }
 
 // ---------------------------------------------------------------------------
+// Liberar RAM
+// ---------------------------------------------------------------------------
+
+const somaRamMB = () => Math.round(app.getAppMetrics().reduce((t, m) => t + (m.memory.workingSetSize || 0), 0) / 1024);
+let liberando = null;
+
+async function recolherLixo(wc) {
+  if (wc.isDestroyed() || cpuState.has(wc.id)) return; // pausada: o depurador já é dela
+  const dbg = wc.debugger;
+  if (dbg.isAttached()) return; // DevTools aberto
+  try {
+    dbg.attach('1.3');
+    await Promise.race([dbg.sendCommand('HeapProfiler.collectGarbage'), new Promise((r) => setTimeout(r, 3000))]);
+  } catch { /* segue */ }
+  try { if (dbg.isAttached() && !cpuState.has(wc.id)) dbg.detach(); } catch { /* já saiu */ }
+}
+
+function devolverPaginas(pids) {
+  const lista = pids.filter((n) => Number.isInteger(n) && n > 0).join(',');
+  if (process.platform !== 'win32' || !lista) return Promise.resolve();
+  const ps = 'Add-Type -Name W -Namespace GD -MemberDefinition \'[DllImport("psapi.dll")] public static extern bool EmptyWorkingSet(IntPtr h);\';'
+    + `foreach($i in @(${lista})){ try { $p = Get-Process -Id $i -ErrorAction Stop; [void][GD.W]::EmptyWorkingSet($p.Handle) } catch {} }`;
+  return new Promise((resolve) => {
+    require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { windowsHide: true, timeout: 20000 }, () => resolve());
+  });
+}
+
+function liberarRam() {
+  if (liberando) return liberando;
+  liberando = (async () => {
+    const antes = somaRamMB();
+    const alvos = webContents.getAllWebContents().filter((wc) => !wc.isDestroyed());
+    await Promise.all(alvos.map(recolherLixo));
+    await devolverPaginas(app.getAppMetrics().map((m) => m.pid));
+    await new Promise((r) => setTimeout(r, 600));
+    return { antes, depois: somaRamMB() };
+  })().finally(() => { liberando = null; });
+  return liberando;
+}
+
+// ---------------------------------------------------------------------------
 // IPC com a interface
 // ---------------------------------------------------------------------------
 
@@ -562,6 +604,14 @@ function registerIpc() {
     }), { cpu: 0, memMB: 0 });
     total.memMB = Math.round(total.memMB);
     return { total, byWc, sys: { free: os.freemem(), total: os.totalmem(), cores: os.cpus().length } };
+  });
+
+  // Liberar RAM: pede ao V8 de cada parte (janela e contas) para recolher o
+  // lixo da memória e depois devolve ao Windows as páginas paradas de cada
+  // processo do app (EmptyWorkingSet). Só mexe nos processos do próprio app.
+  ipcMain.handle('app:free-ram', async (e) => {
+    if (!fromMainWindow(e)) return null;
+    return liberarRam();
   });
 
   ipcMain.handle('app:relaunch', (e) => {

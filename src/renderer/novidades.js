@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.6',
+    itens: [
+      '🧹 **Botão Liberar RAM** no painel 📊 Consumo: recolhe a memória que o app e os jogos não estão usando e devolve ao Windows. A memória volta a subir aos poucos conforme os jogos precisam, então dá para apertar de novo quando quiser.',
+    ],
+  },
+  {
     versao: '0.7.5',
     itens: [
       '🗳️ **Votar abre no seu navegador padrão** (Chrome, Edge, Brave, Firefox, Opera ou Vivaldi), não só no Brave. Cada conta continua com o seu perfil, onde o login do Google fica guardado.',
