@@ -126,14 +126,16 @@ function redeemTitles(lv) {
 }
 
 // Resgatou: soma a duração no banco do bônus resgatado.
-function creditBonus(p, site, title) {
+// name: o nome do prêmio no canal (pode ser o de 3h quando o canal não tem o de 1h).
+function creditBonus(p, site, title, name) {
   const prio = prioOfPanel(p);
   if (!prio || !prio.on) return;
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%+]+/g, ' ').trim();
   const i = prio[site].findIndex((t) => norm(t) === norm(title));
   if (i < 0) return;
   const pool = poolOf(p, poolKey(prio, site), prio[site].length);
-  pool.until[i] = Math.max(Date.now(), pool.until[i] || 0) + durOf(title);
+  const dur = /\d+\s*h\b/i.test(name || '') ? durOf(name) : durOf(title);
+  pool.until[i] = Math.max(Date.now(), pool.until[i] || 0) + dur;
   save();
 }
 

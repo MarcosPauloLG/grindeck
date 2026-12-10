@@ -71,6 +71,18 @@ module.exports = async function bonusCheck({ win, quit }) {
     await setRem('b2', 'twitch', [24]);
     check('PokeIdle: XP cheio na Twitch não muda a Kick', await pick('b2', 'twitch') !== 'XP' && await pick('b2', 'kick') === 'XP', `${await pick('b2', 'twitch')} / ${await pick('b2', 'kick')}`);
 
+    // Canal sem o bônus de 1h: pega o mesmo bônus na menor duração (3h) e soma 3h.
+    const escolhe = (cards, titles) => ui(`(() => { const f = pickReward(${JSON.stringify(cards)}.map((name) => ({ name })), ${JSON.stringify(titles)}); return f ? f.c.name : null; })()`);
+    const PI = ['Bônus +15% XP PokeIdle', 'Bônus de +15% Capture Boost', 'Bônus de +15% Shiny Boost'];
+    check('Canal com o de 1h: continua no de 1h', await escolhe(['Bônus +15% XP PokeIdle (3h)', 'Bônus +15% XP PokeIdle'], PI) === 'Bônus +15% XP PokeIdle');
+    check('Canal sem o de 1h: pega o de 3h do mesmo bônus', await escolhe(['Bônus +15% XP PokeIdle (5h)', 'Bônus +15% XP PokeIdle (3h)', 'Bônus de +15% Capture Boost'], PI) === 'Bônus +15% XP PokeIdle (3h)');
+    check('Vale para os 3 bônus (Shiny de 3h)', await escolhe(['Bônus de +15% Shiny Boost (3h)'], PI.slice(2)) === 'Bônus de +15% Shiny Boost (3h)');
+    check('PokeAFK sem o de 1h: pega o de 3h', await escolhe(['pokeAFK +10% XP · 6h', 'pokeAFK +10% XP · 3h'], ['pokeAFK +10% XP · 1h']) === 'pokeAFK +10% XP · 3h');
+    await setRem('b2', 'twitch', [0, 0, 0]);
+    await ui(`creditBonus(cfg.panels.find((x) => x.id === 'b2'), 'twitch', 'Bônus +15% XP PokeIdle', 'Bônus +15% XP PokeIdle (3h)'); true`);
+    const h3 = await ui(`(() => { const p = cfg.panels.find((x) => x.id === 'b2'); return Math.round(((p.bonusBank.twitch.until[0] || 0) - Date.now()) / 60000); })()`);
+    check('Resgatou o de 3h: soma 3h no banco', h3 >= 179 && h3 <= 180, `${h3} min`);
+
     // Tela: banco de horas na camada "Mostrar lives"
     await setRem('a1', 'all', [18.4, 6.2, 0]);
     console.log('showLives: ' + await ui(`(() => { try { showLivesFor('a1'); return 'ok'; } catch (e) { return e.stack; } })()`));
