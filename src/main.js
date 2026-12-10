@@ -745,8 +745,9 @@ function registerIpc() {
     try { return { ok: true, data: await huntdata.load(String(game), !!force, ses) }; } catch (err) { return { ok: false, why: err.message }; }
   });
 
-  // Votação no Brave (ou Chrome/Edge) com um perfil por conta: lá o login
-  // com Google funciona e fica guardado.
+  // Votação no navegador padrão (ou Brave/Chrome/Edge) com um perfil por conta:
+  // lá o login com Google funciona e fica guardado. A janela abre com metade
+  // da largura da tela onde está o Grindeck, centralizada.
   ipcMain.handle('vote:browser-name', (e) => {
     if (!fromMainWindow(e)) return null;
     const b = votelogin.findBrowser();
@@ -754,7 +755,11 @@ function registerIpc() {
   });
   ipcMain.handle('vote:open-browser', (e, { url, name, legacy }) => {
     if (!fromMainWindow(e)) return { ok: false, why: 'origem inválida' };
-    return votelogin.open(app.getPath('userData'), name, url, legacy);
+    const wa = (win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
+    const width = Math.round(wa.width / 2);
+    const height = Math.round(wa.height * 0.85);
+    const bounds = { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };
+    return votelogin.open(app.getPath('userData'), name, url, legacy, bounds);
   });
 
   // Janela avulsa (ex.: site de votação) usando o login de uma conta.

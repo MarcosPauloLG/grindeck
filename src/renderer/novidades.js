@@ -4,6 +4,13 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.5',
+    itens: [
+      '🗳️ **Votar abre no seu navegador padrão** (Chrome, Edge, Brave, Firefox, Opera ou Vivaldi), não só no Brave. Cada conta continua com o seu perfil, onde o login do Google fica guardado.',
+      '📐 A janela de votação agora abre menor: metade da largura da tela, no meio.',
+    ],
+  },
+  {
     versao: '0.7.4',
     itens: [
       '⏳ **Canal sem o bônus de 1h:** alguns canais só têm bônus de 3h para cima. Agora o Grindeck pega o mesmo bônus na menor duração que o canal tiver (ex.: XP de 3h) e soma as 3h no banco de horas. Vale para os 3 bônus, no PokeIdle e no PokeAFK.',
