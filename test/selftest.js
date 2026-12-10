@@ -274,7 +274,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     await sleep(400);
     await shot('07-gerenciar');
     const manageRows = await ui('document.querySelectorAll("#manage-list .manage-row").length');
-    check('Gerenciar lista todos os jogos', manageRows === 9, `${manageRows}`);
+    check('Gerenciar lista todos os jogos', manageRows === 10, `${manageRows}`);
     await ui('document.getElementById("dlg-manage").close()');
 
     await ui('document.getElementById("btn-settings").click()');
@@ -285,7 +285,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     // Config salva em disco
     await sleep(1200);
     const saved = JSON.parse(fs.readFileSync(path.join(require('electron').app.getPath('userData'), 'config.json'), 'utf8'));
-    check('Config salva no disco', saved.panels.length === 7 && saved.games.length === 9 && saved.panels[0].muted === true
+    check('Config salva no disco', saved.panels.length === 7 && saved.games.length === 10 && saved.panels[0].muted === true
       && saved.panels.every((p) => p.gameId), `${saved.panels.length} contas, ${saved.games.length} jogos`);
   } catch (err) {
     check('Erro inesperado', false, err.stack);

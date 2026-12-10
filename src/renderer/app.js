@@ -34,7 +34,10 @@ const DEFAULT_GAMES = [
   { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/login?aba=jogar', color: '#8b5cf6', voteUrl: 'https://topidle.com/jogo/idle-pokemoon-43659f' },
   { id: 'tibidle', name: 'Tibidle', url: 'https://play.tibidle.com/', color: '#f59e0b' },
   { id: 'grandline', name: 'Grand Line IdleVerse', url: 'https://grandline.idleverse.online/play/', color: '#3b82f6' },
+  { id: 'huntera', name: 'Huntera', url: 'https://huntera.com.br/login', color: '#14b8a6' },
 ];
+// Jogos que já vinham antes da lista de "jogos já oferecidos" (gamesSeeded = true).
+const JOGOS_ORIGINAIS = ['pokeafk', 'pokeidle', 'pokemoon', 'tibidle', 'grandline'];
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const LAYOUTS = [[1, 1], [2, 1], [1, 2], [3, 1], [2, 2], [3, 2], [2, 3], [4, 2], [3, 3], [4, 3], [5, 3], [4, 4]];
@@ -1604,10 +1607,16 @@ function attachGame(p) {
 async function init() {
   cfg = await api.getConfig();
   cfg.games = (cfg.games || []).map(sanitizeGame).filter(Boolean);
-  if (!cfg.gamesSeeded) {
-    for (const d of DEFAULT_GAMES) if (!gameById(d.id)) cfg.games.push(sanitizeGame({ ...d }));
-    cfg.gamesSeeded = true;
+  // Cada jogo padrão entra no catálogo uma vez só (quem removeu não vê voltar;
+  // jogo novo da lista aparece para quem já usava o app).
+  const oferecidos = Array.isArray(cfg.gamesSeeded) ? cfg.gamesSeeded.filter((x) => typeof x === 'string')
+    : cfg.gamesSeeded ? [...JOGOS_ORIGINAIS] : [];
+  for (const d of DEFAULT_GAMES) {
+    if (oferecidos.includes(d.id)) continue;
+    if (!gameById(d.id)) cfg.games.push(sanitizeGame({ ...d }));
+    oferecidos.push(d.id);
   }
+  cfg.gamesSeeded = oferecidos;
   // Links antigos do catálogo: troca pelos que já abrem o jogo logado.
   const LINKS_ANTIGOS = { pokemoon: ['https://idlepokemoon.com.br/', 'https://idlepokemoon.com.br/play'], tibidle: ['https://tibidle.com/'] };
   for (const d of DEFAULT_GAMES) {
