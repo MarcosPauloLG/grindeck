@@ -113,11 +113,19 @@ const bonusListOf = (g) => (g && (BONUS_1H[g.id] || BONUS_1H[Object.keys(BONUS_1
 // ("Bônus +15% XP PokeIdle" não pode pegar "Bônus +15% XP PokeIdle (5h)").
 // Pontuação não conta: "XP - 1h" é o mesmo que "XP · 1h".
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%+]+/g, ' ').trim();
+// Canal sem o de 1h (alguns só têm de 3h para cima): pega o mesmo bônus na menor
+// duração que o canal tiver, antes de passar para o próximo bônus da lista.
 const pickReward = (cards, titles) => {
+  const semHora = (s) => norm(s).replace(/\b\d+ ?h\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const horas = (s) => { const m = norm(s).match(/\b(\d+) ?h\b/); return m ? Number(m[1]) : 1; };
   for (const t of titles) {
     const nt = norm(t); if (!nt) continue;
     let c = cards.find((x) => norm(x.name) === nt);
     if (!c) c = cards.find((x) => { const nn = norm(x.name); return nn.includes(nt) && !/\b\d+ ?h\b/.test(nn.replace(nt, ' ')); });
+    if (!c) {
+      const bt = semHora(t);
+      c = cards.filter((x) => bt && semHora(x.name) === bt).sort((a, b) => horas(a.name) - horas(b.name))[0];
+    }
     if (c) return { c, t };
   }
   return null;
@@ -676,7 +684,7 @@ async function doRedeem(lv) {
     if (r && r.cost) { lv.cost = r.cost; rememberCost(lv, r.title, r.cost); }
     if (r && r.ok) {
       L.lastRedeem[lv.site] = Date.now();
-      creditBonus(lv.p, lv.site, r.title);
+      creditBonus(lv.p, lv.site, r.title, r.name);
       save();
       lv.lastRedeemMsg = `resgatou "${r.title}" às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}`;
       log(`${lv.p.name}: RESGATOU "${r.name || r.title}" (${r.cost} pontos) em ${lv.channel} (${SITE_NAME[lv.site]})${r.confirmed ? '' : ' (sem confirmação na tela)'}`);

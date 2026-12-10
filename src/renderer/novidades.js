@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.4',
+    itens: [
+      '⏳ **Canal sem o bônus de 1h:** alguns canais só têm bônus de 3h para cima. Agora o Grindeck pega o mesmo bônus na menor duração que o canal tiver (ex.: XP de 3h) e soma as 3h no banco de horas. Vale para os 3 bônus, no PokeIdle e no PokeAFK.',
+    ],
+  },
+  {
     versao: '0.7.3',
     itens: [
       '🗡️ **Huntera no catálogo:** o MMORPG de navegador estilo Tibia, com caça automática, já aparece na lista de jogos. É só adicionar uma conta.',
