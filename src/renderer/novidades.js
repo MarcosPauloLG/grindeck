@@ -4,6 +4,12 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '0.7.8',
+    itens: [
+      '🔥 **Combos do Hardmode (Idle Pokemoon):** em Caçadas, a aba nova **Combos Hardmode** mostra todos os ciclos de 6 tipos de TM AoE com os tipos que você escolher, na ordem do time e com o efeito de cada combo. Dá para permitir ou não o Normal e os tipos que podem pegar imunidade, e escolher o tipo da hunt para ver quem é imune.',
+    ],
+  },
+  {
     versao: '0.7.7',
     itens: [
       '🪞 **Escolha quais telas espelhar:** com o Espelhar ligado, cada tela ganha um botão 🪞 na barra de cima. Clique nele para deixar aquela tela de fora (ela fica cinza) e espelhe só as que quiser, por exemplo a 3 e a 4. A escolha fica guardada.',
