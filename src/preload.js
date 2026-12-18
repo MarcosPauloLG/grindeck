@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('api', {
   celCancelar: () => ipcRenderer.invoke('celular:cancelar'),
   celPin: (pin, atual) => ipcRenderer.invoke('celular:pin', { pin, atual }),
   celRemover: (id) => ipcRenderer.invoke('celular:remover', id),
+  celAoVivoFechar: (conta) => ipcRenderer.invoke('celular:aovivo-fechar', conta),
   celResponder: (id, dados) => ipcRenderer.send('celular:resposta', { id, dados }),
   onCelPedido: (cb) => ipcRenderer.on('celular:pedido', (_e, data) => cb(data)),
   onCelMudou: (cb) => ipcRenderer.on('celular:mudou', () => cb()),

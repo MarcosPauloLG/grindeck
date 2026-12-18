@@ -871,8 +871,8 @@ if (!app.requestSingleInstanceLock()) {
     extensions.init({ getConfig: () => config, save: saveConfigSoon, fromPartition: (p) => session.fromPartition(p) });
     await extensions.loadAll(panelPartitions()).catch((err) => console.warn('[extensões]', err));
     registerIpc();
-    celular.iniciar({ janela: () => win, ehJanela: fromMainWindow });
     navtrava.iniciar({ getConfig: () => config, janela: () => win, ehJanela: fromMainWindow });
+    celular.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, navtrava });
     createTray();
     createWindow();
     updater.init((s) => send('update:status', s));

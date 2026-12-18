@@ -1,17 +1,18 @@
 'use strict';
-/* global cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, applyMute, save, toast, aviso */
+/* global cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, descarregar, hostOf, applyMute, save, toast, aviso, scheduleSidebar */
 // Controle pelo celular: a seção "Celular" das Configurações e quem cumpre os
 // pedidos que chegam do celular (lista de contas e os 3 comandos permitidos).
 // Todos os nomes aqui começam com "cel" (os scripts da tela dividem o mesmo escopo).
 
 const CEL_STATUS = {
-  rodando: 'Rodando', travou: 'Travou', desconectada: 'Desconectada', pausada: 'Pausada', fechada: 'Fechada (LITE)', carregando: 'Carregando',
+  celular: 'No celular', rodando: 'Rodando', travou: 'Travou', desconectada: 'Desconectada', pausada: 'Pausada', fechada: 'Fechada (LITE)', carregando: 'Carregando',
 };
 let celInfo = null;
 let celTimer = null;
 
 function celStatusDe(v) {
   if (!v) return 'fechada';
+  if (v.noCelular) return 'celular';
   if (v.overlay === 'crash') return 'travou';
   if (v.overlay === 'error' || !navigator.onLine) return 'desconectada';
   if (v.unloaded) return 'fechada';
@@ -33,6 +34,7 @@ function celLista() {
 function celComando(conta, acao) {
   const v = views.get(conta);
   if (!v) return { erro: 'conta' };
+  if (v.noCelular) return { erro: 'no-celular' };
   const quebrada = v.overlay === 'crash' || v.overlay === 'error';
   if (acao === 'recarregar') {
     if (v.unloaded) recarregar(v);
@@ -56,9 +58,39 @@ function celComando(conta, acao) {
   return { erro: 'comando' };
 }
 
-api.onCelPedido(({ id, tipo, conta, acao }) => {
+// Controle ao vivo: a conta sai do painel (abre numa janela invisível para o celular).
+function celSairParaCelular(conta) {
+  const v = views.get(conta);
+  if (!v) return { erro: 'conta' };
+  let url = v.lastUrl || v.p.url;
+  try { if (v.ready) { const u = v.wv.getURL(); if (/^https:\/\//i.test(u) && hostOf(u) === hostOf(v.p.url)) url = u; } } catch { /* segue */ }
+  v.noCelular = true;
+  if (!v.unloaded) descarregar(v);
+  setOverlay(v, 'celular');
+  scheduleSidebar();
+  return { url, zoom: v.p.zoom || 1 };
+}
+function celVoltarDoCelular(conta, motivo) {
+  const v = views.get(conta);
+  if (!v || !v.noCelular) return { ok: true };
+  v.noCelular = false;
+  setOverlay(v, null);
+  recarregar(v);
+  if (motivo !== 'pc') toast(`${v.p.name} voltou do celular.`);
+  return { ok: true };
+}
+// Botão "Trazer de volta" no painel.
+function celTrazerDeVolta(v) { api.celAoVivoFechar(v.p.id); }
+
+api.onCelPedido(({ id, tipo, conta, acao, motivo }) => {
   let r;
-  try { r = tipo === 'lista' ? celLista() : tipo === 'cmd' ? celComando(conta, acao) : { erro: 'pedido' }; } catch { r = { erro: 'falhou' }; }
+  try {
+    if (tipo === 'lista') r = celLista();
+    else if (tipo === 'cmd') r = celComando(conta, acao);
+    else if (tipo === 'aovivo-sair') r = celSairParaCelular(conta);
+    else if (tipo === 'aovivo-voltar') r = celVoltarDoCelular(conta, motivo);
+    else r = { erro: 'pedido' };
+  } catch { r = { erro: 'falhou' }; }
   api.celResponder(id, r);
 });
 api.onCelMudou(() => celPintar());

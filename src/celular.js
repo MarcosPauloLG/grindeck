@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const { app, ipcMain, Notification } = require('electron');
 const P = require('./celular-proto');
 const qrcode = require('./vendor/qrcode');
+const aovivo = require('./aovivo');
 
 // Nos testes automáticos usa outras portas: nunca conversa com o Grindeck de verdade aberto no PC.
 const PORTAS = process.env.MULTIIDLE_SELFTEST ? [47910, 47911, 47912, 47913, 47914] : [47810, 47811, 47812, 47813, 47814];
@@ -20,7 +21,7 @@ const LIMITE_ERROS = 5;
 const BLOQUEIO = 5 * 60 * 1000;
 const SESSAO_OCIOSA = 15 * 60 * 1000;
 const MAX_SESSOES = 40;
-const MAX_CORPO = 16 * 1024;
+const MAX_CORPO = 32 * 1024;
 const ACOES = new Set(['recarregar', 'mutar', 'reabrir']);
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 // Nos testes automáticos a porta fica só neste PC (sem o aviso do firewall do Windows).
@@ -250,6 +251,25 @@ async function tratar(s, sid, m) {
     return (await pedirTela('cmd', { conta: m.conta, acao: m.acao })) || { erro: 'tela' };
   }
   if (m.t === 'ping') return { ok: true };
+  // Controle ao vivo (etapa 2). Abrir pede o PIN de novo (o PC confere) ou a digital do celular.
+  if (typeof m.t === 'string' && m.t.startsWith('aovivo-')) {
+    if (typeof m.conta !== 'string' || m.conta.length > 80) return { erro: 'conta' };
+    switch (m.t) {
+      case 'aovivo-abrir': {
+        if (m.bio !== true) {
+          const r = tentarPin(typeof m.pin === 'string' ? m.pin : '');
+          if (!r.ok) return r;
+        }
+        return aovivo.abrir(d.id, m.conta, m.largura, m.altura);
+      }
+      case 'aovivo-oferta': return aovivo.oferta(d.id, m.conta, m.sdp);
+      case 'aovivo-quadro': return aovivo.quadro(d.id, m.conta);
+      case 'aovivo-toque': return aovivo.entradaDoCelular(d.id, m.conta, m.ev);
+      case 'aovivo-ping': return aovivo.ping(d.id, m.conta);
+      case 'aovivo-fechar': return aovivo.fecharDoCelular(d.id, m.conta);
+      default: return { erro: 'comando' };
+    }
+  }
   return { erro: 'comando' };
 }
 
@@ -311,6 +331,7 @@ function iniciar(opcoes) {
   janela = opcoes.janela;
   ehJanela = opcoes.ehJanela;
   carregar();
+  aovivo.iniciar({ pedirTela, getConfig: opcoes.getConfig || (() => ({ panels: [] })), navtrava: opcoes.navtrava || null });
   ipcMain.handle('celular:estado', (e) => (ehJanela(e) ? estado() : null));
   ipcMain.handle('celular:conectar', (e) => (ehJanela(e) ? conectar() : null));
   ipcMain.handle('celular:cancelar', async (e) => {
@@ -336,10 +357,12 @@ function iniciar(opcoes) {
     if (!ehJanela(e)) return null;
     dados.dispositivos = dados.dispositivos.filter((d) => d.id !== id);
     for (const [sid, s] of sessoes) if (s.disp === id) sessoes.delete(sid);
+    aovivo.fecharDoDispositivo(id);
     salvar();
     await atualizarServidor();
     return estado();
   });
+  ipcMain.handle('celular:aovivo-fechar', (e, conta) => (ehJanela(e) && typeof conta === 'string' ? aovivo.fecharPeloPc(conta) : null));
   ipcMain.on('celular:resposta', (e, { id, dados: r } = {}) => {
     if (!ehJanela(e)) return;
     const f = pedidos.get(id);
@@ -350,6 +373,6 @@ function iniciar(opcoes) {
   setInterval(() => { if (qr && Date.now() > qr.ate) { qr = null; atualizarServidor().then(avisarTela).catch(() => {}); } }, 15000).unref();
 }
 
-function parar() { if (servidor) fecharServidor(); }
+function parar() { aovivo.fecharTodas(); if (servidor) fecharServidor(); }
 
 module.exports = { iniciar, parar, _teste: { estado: () => estado(), porta: () => porta, qrConteudo: () => (qr ? qr.conteudo : null) } };

@@ -243,6 +243,7 @@ function gameRow(g, { catalog = false } = {}) {
 }
 
 function statusOf(v) {
+  if (v.noCelular) return ['eco', 'No celular'];
   if (v.overlay === 'crash') return ['crash', 'Travou'];
   if (v.p.cpu === 'frozen') return ['frozen', 'Pausado'];
   if (v.unloaded) return ['frozen', 'Fechada (LITE)'];
@@ -558,6 +559,7 @@ function setOverlay(v, kind) {
     frozen: ['Pausado', 'O jogo está congelado e quase não usa CPU. Ao retomar, ele continua de onde parou.', 'Retomar'],
     crash: ['O painel travou', 'A página parou de responder ou ficou sem memória.', 'Recarregar'],
     error: ['Falha ao carregar', '', 'Tentar de novo'],
+    celular: ['📱 Aberta no celular', 'Esta conta está sendo usada pelo celular agora. Ela volta para cá sozinha quando fechar lá.', 'Trazer de volta'],
   };
   const [title, msg, action] = texts[kind];
   $('.title', ov).textContent = title;
@@ -618,6 +620,7 @@ function recarregar(v) {
 }
 
 async function applyCpu(v) {
+  if (v.noCelular) return; // conta aberta no celular: fica fechada aqui até voltar
   if (litePaused(v)) { descarregar(v); return; }
   if (v.unloaded) recarregar(v);
   const mode = effectiveMode(v);
@@ -682,7 +685,8 @@ function onPanelAction(v, act, btn) {
     case 'lives': showLivesFor(p.id); break;
     case 'menu': openPanelMenu(v, btn); break;
     case 'overlay':
-      if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
+      if (v.overlay === 'celular') { if (typeof celTrazerDeVolta === 'function') celTrazerDeVolta(v); } // eslint-disable-line no-undef
+      else if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
       else { setOverlay(v, null); wv.reload(); }
       break;
     default: break;
