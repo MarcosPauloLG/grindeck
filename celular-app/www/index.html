@@ -72,10 +72,39 @@
     </section>
   </main>
 
+  <!-- Confirmar para abrir ao vivo: PIN ou digital -->
+  <div class="modal" id="av-auth" hidden>
+    <div class="caixa">
+      <h2>Abrir ao vivo</h2>
+      <p class="mudo" id="av-auth-txt"></p>
+      <input type="password" id="av-pin" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="PIN">
+      <button class="btn grande" id="av-pin-ok">Abrir</button>
+      <button class="btn" id="av-bio" hidden>👆 Usar a digital</button>
+      <button class="btn link" id="av-cancelar">Cancelar</button>
+      <p class="erro" id="av-auth-erro"></p>
+    </div>
+  </div>
+
+  <!-- Controle ao vivo (tela cheia, deitado) -->
+  <div class="aovivo" id="aovivo" hidden>
+    <div class="av-palco" id="av-palco">
+      <video id="av-video" playsinline muted autoplay></video>
+      <img id="av-img" alt="" hidden>
+    </div>
+    <div class="av-barra">
+      <button id="av-fechar" aria-label="Fechar">✕</button>
+      <button id="av-tecla" aria-label="Teclado">⌨</button>
+      <button id="av-zoom" aria-label="Tirar o zoom" hidden>1×</button>
+    </div>
+    <div class="av-selo" id="av-selo">Conectando…</div>
+    <input type="text" id="av-teclado" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Teclado">
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
   <script src="capacitor.js"></script>
   <script src="proto.js"></script>
   <script src="app.js"></script>
+  <script src="aovivo.js"></script>
 </body>
 </html>

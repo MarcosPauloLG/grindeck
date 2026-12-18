@@ -9,6 +9,9 @@ android {
 
 dependencies {
     implementation project(':capacitor-barcode-scanner')
+    implementation project(':capacitor-screen-orientation')
+    implementation project(':capacitor-status-bar')
+    implementation project(':capgo-capacitor-native-biometric')
 
 }
 

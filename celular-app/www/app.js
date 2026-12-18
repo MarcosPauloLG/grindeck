@@ -73,14 +73,14 @@ async function conectar(ips, porta, extra, pcPub, segredo, h) {
   }
 }
 
-async function pedir(obj, deNovo) {
+async function pedir(obj, deNovo, ms) {
   if (!sessao) sessao = await conectar(pc.ips, pc.porta, { dev: pc.dev }, pc.pub, '');
   sessao.n += 1;
   const n = sessao.n;
   const ct = await P.cifrar(sessao.chave, 0, n, sessao.sid, obj);
   let r;
-  try { r = await enviar(`${sessao.base}/v1/msg`, { sid: sessao.sid, n, ct }); } catch { sessao = null; const e = new Error('rede'); e.codigo = 'rede'; throw e; }
-  if (r.status === 401 && !deNovo) { sessao = null; return pedir(obj, true); }
+  try { r = await enviar(`${sessao.base}/v1/msg`, { sid: sessao.sid, n, ct }, ms); } catch { sessao = null; const e = new Error('rede'); e.codigo = 'rede'; throw e; }
+  if (r.status === 401 && !deNovo) { sessao = null; return pedir(obj, true, ms); }
   if (r.status !== 200) { sessao = null; const e = new Error(r.dados.erro || 'falhou'); e.codigo = r.dados.erro; throw e; }
   return P.decifrar(sessao.chave, 1, n, sessao.sid, r.dados.ct);
 }
@@ -99,7 +99,10 @@ function mostrar(qual, empilhar) {
   if (qual === 'jogos' || qual === 'contas') { atualizar(); timer = setInterval(atualizar, 3000); }
   if (qual === 'menu') { $('menu-pc').textContent = pc ? pc.nome : ''; $('menu-end').textContent = pc ? pc.ips.map((ip) => `${ip}:${pc.porta}`).join(' · ') : ''; }
 }
-window.addEventListener('popstate', () => { if (tela === 'contas' || tela === 'menu') mostrar('jogos'); });
+window.addEventListener('popstate', () => {
+  if (typeof avAtivo === 'function' && avAtivo()) { avFechar(); return; } // eslint-disable-line no-undef
+  if (tela === 'contas' || tela === 'menu') mostrar('jogos');
+});
 $('voltar').addEventListener('click', () => history.back());
 $('btn-menu').addEventListener('click', () => mostrar('menu', true));
 
@@ -217,7 +220,7 @@ async function pedirNaSessao(obj) {
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 async function atualizar() {
-  if (document.visibilityState !== 'visible' || !pc) return;
+  if (document.visibilityState !== 'visible' || !pc || (typeof avAtivo === 'function' && avAtivo())) return; // eslint-disable-line no-undef
   try {
     const r = await pedir({ t: 'lista' });
     if (r.erro === 'removido') throw Object.assign(new Error('removido'), { codigo: 'removido' });
@@ -262,8 +265,9 @@ function pintar() {
           <button class="btn" data-acao="recarregar">↻ Recarregar</button>
           <button class="btn" data-acao="mutar" ${lista.tudoMutado ? 'disabled' : ''}>${c.mutado ? '🔊 Desmutar' : '🔇 Mutar'}</button>
           <button class="btn" data-acao="reabrir">⟲ Reabrir</button>
+          <button class="btn ao-vivo" data-acao="aovivo" ${c.status === 'celular' ? 'disabled' : ''}>📺 Abrir ao vivo</button>
         </div>`;
-      for (const b of li.querySelectorAll('[data-acao]')) b.addEventListener('click', () => comando(c, b.dataset.acao, b));
+      for (const b of li.querySelectorAll('[data-acao]')) b.addEventListener('click', () => (b.dataset.acao === 'aovivo' ? avAbrir(c) : comando(c, b.dataset.acao, b))); // eslint-disable-line no-undef
       ul.appendChild(li);
     }
   }

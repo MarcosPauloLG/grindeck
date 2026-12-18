@@ -78,12 +78,20 @@ async function abrir(dev, conta, largura, altura) {
   vivas.set(conta, { w, dev, largura: W, altura: H, visto: Date.now(), conectado: false });
   w.on('closed', () => { if (vivas.get(conta) && vivas.get(conta).w === w) fechar(conta, 'janela'); });
   w.webContents.on('did-finish-load', () => { try { w.webContents.setZoomFactor(Number(r.zoom) || 1); } catch { /* segue */ } });
-  w.loadURL(url).catch(() => {});
-
+  // A captura só começa depois que a página desenhou algo: espera carregar (até 12s).
+  const carregou = w.loadURL(url).catch(() => {});
+  await Promise.race([carregou, new Promise((r) => setTimeout(r, 12000))]);
   await garantirTx();
-  const id = w.webContents.getMediaSourceId(tx.webContents);
-  const c = await pedirTx('tx:capturar', { conta, fonte: id, largura: W, altura: H }, 15000);
-  if (!c.ok) { fechar(conta, 'captura'); return { erro: 'captura' }; }
+  let c = null;
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    if (w.isDestroyed() || !vivas.has(conta)) return { erro: 'captura' };
+    if (tentativa) w.webContents.invalidate();
+    const id = w.webContents.getMediaSourceId(tx.webContents);
+    c = await pedirTx('tx:capturar', { conta, fonte: id, largura: W, altura: H }, 12000);
+    if (c.ok) break;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  if (!c || !c.ok) { console.warn('[aovivo] captura falhou:', c && c.erro); fechar(conta, 'captura'); return { erro: 'captura' }; }
   return { ok: true, largura: W, altura: H };
 }
 

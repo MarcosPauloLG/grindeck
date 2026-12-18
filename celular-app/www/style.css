@@ -63,3 +63,26 @@ textarea { font: 12px/1.4 monospace; }
 .toast { position: fixed; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); text-align: center; z-index: 10; }
 .jogo .info .perigo { color: var(--danger); }
 .boas .erro { color: var(--danger); }
+
+.acoes .ao-vivo { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 600; }
+
+.modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 18px; }
+.modal[hidden] { display: none; }
+.modal .caixa { width: 100%; max-width: 380px; padding: 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
+.modal h2 { margin: 0 0 6px; }
+.modal .btn { width: 100%; margin-top: 10px; }
+.modal .btn[hidden] { display: none; }
+#av-pin { font-size: 24px; letter-spacing: 6px; text-align: center; }
+
+.aovivo { position: fixed; inset: 0; z-index: 25; background: #000; }
+.aovivo[hidden] { display: none; }
+.av-palco { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.av-palco video, .av-palco img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.av-palco [hidden] { display: none; }
+.av-barra { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: 8px; display: flex; flex-direction: column; gap: 10px; z-index: 2; }
+.av-barra button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(20,22,30,.6); color: #fff; font-size: 20px; }
+.av-barra button[hidden] { display: none; }
+.av-selo { position: absolute; right: 10px; top: 8px; z-index: 2; padding: 4px 10px; border-radius: 99px; background: rgba(20,22,30,.6); color: #fff; font-size: 12px; pointer-events: none; }
+.av-selo.ok { opacity: 0; transition: opacity 2s 2s; }
+.av-selo.reserva { background: rgba(180,110,10,.85); }
+#av-teclado { position: absolute; left: -2000px; bottom: 0; width: 10px; height: 10px; opacity: 0; margin: 0; padding: 0; }

@@ -10,7 +10,10 @@
   "dependencies": {
     "@capacitor/android": "9.2.0",
     "@capacitor/barcode-scanner": "4.0.1",
-    "@capacitor/core": "9.2.0"
+    "@capacitor/core": "9.2.0",
+    "@capacitor/screen-orientation": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "@capgo/capacitor-native-biometric": "^9.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.0"

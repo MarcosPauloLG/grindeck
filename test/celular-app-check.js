@@ -20,6 +20,7 @@ module.exports = async function ({ win, quit }) {
   let cel = null;
   const errosCel = [];
   let srv = null;
+  let jogoSrv = null;
   try {
     // Servidor só das telas do celular (como o app instalado faz em http://localhost).
     srv = http.createServer((req, res) => {
@@ -30,6 +31,8 @@ module.exports = async function ({ win, quit }) {
       res.end(fs.readFileSync(f));
     });
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    jogoSrv = http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<!doctype html><body style="margin:0;background:linear-gradient(90deg,#246,#a52)"><h1 style="color:#fff;margin:40px">Jogo falso</h1><script>window.cliques=[];window.teclas=[];addEventListener("click",(e)=>cliques.push([e.clientX,e.clientY]));addEventListener("keydown",(e)=>teclas.push(e.key==="Backspace"?"BS":e.key));</script></body>'); });
+    await new Promise((r) => jogoSrv.listen(47994, '127.0.0.1', r));
     const site = `http://127.0.0.1:${srv.address().port}/index.html`;
 
     await sleep(3000);
@@ -62,10 +65,12 @@ module.exports = async function ({ win, quit }) {
     await foto('cel-2-pin-errado.png');
 
     await c(`document.getElementById('pin').value = '135790'; document.getElementById('btn-parear').click(); true`);
-    await sleep(3500);
+    const tPar = Date.now();
+    for (let i = 0; i < 30; i++) { await sleep(500); if (await c(`document.querySelectorAll('#lista-jogos .jogo').length`)) break; }
+    console.log(`(lista apareceu em ${Date.now() - tPar} ms)`);
     ok(await c(`!document.getElementById('tela-jogos').hidden`), 'PIN certo abre a lista de jogos');
     const jogos = await c(`[...document.querySelectorAll('#lista-jogos .jogo b')].map((b) => b.textContent)`);
-    ok(jogos.length === 3, 'Lista mostra os jogos com contas', jogos.join(', '));
+    ok(jogos.length === 3, 'Lista mostra os jogos com contas', jogos.join(', ') + ' | ' + await c(`document.getElementById('aviso-rede-txt').textContent`));
     ok(await c(`document.getElementById('ponto').classList.contains('on')`), 'Bolinha verde de conectado');
     ok(/Celular do teste/.test(await ui(`api.celEstado().then((e) => e.dispositivos.map((d) => d.nome).join(','))`)), 'PC lista o celular com o nome dado');
     await foto('cel-3-jogos.png');
@@ -88,6 +93,79 @@ module.exports = async function ({ win, quit }) {
     await sleep(900);
     ok(/Recarregando/.test(await c(`document.getElementById('toast').textContent`)), 'Recarregar responde no celular');
 
+    // ---------------- Controle ao vivo (etapa 2)
+    cel.setSize(860, 412); // celular deitado
+    await sleep(500);
+    await c(`document.querySelector('#lista-contas [data-acao="aovivo"]').click(); true`);
+    await sleep(400);
+    ok(await c(`!document.getElementById('av-auth').hidden`), 'Abrir ao vivo pede o PIN');
+    await c(`document.getElementById('av-pin').value = '000000'; document.getElementById('av-pin-ok').click(); true`);
+    await sleep(2500);
+    ok(/PIN errado/.test(await c(`document.getElementById('av-auth-erro').textContent`)), 'PIN errado não abre', await c(`document.getElementById('av-auth-erro').textContent`));
+    await c(`document.getElementById('av-pin').value = '135790'; document.getElementById('av-pin-ok').click(); true`);
+    let vivo = false;
+    for (let i = 0; i < 40 && !vivo; i++) { await sleep(500); vivo = await c(`!document.getElementById('aovivo').hidden && document.getElementById('av-video').videoWidth > 0`); }
+    ok(vivo, 'PIN certo abre a tela ao vivo com o vídeo do PC', await c(`document.getElementById('av-auth-erro').textContent + ' | ' + document.getElementById('av-selo').textContent + ' ' + document.getElementById('av-video').videoWidth + 'x' + document.getElementById('av-video').videoHeight`));
+    ok(await c(`document.getElementById('av-selo').textContent`) === 'Ao vivo', 'Conectou direto (WebRTC), sem modo reserva');
+    ok(await ui(`views.get('t-pokeafk').overlay === 'celular'`), 'No PC o painel diz "Aberta no celular"');
+    await sleep(1500);
+    await foto('celular-aovivo.png');
+    const jogo = () => require('electron').BrowserWindow.getAllWindows().find((w) => /127\.0\.0\.1:47994/.test(w.webContents.getURL()));
+    // Toque: calcula onde na tela do celular fica o ponto (300,150) do jogo e toca lá.
+    const tocar = (gx, gy) => c(`(() => {
+      const p = document.getElementById('av-palco').getBoundingClientRect();
+      const s = Math.min(p.width / av.W, p.height / av.H); const ox = (p.width - av.W * s) / 2; const oy = (p.height - av.H * s) / 2;
+      const x = p.left + av.tx + (ox + ${gx} * s) * av.z; const y = p.top + av.ty + (oy + ${gy} * s) * av.z;
+      const alvo = document.getElementById('av-palco');
+      const t = new Touch({ identifier: 1, target: alvo, clientX: x, clientY: y });
+      alvo.dispatchEvent(new TouchEvent('touchstart', { touches: [t], changedTouches: [t], cancelable: true, bubbles: true }));
+      alvo.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t], cancelable: true, bubbles: true }));
+      return [x, y];
+    })()`);
+    await tocar(300, 150);
+    await sleep(700);
+    const cl1 = await jogo().webContents.executeJavaScript('cliques');
+    ok(cl1.length === 1 && Math.abs(cl1[0][0] - 300) <= 2 && Math.abs(cl1[0][1] - 150) <= 2, 'Toque no celular vira clique no lugar certo do jogo', JSON.stringify(cl1));
+    // Pinça: dois dedos afastando = zoom só no celular (nenhum clique no jogo)
+    await c(`(() => {
+      const alvo = document.getElementById('av-palco');
+      const T = (id, x, y) => new Touch({ identifier: id, target: alvo, clientX: x, clientY: y });
+      const ev = (tipo, ts, ch) => alvo.dispatchEvent(new TouchEvent(tipo, { touches: ts, changedTouches: ch || ts, cancelable: true, bubbles: true }));
+      const a = T(1, 400, 200); ev('touchstart', [a]);
+      const b = T(2, 460, 200); ev('touchstart', [a, b]);
+      ev('touchmove', [T(1, 300, 200), T(2, 560, 200)]);
+      ev('touchend', [], [T(1, 300, 200), T(2, 560, 200)]);
+      return av.z;
+    })()`);
+    await sleep(500);
+    ok(await c('av.z') > 2 && await c(`!document.getElementById('av-zoom').hidden`), 'Dois dedos dão zoom na imagem do celular', String(await c('av.z')));
+    ok((await jogo().webContents.executeJavaScript('cliques')).length === 1, 'O zoom não clica no jogo');
+    await tocar(320, 160);
+    await sleep(700);
+    const cl2 = await jogo().webContents.executeJavaScript('cliques');
+    ok(cl2.length === 2 && Math.abs(cl2[1][0] - 320) <= 2 && Math.abs(cl2[1][1] - 160) <= 2, 'Com zoom, o toque continua caindo no lugar certo', JSON.stringify(cl2));
+    await foto('celular-aovivo-zoom.png');
+    await c(`document.getElementById('av-zoom').click(); true`);
+    // Teclado
+    await c(`(() => { const i = document.getElementById('av-teclado'); i.focus(); for (const ch of 'oi') { i.value += ch; i.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: ch, bubbles: true })); } i.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true })); return true; })()`);
+    await sleep(600);
+    ok((await jogo().webContents.executeJavaScript('teclas.join("")')) === 'oiBS', 'Teclado do celular chega no jogo', JSON.stringify(await jogo().webContents.executeJavaScript('teclas')));
+    // Modo reserva
+    await c(`avModoReserva(); true`);
+    await sleep(2500);
+    ok(await c(`document.getElementById('av-img').src.startsWith('data:image/jpeg') && !document.getElementById('av-img').hidden`), 'Modo reserva mostra a foto da tela');
+    await tocar(100, 100);
+    await sleep(1200);
+    const cl3 = await jogo().webContents.executeJavaScript('cliques');
+    ok(cl3.length === 3 && Math.abs(cl3[2][0] - 100) <= 2, 'No modo reserva o toque também chega', JSON.stringify(cl3));
+    // Fechar (botão voltar do Android)
+    await c(`history.back(); true`);
+    await sleep(2000);
+    ok(await c(`document.getElementById('aovivo').hidden && !document.getElementById('tela-contas').hidden`), 'Voltar fecha o ao vivo e volta para as contas');
+    ok(await ui(`!views.get('t-pokeafk').noCelular`) && !jogo(), 'A conta voltou para o painel do PC');
+    cel.setSize(412, 860);
+    await sleep(400);
+
     await c(`history.back(); true`); await sleep(700);
     ok(await c(`!document.getElementById('tela-jogos').hidden`), 'Voltar (botão do Android) volta para os jogos');
 
@@ -108,6 +186,7 @@ module.exports = async function ({ win, quit }) {
     ok(false, 'Erro no teste', e.stack);
   }
   try { if (cel) cel.destroy(); } catch { /* fechado */ }
+  try { if (jogoSrv) jogoSrv.close(); } catch { /* fechado */ }
   try { if (srv) srv.close(); } catch { /* fechado */ }
   console.log(`RESULTADO: ${falhas ? `${falhas} falha(s)` : 'OK'}`);
   quit();
