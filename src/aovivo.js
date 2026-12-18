@@ -95,12 +95,28 @@ async function abrir(dev, conta, largura, altura) {
   return { ok: true, largura: W, altura: H };
 }
 
-async function oferta(dev, conta, sdp) {
+// Servidores de conexão que o celular pegou na ponte da nuvem (STUN/TURN). Só o formato esperado.
+function iceValido(lista) {
+  if (!Array.isArray(lista) || lista.length > 6) return [];
+  const ok = [];
+  for (const s of lista) {
+    if (!s || typeof s !== 'object') continue;
+    const urls = (Array.isArray(s.urls) ? s.urls : [s.urls]).filter((u) => typeof u === 'string' && u.length < 200 && /^(stun|turns?):[\w.-]+(:\d+)?(\?transport=(udp|tcp))?$/i.test(u)).slice(0, 8);
+    if (!urls.length) continue;
+    const item = { urls };
+    if (typeof s.username === 'string' && s.username.length < 600) item.username = s.username;
+    if (typeof s.credential === 'string' && s.credential.length < 600) item.credential = s.credential;
+    ok.push(item);
+  }
+  return ok;
+}
+
+async function oferta(dev, conta, sdp, extra = {}) {
   const v = vivas.get(conta);
   if (!v || v.dev !== dev) return { erro: 'fechada' };
-  if (typeof sdp !== 'string' || sdp.length > 12000) return { erro: 'sdp' };
+  if (typeof sdp !== 'string' || sdp.length > 16000) return { erro: 'sdp' };
   v.visto = Date.now();
-  const r = await pedirTx('tx:oferta', { conta, sdp, ips: ipsDoPc() }, 15000);
+  const r = await pedirTx('tx:oferta', { conta, sdp, ips: ipsDoPc(), ice: iceValido(extra.ice), nuvem: !!extra.nuvem }, 20000);
   return r.sdp ? { sdp: r.sdp } : { erro: r.erro || 'webrtc' };
 }
 
@@ -191,6 +207,7 @@ function iniciar(o) {
     const f = esperas.get(id);
     if (f) { esperas.delete(id); f(dados && typeof dados === 'object' ? dados : null); }
   });
+  ipcMain.on('tx:uso', (e, { bytes } = {}) => { if (deTx(e) && Number.isFinite(bytes) && bytes > 0 && bytes < 20e9) require('./nuvem').uso(bytes); });
   ipcMain.on('tx:entrada', (e, { conta, ev } = {}) => { if (deTx(e)) entrada(conta, ev); });
   ipcMain.on('tx:estado', (e, { conta, estado } = {}) => {
     if (!deTx(e)) return;

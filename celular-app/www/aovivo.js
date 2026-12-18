@@ -1,5 +1,5 @@
 'use strict';
-/* global $, pedir, aviso, textoErro */
+/* global $, pedir, aviso, textoErro, viaNuvem, nuvemTurn */
 // Controle ao vivo: tela cheia, deitado. Vídeo por WebRTC direto do PC (rede local);
 // se não conectar, modo reserva com uma foto da tela a cada toque.
 // Toque = clique; arrastar = arrastar; dois dedos = zoom só na imagem do celular.
@@ -103,8 +103,13 @@ function avSelo(txt, tipo) {
 
 async function avConectarVideo() {
   const conta = av.conta;
+  const nuvem = viaNuvem();
   try {
-    const rtc = new RTCPeerConnection({ iceServers: [] });
+    // Em casa: rede local direta. Pela internet: STUN + repasse grátis da ponte (se der).
+    let ice = [];
+    if (nuvem) { try { const t = await nuvemTurn(); if (t && Array.isArray(t.iceServers)) ice = t.iceServers; } catch { /* tenta só direto */ } }
+    if (av.conta !== conta) return;
+    const rtc = new RTCPeerConnection({ iceServers: ice });
     av.rtc = rtc;
     rtc.addTransceiver('video', { direction: 'recvonly' });
     av.dc = rtc.createDataChannel('toques', { ordered: true });
@@ -122,13 +127,13 @@ async function avConectarVideo() {
     await new Promise((res) => {
       if (rtc.iceGatheringState === 'complete') { res(); return; }
       rtc.onicegatheringstatechange = () => { if (rtc.iceGatheringState === 'complete') res(); };
-      setTimeout(res, 2500);
+      setTimeout(res, nuvem ? 4000 : 2500);
     });
-    const r = await avPedir({ t: 'aovivo-oferta', conta, sdp: rtc.localDescription.sdp }, 20000);
+    const r = await avPedir({ t: 'aovivo-oferta', conta, sdp: rtc.localDescription.sdp, ice, nuvem }, 25000);
     if (av.conta !== conta) return;
     if (!r.sdp) { avModoReserva(); return; }
     await rtc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
-    setTimeout(() => { if (av.conta === conta && rtc.connectionState !== 'connected') avModoReserva(); }, 9000);
+    setTimeout(() => { if (av.conta === conta && rtc.connectionState !== 'connected') avModoReserva(); }, nuvem ? 15000 : 9000);
   } catch { if (av.conta === conta) avModoReserva(); }
 }
 

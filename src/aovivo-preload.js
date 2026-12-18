@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('tx', {
   responder: (id, dados) => ipcRenderer.send('tx:resposta', { id, dados }),
   entrada: (conta, ev) => ipcRenderer.send('tx:entrada', { conta, ev }),
   estado: (conta, estado) => ipcRenderer.send('tx:estado', { conta, estado }),
+  uso: (bytes) => ipcRenderer.send('tx:uso', { bytes }),
 });

@@ -43,17 +43,20 @@ tx.onCapturar(async ({ id, conta, fonte, largura, altura }) => {
   }
 });
 
-tx.onOferta(async ({ id, conta, sdp, ips }) => {
+tx.onOferta(async ({ id, conta, sdp, ips, ice, nuvem }) => {
   const f = fontes.get(conta);
   if (!f) { tx.responder(id, { erro: 'sem-captura' }); return; }
   try {
-    if (f.pc) { try { f.pc.close(); } catch { /* segue */ } }
-    const pc = new RTCPeerConnection({ iceServers: [] });
+    if (f.pc) { await medirUso(f); try { f.pc.close(); } catch { /* segue */ } }
+    // Em casa: sem servidores (rede local). Pela internet: os que o celular pegou na ponte.
+    const pc = new RTCPeerConnection({ iceServers: Array.isArray(ice) ? ice : [] });
     f.pc = pc;
+    f.relay = 0;
     for (const t of f.stream.getVideoTracks()) {
       t.contentHint = 'detail'; // jogo: texto nítido vale mais que movimento suave
       const s = pc.addTrack(t, f.stream);
-      try { const p = s.getParameters(); p.encodings = [{ maxBitrate: 4000000, maxFramerate: 30 }]; p.degradationPreference = 'maintain-resolution'; await s.setParameters(p); } catch { /* segue */ }
+      // Pela internet, qualidade econômica (gasta menos do repasse grátis); em casa, a máxima.
+      try { const p = s.getParameters(); p.encodings = [{ maxBitrate: nuvem ? 1200000 : 4000000, maxFramerate: nuvem ? 24 : 30 }]; p.degradationPreference = 'maintain-resolution'; await s.setParameters(p); } catch { /* segue */ }
     }
     pc.ondatachannel = (ev) => {
       const dc = ev.channel;
@@ -85,9 +88,30 @@ tx.onQuadro(({ id, conta }) => {
   tx.responder(id, { img: f.canvas.toDataURL('image/jpeg', 0.7) });
 });
 
+// Quanto vídeo passou pelo servidor de repasse (TURN) desde a última medida.
+async function medirUso(f) {
+  try {
+    if (!f.pc) return;
+    const st = await f.pc.getStats();
+    let par = null;
+    st.forEach((x) => { if (x.type === 'transport' && x.selectedCandidatePairId) par = st.get(x.selectedCandidatePairId); });
+    if (!par) st.forEach((x) => { if (x.type === 'candidate-pair' && x.nominated && x.state === 'succeeded') par = x; });
+    if (!par) return;
+    const loc = st.get(par.localCandidateId);
+    const rem = st.get(par.remoteCandidateId);
+    if (!((loc && loc.candidateType === 'relay') || (rem && rem.candidateType === 'relay'))) return;
+    const total = par.bytesSent + par.bytesReceived;
+    const novo = total - (f.relay || 0);
+    f.relay = total;
+    if (novo > 0) tx.uso(novo);
+  } catch { /* segue */ }
+}
+setInterval(() => { for (const f of fontes.values()) medirUso(f); }, 60000);
+
 function parar(conta) {
   const f = fontes.get(conta);
   if (!f) return;
+  medirUso(f);
   fontes.delete(conta);
   try { if (f.pc) f.pc.close(); } catch { /* segue */ }
   for (const t of f.stream.getTracks()) t.stop();

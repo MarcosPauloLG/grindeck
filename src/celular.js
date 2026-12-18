@@ -13,6 +13,7 @@ const { app, ipcMain, Notification } = require('electron');
 const P = require('./celular-proto');
 const qrcode = require('./vendor/qrcode');
 const aovivo = require('./aovivo');
+const nuvem = require('./nuvem');
 
 // Nos testes automáticos usa outras portas: nunca conversa com o Grindeck de verdade aberto no PC.
 const PORTAS = process.env.MULTIIDLE_SELFTEST ? [47910, 47911, 47912, 47913, 47914] : [47810, 47811, 47812, 47813, 47814];
@@ -56,6 +57,12 @@ function salvar() {
 }
 
 async function garantirChave() {
+  if (!dados.sala || !dados.salaChave) {
+    // Sala do PC na ponte da nuvem (fora de casa): id e chave aleatórios, só deste PC.
+    dados.sala = P.paraB64(P.aleatorio(16));
+    dados.salaChave = P.paraB64(P.aleatorio(24));
+    salvar();
+  }
   if (pcPriv) return;
   if (dados.pcJwk && dados.pcPub) {
     try { pcPriv = await P.importarPriv(dados.pcJwk); return; } catch { /* gera outra */ }
@@ -113,7 +120,20 @@ function enderecos() {
 function precisaServidor() { return !!dados.pinHash && (dados.dispositivos.length > 0 || (qr && Date.now() < qr.ate)); }
 
 async function atualizarServidor() {
-  if (precisaServidor()) { if (!servidor) await abrir(); } else if (servidor) fecharServidor();
+  if (precisaServidor()) {
+    if (!servidor) await abrir();
+    await garantirChave();
+    nuvem.ligar(dados.sala, dados.salaChave, pelaNuvem);
+  } else {
+    if (servidor) fecharServidor();
+    nuvem.desligar();
+  }
+}
+
+// Pedido que chegou pela ponte da nuvem: mesmo tratamento da rede de casa.
+async function pelaNuvem(rota, corpo, ip) {
+  if (!corpo || typeof corpo !== 'object' || JSON.stringify(corpo).length > MAX_CORPO) return { status: 400, corpo: { erro: 'corpo' } };
+  return rota === 'ola' ? ola(ip, corpo) : mensagem(corpo);
 }
 
 function abrir() {
@@ -179,49 +199,49 @@ async function atender(req, res) {
     if (req.method !== 'POST' || !['/v1/ola', '/v1/msg'].includes(req.url)) { responder(res, 404, { erro: 'nao' }); return; }
     const corpo = await lerCorpo(req);
     if (!corpo || typeof corpo !== 'object') { responder(res, 400, { erro: 'corpo' }); return; }
-    if (req.url === '/v1/ola') await ola(req, res, corpo);
-    else await mensagem(res, corpo);
+    const r = req.url === '/v1/ola' ? await ola(req.socket.remoteAddress || '?', corpo) : await mensagem(corpo);
+    responder(res, r.status, r.corpo);
   } catch {
     responder(res, 400, { erro: 'falhou' });
   }
 }
 
-async function ola(req, res, c) {
-  if (muitasTentativas(req.socket.remoteAddress || '?')) { responder(res, 429, { erro: 'calma' }); return; }
+async function ola(ip, c) {
+  if (muitasTentativas(ip)) return { status: 429, corpo: { erro: 'calma' } };
   await garantirChave();
   const pub = P.deB64(c.pub);
   const np = P.deB64(c.np);
-  if (!P.pubValida(pub) || np.length !== 16) { responder(res, 400, { erro: 'chave' }); return; }
+  if (!P.pubValida(pub) || np.length !== 16) return { status: 400, corpo: { erro: 'chave' } };
   let segredo = '';
   let disp = null;
   let pareando = false;
   if (typeof c.dev === 'string') {
     disp = dados.dispositivos.find((d) => d.id === c.dev);
-    if (!disp || disp.pub !== c.pub) { responder(res, 403, { erro: 'desconhecido' }); return; }
+    if (!disp || disp.pub !== c.pub) return { status: 403, corpo: { erro: 'desconhecido' } };
   } else if (typeof c.qr === 'string') {
-    if (!qr || c.qr !== qr.id || Date.now() > qr.ate) { responder(res, 403, { erro: 'qr-vencido' }); return; }
+    if (!qr || c.qr !== qr.id || Date.now() > qr.ate) return { status: 403, corpo: { erro: 'qr-vencido' } };
     segredo = qr.segredo;
     pareando = true;
-  } else { responder(res, 403, { erro: 'nao' }); return; }
+  } else return { status: 403, corpo: { erro: 'nao' } };
   const nc = P.aleatorio(16);
   const sid = P.paraB64(P.aleatorio(16));
   const chave = await P.chaveSessao(pcPriv, pub, np, nc, segredo);
   limparSessoes();
   sessoes.set(sid, { chave, disp: disp ? disp.id : null, pareando, pub: c.pub, ultimoN: 0, visto: Date.now() });
-  responder(res, 200, { sid, nc: P.paraB64(nc), pub: dados.pcPub });
+  return { status: 200, corpo: { sid, nc: P.paraB64(nc), pub: dados.pcPub } };
 }
 
-async function mensagem(res, c) {
+async function mensagem(c) {
   const s = typeof c.sid === 'string' ? sessoes.get(c.sid) : null;
-  if (!s) { responder(res, 401, { erro: 'sessao' }); return; }
-  if (!Number.isSafeInteger(c.n) || c.n <= s.ultimoN || typeof c.ct !== 'string') { responder(res, 400, { erro: 'contador' }); return; }
+  if (!s) return { status: 401, corpo: { erro: 'sessao' } };
+  if (!Number.isSafeInteger(c.n) || c.n <= s.ultimoN || typeof c.ct !== 'string') return { status: 400, corpo: { erro: 'contador' } };
   let pedido;
-  try { pedido = await P.decifrar(s.chave, 0, c.n, c.sid, c.ct); } catch { responder(res, 400, { erro: 'cifra' }); return; }
+  try { pedido = await P.decifrar(s.chave, 0, c.n, c.sid, c.ct); } catch { return { status: 400, corpo: { erro: 'cifra' } }; }
   s.ultimoN = c.n;
   s.visto = Date.now();
   let resposta;
   try { resposta = await tratar(s, c.sid, pedido); } catch { resposta = { erro: 'falhou' }; }
-  responder(res, 200, { ct: await P.cifrar(s.chave, 1, c.n, c.sid, resposta) });
+  return { status: 200, corpo: { ct: await P.cifrar(s.chave, 1, c.n, c.sid, resposta) } };
 }
 
 function limparNome(n) { return String(n || 'Celular').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40) || 'Celular'; }
@@ -240,12 +260,15 @@ async function tratar(s, sid, m) {
     s.disp = d.id;
     qr = null; // o QR vale para um celular só
     avisarNovo(d);
-    return { ok: true, dev: d.id, pc: { id: dados.pcId, nome: os.hostname() } };
+    return { ok: true, dev: d.id, pc: { id: dados.pcId, nome: os.hostname() }, sala: nuvem.ativa() ? dados.sala : null };
   }
   const d = dados.dispositivos.find((x) => x.id === s.disp);
   if (!d) { sessoes.delete(sid); return { erro: 'removido' }; }
   if (Date.now() - d.visto > 60000) { d.visto = Date.now(); salvar(); }
-  if (m.t === 'lista') return (await pedirTela('lista')) || { erro: 'tela' };
+  if (m.t === 'lista') {
+    const l = await pedirTela('lista');
+    return l ? { ...l, sala: nuvem.ativa() ? dados.sala : null } : { erro: 'tela' };
+  }
   if (m.t === 'cmd') {
     if (!ACOES.has(m.acao) || typeof m.conta !== 'string' || m.conta.length > 80) return { erro: 'comando' };
     return (await pedirTela('cmd', { conta: m.conta, acao: m.acao })) || { erro: 'tela' };
@@ -262,7 +285,7 @@ async function tratar(s, sid, m) {
         }
         return aovivo.abrir(d.id, m.conta, m.largura, m.altura);
       }
-      case 'aovivo-oferta': return aovivo.oferta(d.id, m.conta, m.sdp);
+      case 'aovivo-oferta': return aovivo.oferta(d.id, m.conta, m.sdp, { ice: m.ice, nuvem: m.nuvem === true });
       case 'aovivo-quadro': return aovivo.quadro(d.id, m.conta);
       case 'aovivo-toque': return aovivo.entradaDoCelular(d.id, m.conta, m.ev);
       case 'aovivo-ping': return aovivo.ping(d.id, m.conta);
@@ -297,6 +320,7 @@ async function estado() {
   return {
     temPin: !!dados.pinHash,
     ativo: !!servidor,
+    nuvem: nuvem.ativa() ? (nuvem.conectado() ? 'on' : 'off') : null,
     porta,
     bloqueadoAte: bloqueado() ? dados.bloqueadoAte : 0,
     dispositivos: dados.dispositivos.map(({ id, nome, criado, visto }) => ({ id, nome, criado, visto })),
@@ -314,7 +338,7 @@ async function conectar() {
   if (!ips.length) { qr = null; await atualizarServidor(); return { erro: 'O PC não está conectado a nenhuma rede Wi-Fi ou cabo.' }; }
   // QR curto (cerca de 90 letras): a chave do PC vai só como impressão digital; o celular
   // busca a chave no PC e confere. Menos quadradinhos = a câmera lê muito mais fácil.
-  const conteudo = `GD1:${ips.join(',')}:${porta}:${qr.id}:${qr.segredo}:${await P.resumoPub(P.deB64(dados.pcPub))}`;
+  const conteudo = `GD1:${ips.join(',')}:${porta}:${qr.id}:${qr.segredo}:${await P.resumoPub(P.deB64(dados.pcPub))}${nuvem.ativa() ? `:${dados.sala}` : ''}`;
   const q = qrcode(0, 'L');
   q.addData(conteudo);
   q.make();
@@ -373,6 +397,6 @@ function iniciar(opcoes) {
   setInterval(() => { if (qr && Date.now() > qr.ate) { qr = null; atualizarServidor().then(avisarTela).catch(() => {}); } }, 15000).unref();
 }
 
-function parar() { aovivo.fecharTodas(); if (servidor) fecharServidor(); }
+function parar() { aovivo.fecharTodas(); nuvem.desligar(); if (servidor) fecharServidor(); }
 
 module.exports = { iniciar, parar, _teste: { estado: () => estado(), porta: () => porta, qrConteudo: () => (qr ? qr.conteudo : null) } };

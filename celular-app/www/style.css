@@ -86,3 +86,5 @@ textarea { font: 12px/1.4 monospace; }
 .av-selo.ok { opacity: 0; transition: opacity 2s 2s; }
 .av-selo.reserva { background: rgba(180,110,10,.85); }
 #av-teclado { position: absolute; left: -2000px; bottom: 0; width: 10px; height: 10px; opacity: 0; margin: 0; padding: 0; }
+
+.ponto.nuvem { background: #4aa3ff; box-shadow: 0 0 8px #4aa3ff; }

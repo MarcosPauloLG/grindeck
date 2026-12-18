@@ -27,7 +27,7 @@ const gravar = (k, v) => guardado('readwrite', (s) => s.put(v, k));
 const apagar = (k) => guardado('readwrite', (s) => s.delete(k));
 
 // ------------------------------------------------------------ estado
-let pc = null; // { id, nome, pub, ips, porta, dev }
+let pc = null; // { id, nome, pub, ips, porta, dev, sala }
 let chaves = null; // { priv: CryptoKey, pub: Uint8Array }
 let sessao = null; // { base, sid, chave, n }
 let lista = null;
@@ -38,7 +38,70 @@ let timer = null;
 let ocupado = false;
 
 // ------------------------------------------------------------ rede
+// ------------------------------------------------------------ ponte da nuvem (fora de casa)
+// Quando o PC não responde na rede de casa, os mesmos recados (já criptografados) vão pela
+// "sala" do PC na ponte da Cloudflare. A ponte só repassa: não consegue ler nada.
+const NUVEM = String(window.GRINDECK_NUVEM || '').replace(/\/+$/, '');
+const nv = { ws: null, sala: null, abrindo: null, pend: new Map(), seq: 0, ping: null };
+function nuvemFechar() {
+  if (nv.ws) { try { nv.ws.close(); } catch { /* fechado */ } }
+  nv.ws = null; nv.abrindo = null; clearInterval(nv.ping);
+}
+function nuvemAbrir(sala) {
+  if (nv.ws && nv.sala === sala && nv.ws.readyState === 1) return Promise.resolve(nv.ws);
+  if (nv.abrindo && nv.sala === sala) return nv.abrindo;
+  nuvemFechar();
+  nv.sala = sala;
+  nv.abrindo = new Promise((res, rej) => {
+    let w;
+    try { w = new WebSocket(`${NUVEM.replace(/^http/i, 'ws')}/v1/sala/${sala}?papel=cel`); } catch { rej(Object.assign(new Error('rede'), { codigo: 'rede' })); return; }
+    const t = setTimeout(() => { try { w.close(); } catch { /* fechado */ } }, 7000);
+    w.onopen = () => {
+      clearTimeout(t); nv.ws = w; nv.abrindo = null;
+      clearInterval(nv.ping);
+      nv.ping = setInterval(() => { try { if (w.readyState === 1) w.send('ping'); } catch { /* fecha sozinho */ } }, 25000);
+      res(w);
+    };
+    w.onmessage = (e) => {
+      if (typeof e.data !== 'string' || e.data === 'pong') return;
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      const p = m && nv.pend.get(m.id);
+      if (p) { nv.pend.delete(m.id); p({ status: m.status, dados: m.corpo || {} }); }
+    };
+    w.onclose = () => {
+      clearTimeout(t);
+      if (nv.ws === w) nv.ws = null;
+      if (nv.sala === sala) nv.abrindo = null;
+      clearInterval(nv.ping);
+      for (const p of nv.pend.values()) p(null);
+      nv.pend.clear();
+      rej(Object.assign(new Error('rede'), { codigo: 'rede' }));
+    };
+    w.onerror = () => { /* onclose cuida */ };
+  });
+  return nv.abrindo;
+}
+async function nuvemPedir(sala, rota, corpo, ms) {
+  const w = await nuvemAbrir(sala);
+  const id = ++nv.seq;
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { nv.pend.delete(id); rej(new Error('rede')); }, ms || 8000);
+    nv.pend.set(id, (r) => { clearTimeout(t); if (r) res(r); else rej(new Error('rede')); });
+    w.send(JSON.stringify({ id, rota, corpo }));
+  });
+}
+const viaNuvem = () => !!sessao && String(sessao.base).startsWith('nuvem:');
+// Servidores para o vídeo passar pela internet (STUN e, se der, o repasse grátis da ponte).
+async function nuvemTurn() {
+  if (!viaNuvem()) return null;
+  const r = await nuvemPedir(sessao.base.slice(6), 'turn', {}, 8000);
+  return r && r.dados;
+}
+
 async function enviar(url, corpo, ms) {
+  const mn = /^nuvem:([A-Za-z0-9_-]{22})\/v1\/(ola|msg)$/.exec(url);
+  if (mn) return nuvemPedir(mn[1], mn[2], corpo, ms || 8000);
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms || 6000);
   try {
@@ -64,17 +127,24 @@ async function abrirSessao(base, extra, pcPub, segredo, h) {
 }
 
 // Tenta todos os endereços do PC ao mesmo tempo e fica com o primeiro que responder.
-async function conectar(ips, porta, extra, pcPub, segredo, h) {
-  const tentativas = ips.map((ip) => abrirSessao(`http://${ip}:${porta}`, extra, pcPub, segredo, h));
+// Se a rede de casa não responder logo, tenta também pela ponte da nuvem.
+async function conectar(ips, porta, extra, pcPub, segredo, h, sala) {
+  const casa = ips.map((ip) => abrirSessao(`http://${ip}:${porta}`, extra, pcPub, segredo, h));
+  const tentativas = [...casa];
+  if (sala && NUVEM) {
+    tentativas.push(Promise.race([new Promise((r) => setTimeout(r, 1500)), Promise.allSettled(casa)])
+      .then(() => abrirSessao(`nuvem:${sala}`, extra, pcPub, segredo, h)));
+  }
   try { return await Promise.any(tentativas); } catch (agg) {
     const recusado = (agg.errors || []).find((e) => e.status === 403 || e.status === 429 || e.codigo === 'impressao');
     if (recusado) throw recusado;
+    if ((agg.errors || []).some((e) => e.codigo === 'pc-fora')) { const e = new Error('pc-fora'); e.codigo = 'pc-fora'; throw e; }
     const e = new Error('rede'); e.codigo = 'rede'; throw e;
   }
 }
 
 async function pedir(obj, deNovo, ms) {
-  if (!sessao) sessao = await conectar(pc.ips, pc.porta, { dev: pc.dev }, pc.pub, '');
+  if (!sessao) sessao = await conectar(pc.ips, pc.porta, { dev: pc.dev }, pc.pub, '', undefined, pc.sala);
   sessao.n += 1;
   const n = sessao.n;
   const ct = await P.cifrar(sessao.chave, 0, n, sessao.sid, obj);
@@ -119,6 +189,7 @@ function ponto(estado) { $('ponto').className = `ponto ${estado || ''}`; }
 function textoErro(e) {
   switch (e && e.codigo) {
     case 'rede': return 'Não achei o PC. Confira: o Grindeck está aberto no PC; o celular está no mesmo Wi-Fi da casa (não use dados móveis nem Wi-Fi de visitante); o app tem a permissão "Rede local" / "Dispositivos por perto" (Configurações do Android › Apps › Grindeck Celular › Permissões); o Windows liberou o Grindeck no firewall.';
+    case 'pc-fora': return 'O PC não está na internet agora: confira se ele está ligado e com o Grindeck aberto.';
     case 'qr-vencido': return 'Esse QR venceu ou já foi usado. No PC, toque em "Conectar celular" de novo.';
     case 'desconhecido': case 'removido': return 'Este celular foi removido no PC. Conecte de novo com o QR.';
     case 'calma': return 'Muitas tentativas. Espere um minuto.';
@@ -175,11 +246,11 @@ $('btn-parear').addEventListener('click', async () => {
   $('erro-pin').textContent = 'Conectando…';
   try {
     chaves = await P.gerarPar(false);
-    const s = await conectar(qrLido.ips, qrLido.porta, { qr: qrLido.qr }, null, qrLido.s, qrLido.h);
+    const s = await conectar(qrLido.ips, qrLido.porta, { qr: qrLido.qr }, null, qrLido.s, qrLido.h, qrLido.sala);
     sessao = s;
     const r = await pedirNaSessao({ t: 'parear', pin, nome: $('nome-cel').value.trim() || nomePadrao() });
     if (r.ok) {
-      pc = { id: r.pc.id, nome: r.pc.nome || 'PC', pub: s.pub, ips: qrLido.ips, porta: qrLido.porta, dev: r.dev };
+      pc = { id: r.pc.id, nome: r.pc.nome || 'PC', pub: s.pub, ips: qrLido.ips, porta: qrLido.porta, dev: r.dev, sala: r.sala || qrLido.sala || null };
       await gravar('chaves', chaves);
       await gravar('pc', pc);
       qrLido = null;
@@ -226,8 +297,11 @@ async function atualizar() {
     if (r.erro === 'removido') throw Object.assign(new Error('removido'), { codigo: 'removido' });
     if (r.erro) throw Object.assign(new Error(r.erro), { codigo: r.erro });
     lista = r;
+    // O PC conta a sala da nuvem (celulares pareados antes dela também passam a ter).
+    if (typeof r.sala === 'string' && /^[A-Za-z0-9_-]{22}$/.test(r.sala) && pc.sala !== r.sala) { pc.sala = r.sala; gravar('pc', pc).catch(() => {}); }
     $('aviso-rede').hidden = true;
-    ponto('on');
+    ponto(viaNuvem() ? 'nuvem' : 'on');
+    $('ponto').title = viaNuvem() ? 'Conectado pela internet' : 'Conectado na rede de casa';
     pintar();
   } catch (e) {
     ponto('off');
@@ -291,7 +365,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 async function esquecer() {
   await apagar('pc');
   await apagar('chaves');
-  pc = null; chaves = null; sessao = null; lista = null;
+  pc = null; chaves = null; sessao = null; lista = null; nuvemFechar();
   ponto('');
   history.replaceState({ tela: 'inicio' }, '');
   mostrar('inicio');

@@ -43,12 +43,13 @@
   async function resumoPub(raw) { return paraB64(new Uint8Array(await subtle.digest('SHA-256', raw)).subarray(0, 16)); }
   // Conteúdo do QR: GD1:<ips separados por vírgula>:<porta>:<id do QR>:<segredo>:<impressão digital>
   function lerQr(txt) {
-    const m = /^GD1:([\d.,]{7,80}):(\d{4,5}):([A-Za-z0-9_-]{11}):([A-Za-z0-9_-]{22}):([A-Za-z0-9_-]{22})$/.exec(String(txt || '').trim());
+    // 7º campo (opcional): a "sala" do PC na ponte da nuvem, para conectar fora de casa.
+    const m = /^GD1:([\d.,]{7,80}):(\d{4,5}):([A-Za-z0-9_-]{11}):([A-Za-z0-9_-]{22}):([A-Za-z0-9_-]{22})(?::([A-Za-z0-9_-]{22}))?$/.exec(String(txt || '').trim());
     if (!m) return null;
     const ips = m[1].split(',').filter((ip) => /^(\d{1,3}\.){3}\d{1,3}$/.test(ip));
     const porta = Number(m[2]);
     if (!ips.length || ips.length > 6 || porta < 1024 || porta > 65535) return null;
-    return { ips, porta, qr: m[3], s: m[4], h: m[5] };
+    return { ips, porta, qr: m[3], s: m[4], h: m[5], sala: m[6] || null };
   }
 
   // np = número do celular, nc = número do PC, segredo = do QR (só no pareamento).
