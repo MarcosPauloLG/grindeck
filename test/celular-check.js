@@ -16,7 +16,8 @@ module.exports = async function ({ win, quit }) {
     if ((e.level === 'error' || e.level === 3) && /SyntaxError|ReferenceError|TypeError|Uncaught|already been declared|is not defined/.test(e.message)) erros.push(`${e.message} @${path.basename(e.sourceId || '')}:${e.lineNumber}`);
   });
   const foto = async (n) => fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, n), (await win.capturePage()).toPNG());
-  const qrArq = path.join(process.env.MULTIIDLE_SHOTS, 'celular-qr.json');
+  const qrArq = path.join(process.env.MULTIIDLE_SHOTS, 'celular-qr.txt');
+  const lerQrArq = () => P.lerQr(fs.readFileSync(qrArq, 'utf8'));
 
   // ---- celular falso
   let base = '';
@@ -30,8 +31,10 @@ module.exports = async function ({ win, quit }) {
     const np = P.aleatorio(16);
     const r = await post('/v1/ola', { pub: P.paraB64(par.pub), np: P.paraB64(np), ...extra });
     if (r.status !== 200) return { status: r.status, erro: r.corpo.erro };
+    // Sem a chave guardada: confere a do PC com a impressão digital do QR.
+    if (!pcPub) { if ((await P.resumoPub(P.deB64(r.corpo.pub))) !== extra.h) return { status: -1, erro: 'impressao' }; pcPub = r.corpo.pub; }
     const chave = await P.chaveSessao(par.priv, P.deB64(pcPub), np, P.deB64(r.corpo.nc), segredo || '');
-    const s = { sid: r.corpo.sid, chave, n: 0, status: 200 };
+    const s = { sid: r.corpo.sid, chave, n: 0, status: 200, pub: pcPub };
     s.pedir = async (obj, mexer) => {
       s.n += 1;
       const n = s.n;
@@ -66,11 +69,14 @@ module.exports = async function ({ win, quit }) {
     ok(await ui(`!document.getElementById('cel-qr').hidden && document.getElementById('cel-qr-img').naturalWidth > 100`), 'QR code aparece');
     ok(/Vale por [45]:\d\d/.test(await ui(`document.getElementById('cel-qr-tempo').textContent`)), 'QR mostra a validade de 5 minutos');
     await foto('celular-qr.png');
-    const q = JSON.parse(fs.readFileSync(qrArq, 'utf8'));
-    ok(q.g === 1 && q.ips.length > 0 && q.porta >= 47810, 'Conteúdo do QR', `${q.ips.join(',')}:${q.porta}`);
+    const txtQr = fs.readFileSync(qrArq, 'utf8');
+    const q = lerQrArq();
+    ok(q && q.ips.length > 0 && q.porta >= 47910, 'Conteúdo do QR', txtQr.replace(/:[A-Za-z0-9_-]{22}:/, ':<segredo>:'));
+    ok(txtQr.length < 130, 'QR curto (fácil de ler)', `${txtQr.length} letras`);
     base = `http://127.0.0.1:${q.porta}`;
 
     const par = await P.gerarPar(false);
+    q.pub = (await abrirSessao(par, { qr: q.qr, h: q.h }, null, 'so-para-pegar-a-chave')).pub; // chave do PC, conferida com a impressão digital
     // Celular que não escaneou o QR: não entra.
     ok((await abrirSessao(par, { qr: 'inventado' }, q.pub, q.s)).status === 403, 'Sem o QR certo, não conecta');
     // Quem tem o id do QR mas não o segredo: a chave não bate.
@@ -78,7 +84,10 @@ module.exports = async function ({ win, quit }) {
     const r0 = await semSegredo.pedir({ t: 'parear', pin: '246810', nome: 'Intruso' });
     ok(r0.http === 400, 'Sem o segredo do QR, o PC não entende nada', JSON.stringify(r0));
 
-    const s = await abrirSessao(par, { qr: q.qr }, q.pub, q.s);
+    const s = await abrirSessao(par, { qr: q.qr, h: q.h }, null, q.s);
+    ok(s.status === 200 && s.pub, 'Chave do PC confere com a impressão digital do QR');
+    q.pub = s.pub;
+    ok((await abrirSessao(par, { qr: q.qr, h: 'A'.repeat(22) }, null, q.s)).erro === 'impressao', 'Impressão digital diferente: o celular não confia no PC');
     ok(s.status === 200, 'Celular com o QR abre a sessão');
     ok((await s.pedir({ t: 'lista' })).erro === 'nao-pareado', 'Antes do PIN, não vê as contas');
     const e1 = await s.pedir({ t: 'parear', pin: '000000', nome: 'Celular teste' });
@@ -120,7 +129,8 @@ module.exports = async function ({ win, quit }) {
 
     // Força bruta: 5 erros bloqueiam (até o PIN certo).
     await ui(`document.getElementById('cel-conectar').click(); true`); await sleep(1200);
-    const q2 = JSON.parse(fs.readFileSync(qrArq, 'utf8'));
+    const q2 = lerQrArq();
+    q2.pub = q.pub;
     const par2 = await P.gerarPar(false);
     const s3 = await abrirSessao(par2, { qr: q2.qr }, q2.pub, q2.s);
     let ult = null;
@@ -138,7 +148,8 @@ module.exports = async function ({ win, quit }) {
     ok(!rem.contas && (rem.http === 401 || rem.http === 0 || rem.erro === 'removido'), 'Celular removido perde o acesso na hora', JSON.stringify(rem));
     est = await ui('api.celEstado()');
     ok(est.dispositivos.length === 0 && !est.ativo, 'Sem celular e sem QR, a porta fecha', JSON.stringify({ n: est.dispositivos.length, ativo: est.ativo }));
-    ok((await post('/v1/ola', {})).status === 0, 'Porta fechada de verdade');
+    const fechada = await post('/v1/ola', {});
+    ok(fechada.status === 0, 'Porta fechada de verdade', JSON.stringify(fechada));
 
     ok(!erros.length, 'Sem erro de script', erros.slice(0, 3).join(' / '));
   } catch (e) {

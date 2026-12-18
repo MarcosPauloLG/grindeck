@@ -13,7 +13,8 @@ const { app, ipcMain, Notification } = require('electron');
 const P = require('./celular-proto');
 const qrcode = require('./vendor/qrcode');
 
-const PORTAS = [47810, 47811, 47812, 47813, 47814];
+// Nos testes automáticos usa outras portas: nunca conversa com o Grindeck de verdade aberto no PC.
+const PORTAS = process.env.MULTIIDLE_SELFTEST ? [47910, 47911, 47912, 47913, 47914] : [47810, 47811, 47812, 47813, 47814];
 const QR_VALIDADE = 5 * 60 * 1000;
 const LIMITE_ERROS = 5;
 const BLOQUEIO = 5 * 60 * 1000;
@@ -129,7 +130,7 @@ function abrir() {
   });
 }
 function fecharServidor() {
-  try { servidor.close(); } catch { /* já fechado */ }
+  try { servidor.close(); servidor.closeAllConnections(); } catch { /* já fechado */ }
   servidor = null;
   porta = 0;
   sessoes.clear();
@@ -206,7 +207,7 @@ async function ola(req, res, c) {
   const chave = await P.chaveSessao(pcPriv, pub, np, nc, segredo);
   limparSessoes();
   sessoes.set(sid, { chave, disp: disp ? disp.id : null, pareando, pub: c.pub, ultimoN: 0, visto: Date.now() });
-  responder(res, 200, { sid, nc: P.paraB64(nc) });
+  responder(res, 200, { sid, nc: P.paraB64(nc), pub: dados.pcPub });
 }
 
 async function mensagem(res, c) {
@@ -291,15 +292,17 @@ async function conectar() {
   if (!servidor) { qr = null; return { erro: 'Não consegui abrir a conexão (portas 47810 a 47814 ocupadas).' }; }
   const ips = enderecos();
   if (!ips.length) { qr = null; await atualizarServidor(); return { erro: 'O PC não está conectado a nenhuma rede Wi-Fi ou cabo.' }; }
-  const conteudo = JSON.stringify({ g: 1, pc: dados.pcId, nome: os.hostname().slice(0, 30), ips, porta, pub: dados.pcPub, qr: qr.id, s: qr.segredo });
-  const q = qrcode(0, 'M');
+  // QR curto (cerca de 90 letras): a chave do PC vai só como impressão digital; o celular
+  // busca a chave no PC e confere. Menos quadradinhos = a câmera lê muito mais fácil.
+  const conteudo = `GD1:${ips.join(',')}:${porta}:${qr.id}:${qr.segredo}:${await P.resumoPub(P.deB64(dados.pcPub))}`;
+  const q = qrcode(0, 'L');
   q.addData(conteudo);
   q.make();
-  qr.img = q.createDataURL(6, 2);
+  qr.img = q.createDataURL(10, 4);
   qr.enderecos = ips.map((ip) => `${ip}:${porta}`);
   qr.conteudo = conteudo;
   if (process.env.MULTIIDLE_SHOTS && process.env.MULTIIDLE_SELFTEST) {
-    try { fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, 'celular-qr.json'), conteudo); } catch { /* só teste */ }
+    try { fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, 'celular-qr.txt'), conteudo); } catch { /* só teste */ }
   }
   return estado();
 }

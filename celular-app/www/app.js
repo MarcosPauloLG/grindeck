@@ -49,19 +49,25 @@ async function enviar(url, corpo, ms) {
   } finally { clearTimeout(t); }
 }
 
-async function abrirSessao(base, extra, pcPub, segredo) {
+// pcPub = chave do PC já guardada; sem ela (pareamento), confere a que o PC manda com a
+// impressão digital do QR (h). Se não bater, não é o PC do QR: não continua.
+async function abrirSessao(base, extra, pcPub, segredo, h) {
   const np = P.aleatorio(16);
   const r = await enviar(`${base}/v1/ola`, { pub: P.paraB64(chaves.pub), np: P.paraB64(np), ...extra }, 3500);
   if (r.status !== 200) { const e = new Error(r.dados.erro || `http-${r.status}`); e.codigo = r.dados.erro; e.status = r.status; throw e; }
+  if (!pcPub) {
+    if (typeof r.dados.pub !== 'string' || (await P.resumoPub(P.deB64(r.dados.pub))) !== h) { const e = new Error('impressao'); e.codigo = 'impressao'; throw e; }
+    pcPub = r.dados.pub;
+  }
   const chave = await P.chaveSessao(chaves.priv, P.deB64(pcPub), np, P.deB64(r.dados.nc), segredo || '');
-  return { base, sid: r.dados.sid, chave, n: 0 };
+  return { base, sid: r.dados.sid, chave, n: 0, pub: pcPub };
 }
 
 // Tenta todos os endereços do PC ao mesmo tempo e fica com o primeiro que responder.
-async function conectar(ips, porta, extra, pcPub, segredo) {
-  const tentativas = ips.map((ip) => abrirSessao(`http://${ip}:${porta}`, extra, pcPub, segredo));
+async function conectar(ips, porta, extra, pcPub, segredo, h) {
+  const tentativas = ips.map((ip) => abrirSessao(`http://${ip}:${porta}`, extra, pcPub, segredo, h));
   try { return await Promise.any(tentativas); } catch (agg) {
-    const recusado = (agg.errors || []).find((e) => e.status === 403 || e.status === 429);
+    const recusado = (agg.errors || []).find((e) => e.status === 403 || e.status === 429 || e.codigo === 'impressao');
     if (recusado) throw recusado;
     const e = new Error('rede'); e.codigo = 'rede'; throw e;
   }
@@ -113,27 +119,19 @@ function textoErro(e) {
     case 'qr-vencido': return 'Esse QR venceu ou já foi usado. No PC, toque em "Conectar celular" de novo.';
     case 'desconhecido': case 'removido': return 'Este celular foi removido no PC. Conecte de novo com o QR.';
     case 'calma': return 'Muitas tentativas. Espere um minuto.';
+    case 'impressao': return 'O PC que respondeu não é o do QR. Por segurança, não conectei. Gere outro QR no PC.';
     default: return 'Não deu certo. Tente de novo.';
   }
 }
 
 // ------------------------------------------------------------ parear
-function lerCodigo(txt) {
-  let q;
-  try { q = JSON.parse(String(txt).trim()); } catch { return null; }
-  const ipOk = (ip) => typeof ip === 'string' && /^(\d{1,3}\.){3}\d{1,3}$/.test(ip);
-  if (!q || q.g !== 1 || !Array.isArray(q.ips) || !q.ips.length || q.ips.length > 6 || !q.ips.every(ipOk)) return null;
-  if (!Number.isInteger(q.porta) || q.porta < 1024 || q.porta > 65535) return null;
-  try { if (!P.pubValida(P.deB64(q.pub)) || P.deB64(q.s).length !== 16 || typeof q.qr !== 'string') return null; } catch { return null; }
-  return { pc: String(q.pc || ''), nome: String(q.nome || 'PC').slice(0, 30), ips: q.ips, porta: q.porta, pub: q.pub, qr: q.qr, s: q.s };
-}
+function lerCodigo(txt) { return P.lerQr(txt); }
 
 function usarCodigo(txt) {
   const q = lerCodigo(txt);
   if (!q) { $('erro-inicio').textContent = 'Esse não é um QR do Grindeck.'; return; }
   qrLido = q;
   $('erro-inicio').textContent = '';
-  $('pin-pc').textContent = q.nome;
   $('erro-pin').textContent = '';
   $('pin').value = '';
   if (!$('nome-cel').value) $('nome-cel').value = nomePadrao();
@@ -154,7 +152,7 @@ $('btn-escanear').addEventListener('click', async () => {
   try {
     const leitor = cap.registerPlugin('CapacitorBarcodeScanner');
     // hint 0 = QR code; cameraDirection 1 = traseira; scanOrientation 3 = acompanha o celular
-    const r = await leitor.scanBarcode({ hint: 0, scanInstructions: 'Aponte para o QR do Grindeck', scanButton: false, scanText: ' ', cameraDirection: 1, scanOrientation: 3 });
+    const r = await leitor.scanBarcode({ hint: 0, scanInstructions: 'Aponte para o QR do Grindeck', scanButton: false, scanText: ' ', cameraDirection: 1, scanOrientation: 3, android: { scanningLibrary: 'mlkit' } });
     if (r && r.ScanResult) usarCodigo(r.ScanResult);
   } catch (e) {
     const m = String(e && e.message || e);
@@ -174,11 +172,11 @@ $('btn-parear').addEventListener('click', async () => {
   $('erro-pin').textContent = 'Conectando…';
   try {
     chaves = await P.gerarPar(false);
-    const s = await conectar(qrLido.ips, qrLido.porta, { qr: qrLido.qr }, qrLido.pub, qrLido.s);
+    const s = await conectar(qrLido.ips, qrLido.porta, { qr: qrLido.qr }, null, qrLido.s, qrLido.h);
     sessao = s;
     const r = await pedirNaSessao({ t: 'parear', pin, nome: $('nome-cel').value.trim() || nomePadrao() });
     if (r.ok) {
-      pc = { id: r.pc.id, nome: r.pc.nome || qrLido.nome, pub: qrLido.pub, ips: qrLido.ips, porta: qrLido.porta, dev: r.dev };
+      pc = { id: r.pc.id, nome: r.pc.nome || 'PC', pub: s.pub, ips: qrLido.ips, porta: qrLido.porta, dev: r.dev };
       await gravar('chaves', chaves);
       await gravar('pc', pc);
       qrLido = null;

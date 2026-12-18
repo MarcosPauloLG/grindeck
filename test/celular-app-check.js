@@ -37,15 +37,14 @@ module.exports = async function ({ win, quit }) {
     await ui(`api.celPin('135790')`);
     const est = await ui(`api.celConectar()`);
     ok(est && est.qr, 'PC gerou o QR');
-    const q = JSON.parse(fs.readFileSync(path.join(shots, 'celular-qr.json'), 'utf8'));
-    q.ips = ['127.0.0.1']; // no teste a porta do PC fica só neste computador
+    const qTxt = fs.readFileSync(path.join(shots, 'celular-qr.txt'), 'utf8').replace(/^GD1:[^:]+:/, 'GD1:127.0.0.1:'); // no teste a porta do PC fica só neste computador
 
     const ses = session.fromPartition('teste-celular-app');
     cel = new BrowserWindow({ width: 412, height: 860, x: 40, y: 40, show: true, webPreferences: { session: ses, contextIsolation: true, sandbox: true } });
     cel.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 3) errosCel.push(e.message); });
     await cel.loadURL(site);
     const c = (js) => cel.webContents.executeJavaScript(js, true);
-    const foto = async (n) => fs.writeFileSync(path.join(shots, n), (await cel.capturePage()).toPNG());
+    const foto = async (n) => { try { fs.writeFileSync(path.join(shots, n), (await cel.capturePage()).toPNG()); } catch (e) { console.log(`(foto ${n} não saiu: ${e.message})`); } };
     await sleep(600);
     ok(await c(`!document.getElementById('tela-inicio').hidden`), 'Celular sem pareamento abre na tela de conectar');
     await foto('cel-1-inicio.png');
@@ -53,7 +52,7 @@ module.exports = async function ({ win, quit }) {
     await c(`document.querySelector('.colar').open = true; document.getElementById('codigo').value = 'qualquer coisa'; document.getElementById('btn-colar').click(); true`);
     ok(/não é um QR/.test(await c(`document.getElementById('erro-inicio').textContent`)), 'Código que não é do Grindeck é recusado');
 
-    await c(`document.getElementById('codigo').value = ${JSON.stringify(JSON.stringify(q))}; document.getElementById('btn-colar').click(); true`);
+    await c(`document.getElementById('codigo').value = ${JSON.stringify(qTxt)}; document.getElementById('btn-colar').click(); true`);
     await sleep(300);
     ok(await c(`!document.getElementById('tela-pin').hidden`), 'Código certo leva para o PIN');
     await c(`document.getElementById('pin').value = '111111'; document.getElementById('nome-cel').value = 'Celular do teste'; document.getElementById('btn-parear').click(); true`);

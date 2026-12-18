@@ -39,6 +39,17 @@
   async function exportarPriv(priv) { return subtle.exportKey('jwk', priv); }
   async function importarPriv(jwk) { return subtle.importKey('jwk', jwk, CURVA, false, ['deriveBits']); }
   function pubValida(raw) { return raw instanceof Uint8Array && raw.length === 65 && raw[0] === 4; }
+  // "Impressão digital" da chave do PC: vai no QR no lugar da chave inteira (QR menor, mais fácil de ler).
+  async function resumoPub(raw) { return paraB64(new Uint8Array(await subtle.digest('SHA-256', raw)).subarray(0, 16)); }
+  // Conteúdo do QR: GD1:<ips separados por vírgula>:<porta>:<id do QR>:<segredo>:<impressão digital>
+  function lerQr(txt) {
+    const m = /^GD1:([\d.,]{7,80}):(\d{4,5}):([A-Za-z0-9_-]{11}):([A-Za-z0-9_-]{22}):([A-Za-z0-9_-]{22})$/.exec(String(txt || '').trim());
+    if (!m) return null;
+    const ips = m[1].split(',').filter((ip) => /^(\d{1,3}\.){3}\d{1,3}$/.test(ip));
+    const porta = Number(m[2]);
+    if (!ips.length || ips.length > 6 || porta < 1024 || porta > 65535) return null;
+    return { ips, porta, qr: m[3], s: m[4], h: m[5] };
+  }
 
   // np = número do celular, nc = número do PC, segredo = do QR (só no pareamento).
   async function chaveSessao(priv, pubOutro, np, nc, segredo) {
@@ -70,7 +81,7 @@
     return JSON.parse(dec.decode(pt));
   }
 
-  const P = { paraB64, deB64, aleatorio, gerarPar, exportarPriv, importarPriv, pubValida, chaveSessao, cifrar, decifrar };
+  const P = { paraB64, deB64, aleatorio, gerarPar, exportarPriv, importarPriv, pubValida, resumoPub, lerQr, chaveSessao, cifrar, decifrar };
   if (typeof module === 'object' && module.exports) module.exports = P;
   else root.GrindeckProto = P;
 }(typeof self !== 'undefined' ? self : this));
