@@ -1206,6 +1206,9 @@ body.inicio-on #btn-obj { display: none; }
 .btn.eco[hidden] { display: none; }
 .btn.eco.on { background: rgba(16, 185, 129, .16); border-color: #10b981; color: #6ee7b7; }
 .panel.eco-conta { box-shadow: inset 0 0 0 2px rgba(16, 185, 129, .75); }
+.panel-head .tools .espelho-btn[hidden] { display: none; }
+.panel-head .tools .espelho-btn { font-size: 13px; }
+.panel-head .tools .espelho-btn.fora { filter: grayscale(1); opacity: .45; }
 
 /* Precificar (PokeIdle): a página do precificador dentro do app */
 dialog.preco { width: min(1180px, calc(100vw - 40px)); height: calc(100vh - 40px); max-height: none; padding: 0; overflow: hidden; display: none; flex-direction: column; }

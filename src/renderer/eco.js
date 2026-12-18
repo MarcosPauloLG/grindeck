@@ -20,6 +20,12 @@ const ECO_MARCA = '__multiidle_eco__';
 let ecoJogo = null; // id do jogo espelhado, 'all' (todos, cada um com as suas contas) ou null
 const ecoCalado = new Map(); // conta -> até quando ignora o que ela avisa (é o espelho nosso)
 
+// Telas que ficam de fora do espelho (botão 🪞 na barra de cada tela).
+// Fica guardado neste PC: dá para espelhar só a 3 e a 4, por exemplo.
+const ECO_FORA_KEY = 'multiidle-espelho-fora';
+const ecoFora = new Set((() => { try { return JSON.parse(localStorage.getItem(ECO_FORA_KEY) || '[]'); } catch { return []; } })());
+const ecoNaConta = (v) => !ecoFora.has(v.p.id);
+
 // Instalado na página do jogo. Só avisa eventos de verdade (isTrusted) e só enquanto ligado.
 const ECO_ESCUTA = (on) => `(() => {
   window.__miEco = ${on ? 'true' : 'false'};
@@ -86,12 +92,12 @@ const nomeTecla = (k) => (TECLAS[k] || (/^F\d{1,2}$/.test(k) ? k : (k && k.lengt
 const ecoLigadoPara = (gameId) => !!ecoJogo && (ecoJogo === 'all' || ecoJogo === gameId);
 
 function ecoContas(gameId) {
-  return [...views.values()].filter((v) => v.p.gameId === gameId && v.ready && v.p.cpu !== 'frozen');
+  return [...views.values()].filter((v) => v.p.gameId === gameId && v.ready && v.p.cpu !== 'frozen' && ecoNaConta(v));
 }
 
 function ecoInstalar(v) {
   if (!v.ready) return;
-  v.wv.executeJavaScript(ECO_ESCUTA(ecoLigadoPara(v.p.gameId))).catch(() => {});
+  v.wv.executeJavaScript(ECO_ESCUTA(ecoLigadoPara(v.p.gameId) && ecoNaConta(v))).catch(() => {});
 }
 
 // Ponto (em pixels do painel) onde clicar numa conta: no mesmo elemento, se achar.
@@ -159,7 +165,7 @@ function ecoPronto(v) {
     v.ecoOuvindo = true;
     v.wv.addEventListener('console-message', (e) => {
       const msg = e.message || '';
-      if (!ecoLigadoPara(v.p.gameId) || !msg.startsWith(ECO_MARCA)) return;
+      if (!ecoLigadoPara(v.p.gameId) || !ecoNaConta(v) || !msg.startsWith(ECO_MARCA)) return;
       if ((ecoCalado.get(v.p.id) || 0) > Date.now()) return; // é o espelho que nós mesmos mandamos
       let o = null;
       try { o = JSON.parse(msg.slice(ECO_MARCA.length)); } catch { return; }
@@ -174,9 +180,10 @@ function ecoLigar(chave) {
   for (const v of views.values()) if (v.ready) ecoInstalar(v);
   ecoBotao(gameById(cfg.selectedGame));
   const g = gameById(chave);
+  const dica = ecoFora.size ? '' : ' Use o 🪞 de cada tela para deixar alguma de fora.';
   if (!ecoJogo) toast('Espelhar desligado.');
-  else if (ecoJogo === 'all') toast('Espelhar ligado: o que você fizer numa conta acontece igual nas outras contas do mesmo jogo.');
-  else toast(`Espelhar ligado: o que você fizer numa conta de ${g ? g.name : 'este jogo'} acontece igual nas outras.`);
+  else if (ecoJogo === 'all') toast(`Espelhar ligado: o que você fizer numa conta acontece igual nas outras contas do mesmo jogo.${dica}`);
+  else toast(`Espelhar ligado: o que você fizer numa conta de ${g ? g.name : 'este jogo'} acontece igual nas outras.${dica}`);
 }
 
 // Botão "Espelhar" na barra de cima (num jogo ou em Todas as contas).
@@ -193,7 +200,35 @@ function ecoBotao(sel) {
     ? `Espelhar ligado: cliques, rolagem e teclas numa conta se repetem ${quem}. Clique para desligar.`
     : `Espelhar: o que você fizer numa conta acontece igual ${quem}, com qualquer número de telas.`;
   document.body.classList.toggle('eco-on', !!ecoJogo);
-  for (const v of views.values()) v.el.classList.toggle('eco-conta', ecoLigadoPara(v.p.gameId));
+  for (const v of views.values()) ecoMarcarConta(v);
+}
+
+// Borda verde e botão 🪞 de cada tela.
+function ecoMarcarConta(v) {
+  const ligado = ecoLigadoPara(v.p.gameId);
+  const dentro = ecoNaConta(v);
+  v.el.classList.toggle('eco-conta', ligado && dentro);
+  v.el.classList.toggle('eco-fora', ligado && !dentro);
+  const b = v.el.querySelector('.espelho-btn');
+  if (!b) return;
+  b.hidden = !ligado;
+  b.textContent = '🪞';
+  b.classList.toggle('fora', !dentro);
+  b.title = dentro
+    ? 'Esta tela está no espelho. Clique para deixar esta de fora.'
+    : 'Esta tela está fora do espelho. Clique para colocar de volta.';
+}
+
+// Liga/desliga o espelho só nesta tela.
+function ecoAlternarConta(v) {
+  if (ecoFora.has(v.p.id)) ecoFora.delete(v.p.id); else ecoFora.add(v.p.id);
+  try { localStorage.setItem(ECO_FORA_KEY, JSON.stringify([...ecoFora])); } catch { /* sem espaço */ }
+  ecoInstalar(v);
+  ecoMarcarConta(v);
+  const n = [...views.values()].filter((x) => x.p.gameId === v.p.gameId && ecoNaConta(x)).length;
+  toast(ecoNaConta(v)
+    ? `${v.p.name} voltou para o espelho (${n} ${n === 1 ? 'tela' : 'telas'} espelhando).`
+    : `${v.p.name} ficou de fora do espelho (${n} ${n === 1 ? 'tela' : 'telas'} espelhando).`);
 }
 
 $('#btn-eco').addEventListener('click', () => {

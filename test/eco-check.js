@@ -65,6 +65,27 @@ module.exports = async function ({ win, quit }) {
     const c2 = await todos();
     check('Em Todas: espelha nas contas do mesmo jogo', c2 === 'b5 | b5 | b5', c2);
     fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, 'espelhar.png'), (await win.capturePage()).toPNG());
+
+    // Escolher as telas: deixa a Conta 1 de fora (botão 🪞 da tela dela).
+    check('Botão 🪞 aparece em cada tela', await ui(`[...document.querySelectorAll('.panel .espelho-btn')].every((b) => !b.hidden)`));
+    await ui(`views.get('a1').el.querySelector('.espelho-btn').click(); true`); await sleep(500);
+    check('Tela de fora fica marcada', await ui(`views.get('a1').el.classList.contains('eco-fora') && !views.get('a1').el.classList.contains('eco-conta') && views.get('a2').el.classList.contains('eco-conta')`));
+    for (const id of ids) await pag(id, 'cliques = []; true');
+    await clicarBotao('a2', 'b7'); await sleep(1500);
+    const c4 = await todos();
+    check('Clique na 2 vai só para a 3 (a 1 está de fora)', c4 === ' | b7 | b7', c4);
+    for (const id of ids) await pag(id, 'cliques = []; true');
+    await clicarBotao('a1', 'b8'); await sleep(1500);
+    const c5 = await todos();
+    check('Clique na tela de fora não se repete', c5 === 'b8 |  | ', c5);
+    check('Escolha fica guardada', await ui(`localStorage.getItem('multiidle-espelho-fora')`) === '["a1"]');
+    await ui(`views.get('a1').el.querySelector('.espelho-btn').click(); true`); await sleep(500);
+    for (const id of ids) await pag(id, 'cliques = []; true');
+    await clicarBotao('a1', 'b9'); await sleep(1500);
+    const c6 = await todos();
+    check('Volta para o espelho', c6 === 'b9 | b9 | b9', c6);
+    for (const id of ids) await pag(id, 'cliques = []; true');
+    await pag('a1', 'cliques = ["b5"]; true'); await pag('a2', 'cliques = ["b5"]; true'); await pag('a3', 'cliques = ["b5"]; true');
     await ui(`document.getElementById('btn-eco').click(); true`); await sleep(400);
     await clicarBotao('a1', 'b2'); await sleep(1000);
     const c3 = await todos();
