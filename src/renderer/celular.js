@@ -1,5 +1,5 @@
 'use strict';
-/* global cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, descarregar, hostOf, applyMute, save, toast, aviso, scheduleSidebar */
+/* global cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, descarregar, hostOf, urlEntrada, applyMute, save, toast, aviso, scheduleSidebar */
 // Controle pelo celular: a seção "Celular" das Configurações e quem cumpre os
 // pedidos que chegam do celular (lista de contas e os 3 comandos permitidos).
 // Todos os nomes aqui começam com "cel" (os scripts da tela dividem o mesmo escopo).
@@ -52,7 +52,7 @@ function celComando(conta, acao) {
     if (v.unloaded) { recarregar(v); return { ok: true }; }
     if (quebrada) setOverlay(v, null);
     if (v.p.cpu === 'frozen') setPanelCpu(v, 'normal');
-    if (v.ready) v.wv.loadURL(v.p.url).catch(() => {}); else v.wv.setAttribute('src', v.p.url);
+    if (v.ready) v.wv.loadURL(urlEntrada(v.p.url)).catch(() => {}); else v.wv.setAttribute('src', urlEntrada(v.p.url));
     return { ok: true };
   }
   return { erro: 'comando' };
@@ -68,7 +68,7 @@ function celSairParaCelular(conta) {
   if (!v.unloaded) descarregar(v);
   setOverlay(v, 'celular');
   scheduleSidebar();
-  return { url, zoom: v.p.zoom || 1 };
+  return { url: urlEntrada(url), zoom: v.p.zoom || 1 };
 }
 function celVoltarDoCelular(conta, motivo) {
   const v = views.get(conta);
