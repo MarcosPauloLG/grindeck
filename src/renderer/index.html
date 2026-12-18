@@ -335,6 +335,7 @@
         <button type="button" class="cfg-tab" data-sec="atualizacoes"><span>🔄</span>Atualizações</button>
         <button type="button" class="cfg-tab" data-sec="dados"><span>💾</span>Seus dados</button>
         <button type="button" class="cfg-tab" data-sec="extensoes"><span>🧩</span>Extensões</button>
+        <button type="button" class="cfg-tab" data-sec="celular"><span>📱</span>Celular</button>
         <button type="button" class="cfg-tab" data-sec="indique"><span>🎁</span>Criar conta</button>
         <button type="button" class="cfg-tab" data-sec="apoiar"><span>💜</span>Apoiar</button>
         <button type="button" class="cfg-tab" data-sec="sobre"><span>ℹ️</span>Sobre</button>
@@ -457,6 +458,39 @@
           </div>
         </section>
 
+        <section class="cfg-sec" data-sec="celular" id="cel-sec">
+          <header><h2>Celular</h2><p>Veja e controle as suas contas pelo app Grindeck Celular, na mesma rede Wi-Fi.</p></header>
+          <div class="cfg-grupo">
+            <div class="cfg-rot" id="cel-pin-tit">PIN</div>
+            <div class="cel-pin-row">
+              <input type="password" id="cel-pin-atual" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN atual" hidden>
+              <input type="password" id="cel-pin" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN novo">
+              <button type="button" class="btn" id="cel-pin-salvar">Salvar PIN</button>
+            </div>
+            <small class="muted">O celular pede este PIN para parear. Quem confere é este PC. Depois de 5 erros, bloqueia por 5 minutos.</small>
+            <p class="cel-bloq" id="cel-bloq" hidden></p>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Conectar um celular</div>
+            <button type="button" class="btn primary" id="cel-conectar">📱 Conectar celular</button> <small class="muted" id="cel-conectar-dica"></small>
+            <div class="cel-qr" id="cel-qr" hidden>
+              <img id="cel-qr-img" alt="QR code para parear o celular" draggable="false">
+              <div>
+                <p><b>No celular:</b> abra o app Grindeck Celular, toque em <b>Escanear QR</b> e digite o PIN.</p>
+                <p class="muted">O celular precisa estar no mesmo Wi-Fi deste PC. Endereço: <span id="cel-qr-end"></span></p>
+                <p><b id="cel-qr-tempo"></b></p>
+                <button type="button" class="btn" id="cel-qr-fechar">Cancelar</button>
+              </div>
+            </div>
+            <p class="cel-msg" id="cel-msg"></p>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Celulares conectados</div>
+            <ul class="cel-lista" id="cel-lista"></ul>
+            <small class="muted" id="cel-ativo"></small>
+          </div>
+        </section>
+
         <section class="cfg-sec" data-sec="sobre">
           <header><h2>Sobre o Grindeck</h2><p>Projeto independente da comunidade, grátis e de código aberto. Até a versão 0.6.4 se chamava MultiIdle.</p></header>
           <div class="cfg-grupo">
@@ -524,5 +558,6 @@
   <script src="consumo.js"></script>
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
+  <script src="celular.js"></script>
 </body>
 </html>

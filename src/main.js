@@ -51,6 +51,7 @@ const votelogin = require('./votelogin');
 const huntdata = require('./huntdata');
 const dataio = require('./dataio');
 const updater = require('./updater');
+const celular = require('./celular');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -865,6 +866,7 @@ if (!app.requestSingleInstanceLock()) {
     extensions.init({ getConfig: () => config, save: saveConfigSoon, fromPartition: (p) => session.fromPartition(p) });
     await extensions.loadAll(panelPartitions()).catch((err) => console.warn('[extensões]', err));
     registerIpc();
+    celular.iniciar({ janela: () => win, ehJanela: fromMainWindow });
     createTray();
     createWindow();
     updater.init((s) => send('update:status', s));
@@ -877,6 +879,7 @@ if (!app.requestSingleInstanceLock()) {
   let loginsSaved = false;
   app.on('before-quit', (e) => {
     lite.stopAll();
+    celular.parar();
     isQuitting = true;
     rememberBounds();
     saveConfigNow();

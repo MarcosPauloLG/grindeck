@@ -1,0 +1,306 @@
+'use strict';
+// Grindeck Celular — etapa 1: parear com o PC (QR + PIN), ver jogos e contas, status e comandos.
+const P = window.GrindeckProto;
+const $ = (id) => document.getElementById(id);
+
+// ------------------------------------------------------------ guardado no celular (IndexedDB)
+// A chave privada fica como CryptoKey não exportável: nem o próprio app consegue lê-la.
+function banco() {
+  return new Promise((ok, falha) => {
+    const r = indexedDB.open('grindeck', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => falha(r.error);
+  });
+}
+async function guardado(modo, fn) {
+  const db = await banco();
+  return new Promise((ok, falha) => {
+    const t = db.transaction('kv', modo);
+    const req = fn(t.objectStore('kv'));
+    t.oncomplete = () => ok(req && req.result);
+    t.onerror = () => falha(t.error);
+  });
+}
+const ler = (k) => guardado('readonly', (s) => s.get(k));
+const gravar = (k, v) => guardado('readwrite', (s) => s.put(v, k));
+const apagar = (k) => guardado('readwrite', (s) => s.delete(k));
+
+// ------------------------------------------------------------ estado
+let pc = null; // { id, nome, pub, ips, porta, dev }
+let chaves = null; // { priv: CryptoKey, pub: Uint8Array }
+let sessao = null; // { base, sid, chave, n }
+let lista = null;
+let tela = '';
+let jogoAtual = null;
+let qrLido = null;
+let timer = null;
+let ocupado = false;
+
+// ------------------------------------------------------------ rede
+async function enviar(url, corpo, ms) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms || 6000);
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(corpo), signal: ctl.signal, cache: 'no-store' });
+    let dados = {};
+    try { dados = JSON.parse(await r.text()); } catch { /* vazio */ }
+    return { status: r.status, dados };
+  } finally { clearTimeout(t); }
+}
+
+async function abrirSessao(base, extra, pcPub, segredo) {
+  const np = P.aleatorio(16);
+  const r = await enviar(`${base}/v1/ola`, { pub: P.paraB64(chaves.pub), np: P.paraB64(np), ...extra }, 3500);
+  if (r.status !== 200) { const e = new Error(r.dados.erro || `http-${r.status}`); e.codigo = r.dados.erro; e.status = r.status; throw e; }
+  const chave = await P.chaveSessao(chaves.priv, P.deB64(pcPub), np, P.deB64(r.dados.nc), segredo || '');
+  return { base, sid: r.dados.sid, chave, n: 0 };
+}
+
+// Tenta todos os endereços do PC ao mesmo tempo e fica com o primeiro que responder.
+async function conectar(ips, porta, extra, pcPub, segredo) {
+  const tentativas = ips.map((ip) => abrirSessao(`http://${ip}:${porta}`, extra, pcPub, segredo));
+  try { return await Promise.any(tentativas); } catch (agg) {
+    const recusado = (agg.errors || []).find((e) => e.status === 403 || e.status === 429);
+    if (recusado) throw recusado;
+    const e = new Error('rede'); e.codigo = 'rede'; throw e;
+  }
+}
+
+async function pedir(obj, deNovo) {
+  if (!sessao) sessao = await conectar(pc.ips, pc.porta, { dev: pc.dev }, pc.pub, '');
+  sessao.n += 1;
+  const n = sessao.n;
+  const ct = await P.cifrar(sessao.chave, 0, n, sessao.sid, obj);
+  let r;
+  try { r = await enviar(`${sessao.base}/v1/msg`, { sid: sessao.sid, n, ct }); } catch { sessao = null; const e = new Error('rede'); e.codigo = 'rede'; throw e; }
+  if (r.status === 401 && !deNovo) { sessao = null; return pedir(obj, true); }
+  if (r.status !== 200) { sessao = null; const e = new Error(r.dados.erro || 'falhou'); e.codigo = r.dados.erro; throw e; }
+  return P.decifrar(sessao.chave, 1, n, sessao.sid, r.dados.ct);
+}
+
+// ------------------------------------------------------------ telas
+const TITULOS = { inicio: 'Grindeck', pin: 'Parear', jogos: 'Seus jogos', contas: '', menu: 'Opções' };
+function mostrar(qual, empilhar) {
+  tela = qual;
+  for (const s of document.querySelectorAll('.tela')) s.hidden = s.id !== `tela-${qual}`;
+  $('voltar').hidden = !['contas', 'menu'].includes(qual);
+  $('btn-menu').hidden = qual !== 'jogos';
+  $('titulo').textContent = qual === 'contas' && jogoAtual ? jogoAtual.nome : TITULOS[qual];
+  $('subtitulo').textContent = pc && ['jogos', 'contas', 'menu'].includes(qual) ? `PC: ${pc.nome}` : '';
+  if (empilhar) history.pushState({ tela: qual }, '');
+  clearInterval(timer);
+  if (qual === 'jogos' || qual === 'contas') { atualizar(); timer = setInterval(atualizar, 3000); }
+  if (qual === 'menu') { $('menu-pc').textContent = pc ? pc.nome : ''; $('menu-end').textContent = pc ? pc.ips.map((ip) => `${ip}:${pc.porta}`).join(' · ') : ''; }
+}
+window.addEventListener('popstate', () => { if (tela === 'contas' || tela === 'menu') mostrar('jogos'); });
+$('voltar').addEventListener('click', () => history.back());
+$('btn-menu').addEventListener('click', () => mostrar('menu', true));
+
+let toastT = null;
+function aviso(txt) {
+  const t = $('toast');
+  t.textContent = txt;
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.hidden = true; }, 2800);
+}
+function ponto(estado) { $('ponto').className = `ponto ${estado || ''}`; }
+
+function textoErro(e) {
+  switch (e && e.codigo) {
+    case 'rede': return 'Não achei o PC. Confira se o Grindeck está aberto e se o celular está no mesmo Wi-Fi do PC. Na primeira vez, o Windows pode pedir para liberar o Grindeck no firewall (marque "Redes privadas" e "Redes públicas").';
+    case 'qr-vencido': return 'Esse QR venceu ou já foi usado. No PC, toque em "Conectar celular" de novo.';
+    case 'desconhecido': case 'removido': return 'Este celular foi removido no PC. Conecte de novo com o QR.';
+    case 'calma': return 'Muitas tentativas. Espere um minuto.';
+    default: return 'Não deu certo. Tente de novo.';
+  }
+}
+
+// ------------------------------------------------------------ parear
+function lerCodigo(txt) {
+  let q;
+  try { q = JSON.parse(String(txt).trim()); } catch { return null; }
+  const ipOk = (ip) => typeof ip === 'string' && /^(\d{1,3}\.){3}\d{1,3}$/.test(ip);
+  if (!q || q.g !== 1 || !Array.isArray(q.ips) || !q.ips.length || q.ips.length > 6 || !q.ips.every(ipOk)) return null;
+  if (!Number.isInteger(q.porta) || q.porta < 1024 || q.porta > 65535) return null;
+  try { if (!P.pubValida(P.deB64(q.pub)) || P.deB64(q.s).length !== 16 || typeof q.qr !== 'string') return null; } catch { return null; }
+  return { pc: String(q.pc || ''), nome: String(q.nome || 'PC').slice(0, 30), ips: q.ips, porta: q.porta, pub: q.pub, qr: q.qr, s: q.s };
+}
+
+function usarCodigo(txt) {
+  const q = lerCodigo(txt);
+  if (!q) { $('erro-inicio').textContent = 'Esse não é um QR do Grindeck.'; return; }
+  qrLido = q;
+  $('erro-inicio').textContent = '';
+  $('pin-pc').textContent = q.nome;
+  $('erro-pin').textContent = '';
+  $('pin').value = '';
+  if (!$('nome-cel').value) $('nome-cel').value = nomePadrao();
+  mostrar('pin');
+  setTimeout(() => $('pin').focus(), 200);
+}
+
+function nomePadrao() {
+  const m = /Android [\d.]+; ([^;)]+)/.exec(navigator.userAgent);
+  const modelo = m && m[1] && m[1] !== 'K' ? m[1].trim() : '';
+  return modelo ? `Celular ${modelo}`.slice(0, 40) : 'Celular Android';
+}
+
+$('btn-escanear').addEventListener('click', async () => {
+  $('erro-inicio').textContent = '';
+  const cap = window.capacitorExports;
+  if (!cap || !cap.Capacitor || !cap.Capacitor.isNativePlatform()) { $('erro-inicio').textContent = 'A câmera só funciona no app instalado. Use "colar o código".'; return; }
+  try {
+    const leitor = cap.registerPlugin('CapacitorBarcodeScanner');
+    // hint 0 = QR code; cameraDirection 1 = traseira; scanOrientation 3 = acompanha o celular
+    const r = await leitor.scanBarcode({ hint: 0, scanInstructions: 'Aponte para o QR do Grindeck', scanButton: false, scanText: ' ', cameraDirection: 1, scanOrientation: 3 });
+    if (r && r.ScanResult) usarCodigo(r.ScanResult);
+  } catch (e) {
+    const m = String(e && e.message || e);
+    if (!/cancel/i.test(m)) $('erro-inicio').textContent = 'Não consegui abrir a câmera. Permita o uso da câmera ou cole o código.';
+  }
+});
+$('btn-colar').addEventListener('click', () => usarCodigo($('codigo').value));
+$('btn-cancelar-pin').addEventListener('click', () => { qrLido = null; mostrar('inicio'); });
+$('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-parear').click(); });
+
+$('btn-parear').addEventListener('click', async () => {
+  const pin = $('pin').value.trim();
+  if (!/^\d{6,12}$/.test(pin)) { $('erro-pin').textContent = 'O PIN tem de 6 a 12 números.'; return; }
+  if (!qrLido || ocupado) return;
+  ocupado = true;
+  $('btn-parear').disabled = true;
+  $('erro-pin').textContent = 'Conectando…';
+  try {
+    chaves = await P.gerarPar(false);
+    const s = await conectar(qrLido.ips, qrLido.porta, { qr: qrLido.qr }, qrLido.pub, qrLido.s);
+    sessao = s;
+    const r = await pedirNaSessao({ t: 'parear', pin, nome: $('nome-cel').value.trim() || nomePadrao() });
+    if (r.ok) {
+      pc = { id: r.pc.id, nome: r.pc.nome || qrLido.nome, pub: qrLido.pub, ips: qrLido.ips, porta: qrLido.porta, dev: r.dev };
+      await gravar('chaves', chaves);
+      await gravar('pc', pc);
+      qrLido = null;
+      $('pin').value = '';
+      aviso('Conectado!');
+      history.replaceState({ tela: 'jogos' }, '');
+      mostrar('jogos');
+    } else if (r.erro === 'pin') {
+      $('erro-pin').textContent = `PIN errado. Restam ${r.restantes} tentativa${r.restantes === 1 ? '' : 's'}.`;
+      sessao = null;
+    } else if (r.erro === 'bloqueado') {
+      $('erro-pin').textContent = `Muitos PINs errados. Bloqueado por ${Math.ceil(r.segundos / 60)} minutos.`;
+      sessao = null;
+    } else {
+      $('erro-pin').textContent = textoErro({ codigo: r.erro });
+      sessao = null;
+    }
+  } catch (e) {
+    sessao = null;
+    $('erro-pin').textContent = textoErro(e);
+  } finally {
+    ocupado = false;
+    $('btn-parear').disabled = false;
+  }
+});
+
+// O pareamento usa a sessão aberta com o QR (ainda não tem pc salvo).
+async function pedirNaSessao(obj) {
+  sessao.n += 1;
+  const n = sessao.n;
+  const ct = await P.cifrar(sessao.chave, 0, n, sessao.sid, obj);
+  const r = await enviar(`${sessao.base}/v1/msg`, { sid: sessao.sid, n, ct });
+  if (r.status !== 200) { const e = new Error('falhou'); e.codigo = r.dados.erro; throw e; }
+  return P.decifrar(sessao.chave, 1, n, sessao.sid, r.dados.ct);
+}
+
+// ------------------------------------------------------------ jogos e contas
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+async function atualizar() {
+  if (document.visibilityState !== 'visible' || !pc) return;
+  try {
+    const r = await pedir({ t: 'lista' });
+    if (r.erro === 'removido') throw Object.assign(new Error('removido'), { codigo: 'removido' });
+    if (r.erro) throw Object.assign(new Error(r.erro), { codigo: r.erro });
+    lista = r;
+    $('aviso-rede').hidden = true;
+    ponto('on');
+    pintar();
+  } catch (e) {
+    ponto('off');
+    if (e.codigo === 'removido' || e.codigo === 'desconhecido') { await esquecer(); $('erro-inicio').textContent = textoErro(e); return; }
+    $('aviso-rede-txt').textContent = e.codigo === 'tela' ? 'O Grindeck está abrindo. Tente em alguns segundos.' : textoErro(e);
+    $('aviso-rede').hidden = tela !== 'jogos';
+    if (tela === 'contas') aviso('Sem conexão com o PC.');
+  }
+}
+
+function pintar() {
+  if (!lista) return;
+  if (tela === 'jogos') {
+    const ul = $('lista-jogos');
+    ul.innerHTML = '';
+    if (!lista.jogos.length) ul.innerHTML = '<li class="mudo">Nenhuma conta aberta no Grindeck.</li>';
+    for (const j of lista.jogos) {
+      const contas = lista.contas.filter((c) => c.jogo === j.id);
+      const travadas = contas.filter((c) => c.status === 'travou' || c.status === 'desconectada').length;
+      const li = document.createElement('li');
+      li.className = 'jogo';
+      li.innerHTML = `<span class="letra">${esc(j.nome.slice(0, 1).toUpperCase())}</span><span class="info"><b>${esc(j.nome)}</b><small>${contas.length} conta${contas.length === 1 ? '' : 's'}${travadas ? ` · <span class="perigo">${travadas} com problema</span>` : ''}</small></span><span class="seta">›</span>`;
+      li.addEventListener('click', () => { jogoAtual = j; mostrar('contas', true); pintar(); });
+      ul.appendChild(li);
+    }
+  }
+  if (tela === 'contas' && jogoAtual) {
+    const ul = $('lista-contas');
+    ul.innerHTML = '';
+    for (const c of lista.contas.filter((x) => x.jogo === jogoAtual.id)) {
+      const li = document.createElement('li');
+      li.className = 'conta';
+      li.innerHTML = `<div class="linha"><b>${esc(c.nome)}</b><span class="chip ${esc(c.status)}">${esc(c.rotulo || c.status)}</span></div>
+        <div class="acoes">
+          <button class="btn" data-acao="recarregar">↻ Recarregar</button>
+          <button class="btn" data-acao="mutar" ${lista.tudoMutado ? 'disabled' : ''}>${c.mutado ? '🔊 Desmutar' : '🔇 Mutar'}</button>
+          <button class="btn" data-acao="reabrir">⟲ Reabrir</button>
+        </div>`;
+      for (const b of li.querySelectorAll('[data-acao]')) b.addEventListener('click', () => comando(c, b.dataset.acao, b));
+      ul.appendChild(li);
+    }
+  }
+}
+
+async function comando(c, acao, botao) {
+  if (acao === 'reabrir' && !confirm(`Reabrir ${c.nome}? A página volta para o endereço inicial do jogo.`)) return;
+  botao.disabled = true;
+  try {
+    const r = await pedir({ t: 'cmd', conta: c.id, acao });
+    if (r.ok) aviso(acao === 'mutar' ? (r.mutado ? `${c.nome} mutada` : `${c.nome} com som`) : acao === 'recarregar' ? `Recarregando ${c.nome}…` : `Reabrindo ${c.nome}…`);
+    else aviso(r.erro === 'tudo-mutado' ? 'Tudo está mutado no PC (botão de som no topo).' : r.erro === 'conta' ? 'Essa conta não existe mais no PC.' : 'Não deu certo.');
+  } catch (e) { aviso(textoErro(e)); }
+  botao.disabled = false;
+  setTimeout(atualizar, 800);
+}
+
+$('btn-tentar').addEventListener('click', () => { sessao = null; atualizar(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (tela === 'jogos' || tela === 'contas')) atualizar(); });
+
+async function esquecer() {
+  await apagar('pc');
+  await apagar('chaves');
+  pc = null; chaves = null; sessao = null; lista = null;
+  ponto('');
+  history.replaceState({ tela: 'inicio' }, '');
+  mostrar('inicio');
+}
+$('btn-esquecer').addEventListener('click', async () => {
+  if (!confirm('Esquecer este PC? Para conectar de novo, vai precisar do QR e do PIN.')) return;
+  await esquecer();
+});
+
+// ------------------------------------------------------------ início
+(async () => {
+  try { pc = await ler('pc'); chaves = await ler('chaves'); } catch { pc = null; chaves = null; }
+  if (pc && chaves && chaves.priv) { history.replaceState({ tela: 'jogos' }, ''); mostrar('jogos'); } else { pc = null; mostrar('inicio'); }
+})();
