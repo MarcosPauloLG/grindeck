@@ -25,6 +25,7 @@ module.exports = async function ({ win, quit }) {
     // Servidor só das telas do celular (como o app instalado faz em http://localhost).
     srv = http.createServer((req, res) => {
       const nome = path.basename(decodeURIComponent((req.url || '/').split('?')[0])) || 'index.html';
+      if (nome === 'nuvem-config.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); res.end("window.GRINDECK_NUVEM = '';"); return; } // só rede de casa neste teste
       const f = path.join(WWW, nome);
       if (!f.startsWith(WWW) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' });
