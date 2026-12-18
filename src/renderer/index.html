@@ -336,6 +336,7 @@
         <button type="button" class="cfg-tab" data-sec="dados"><span>💾</span>Seus dados</button>
         <button type="button" class="cfg-tab" data-sec="extensoes"><span>🧩</span>Extensões</button>
         <button type="button" class="cfg-tab" data-sec="celular"><span>📱</span>Celular</button>
+        <button type="button" class="cfg-tab" data-sec="seguranca"><span>🔒</span>Segurança</button>
         <button type="button" class="cfg-tab" data-sec="indique"><span>🎁</span>Criar conta</button>
         <button type="button" class="cfg-tab" data-sec="apoiar"><span>💜</span>Apoiar</button>
         <button type="button" class="cfg-tab" data-sec="sobre"><span>ℹ️</span>Sobre</button>
@@ -491,6 +492,15 @@
           </div>
         </section>
 
+        <section class="cfg-sec" data-sec="seguranca">
+          <header><h2>Segurança</h2><p>Cada conta só abre o site do jogo dela e as páginas de login (Google, Discord, Twitch, Kick e outras).</p></header>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Sites liberados por você</div>
+            <ul class="cel-lista" id="trava-lista"></ul>
+            <small class="muted">Quando uma conta tenta abrir outro site, aparece o aviso "Site bloqueado" com o botão "Permitir este site". O que você permitir aparece aqui.</small>
+          </div>
+        </section>
+
         <section class="cfg-sec" data-sec="sobre">
           <header><h2>Sobre o Grindeck</h2><p>Projeto independente da comunidade, grátis e de código aberto. Até a versão 0.6.4 se chamava MultiIdle.</p></header>
           <div class="cfg-grupo">
@@ -559,5 +569,6 @@
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
   <script src="celular.js"></script>
+  <script src="navtrava.js"></script>
 </body>
 </html>

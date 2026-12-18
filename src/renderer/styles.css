@@ -1324,3 +1324,9 @@ body.tema-grindeck .ini-hero:not(.alerta) { background: radial-gradient(circle a
 .cel-msg.erro { color: var(--danger); }
 .cel-lista { list-style: none; margin: 0 0 6px; padding: 0; }
 .cel-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* Trava de navegação: aviso de site bloqueado */
+#trava-avisos { position: fixed; right: 16px; bottom: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+.trava-aviso { padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.trava-aviso > div:first-child { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.trava-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
