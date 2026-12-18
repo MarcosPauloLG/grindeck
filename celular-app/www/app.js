@@ -109,7 +109,7 @@ function ponto(estado) { $('ponto').className = `ponto ${estado || ''}`; }
 
 function textoErro(e) {
   switch (e && e.codigo) {
-    case 'rede': return 'Não achei o PC. Confira se o Grindeck está aberto e se o celular está no mesmo Wi-Fi do PC. Na primeira vez, o Windows pode pedir para liberar o Grindeck no firewall (marque "Redes privadas" e "Redes públicas").';
+    case 'rede': return 'Não achei o PC. Confira: o Grindeck está aberto no PC; o celular está no mesmo Wi-Fi da casa (não use dados móveis nem Wi-Fi de visitante); o app tem a permissão "Rede local" / "Dispositivos por perto" (Configurações do Android › Apps › Grindeck Celular › Permissões); o Windows liberou o Grindeck no firewall.';
     case 'qr-vencido': return 'Esse QR venceu ou já foi usado. No PC, toque em "Conectar celular" de novo.';
     case 'desconhecido': case 'removido': return 'Este celular foi removido no PC. Conecte de novo com o QR.';
     case 'calma': return 'Muitas tentativas. Espere um minuto.';
@@ -158,7 +158,7 @@ $('btn-escanear').addEventListener('click', async () => {
     if (r && r.ScanResult) usarCodigo(r.ScanResult);
   } catch (e) {
     const m = String(e && e.message || e);
-    if (!/cancel/i.test(m)) $('erro-inicio').textContent = 'Não consegui abrir a câmera. Permita o uso da câmera ou cole o código.';
+    if (!/cancel/i.test(m)) $('erro-inicio').textContent = `Não consegui ler pela câmera (${m.slice(0, 120)}). Permita o uso da câmera ou cole o código.`;
   }
 });
 $('btn-colar').addEventListener('click', () => usarCodigo($('codigo').value));
