@@ -541,6 +541,10 @@ async function applyGameLite(v) {
   if (changed && !v.liteReloaded) {
     const naHora = LIVE_APPLY[kind] ? await v.wv.executeJavaScript(LIVE_APPLY[kind]()).catch(() => false) : false;
     if (!naHora) { v.liteReloaded = true; v.wv.reload(); return; }
+  } else if (on && LIVE_APPLY[kind]) {
+    // Opção já gravada, mas o jogo pode ter saído do modo econômico pela tela dele
+    // ("Voltar ao jogo"): confere e liga de novo (não faz nada se já estiver ligado).
+    await v.wv.executeJavaScript(LIVE_APPLY[kind]()).catch(() => false);
   }
   if (!on) { if (SUMMARY_KINDS.includes(kind)) renderMoon(v); return; }
   if (SUMMARY_KINDS.includes(kind)) {

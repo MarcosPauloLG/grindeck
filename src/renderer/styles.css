@@ -1435,3 +1435,13 @@ body.tema-img:not(.wall) .main, body.tema-img:not(.wall) .grid { background: tra
 .eco-evt-tit { font-size: 12px; margin: 4px 0 0; color: var(--muted); }
 .eco-pe { color: var(--muted); font-size: 11px; text-align: center; }
 .game-summary.eco-cartao[hidden] { display: none; }
+/* Cartão do Eco ocupa o painel inteiro */
+.game-summary.eco-cartao { display: flex; flex-direction: column; }
+.game-summary.eco-cartao[hidden] { display: none; }
+.eco-cartao .eco-grande { max-width: none; width: 100%; flex: 1 0 auto; margin: 0; }
+.eco-cartao .ini-tiles { flex: 1 0 auto; min-height: 150px; }
+.eco-cartao .ini-tile { display: flex; flex-direction: column; }
+.eco-cartao .ini-tile svg { flex: 1; height: auto; min-height: 60px; }
+.eco-cartao .ini-tile b { font-size: 24px; }
+.eco-cartao .eco-grande, .eco-cartao .eco-grande * { box-sizing: border-box; }
+.game-summary.eco-cartao { overflow-x: hidden; }

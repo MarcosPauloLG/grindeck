@@ -195,7 +195,7 @@ function segundos(t) {
 function numDe(x) {
   if (typeof x === 'number') return Number.isFinite(x) ? x : null;
   if (typeof x !== 'string') return null;
-  const m = x.replace(/\s/g, '').replace(/^[^\d+-]+/, '').match(/^[+]?(-?[\d.,]+)(k|mil|m|mi|mm|b|bi)?/i);
+  const m = x.replace(/[^\d.,+\-a-zA-Z]/g, '').replace(/^[a-zA-Z]+/, '').match(/^[+]?(-?[\d.,]+)(k|mil|m|mi|mm|b|bi)?/i);
   if (!m) return null;
   let n = m[1];
   if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, '').replace(',', '.');
