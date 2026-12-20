@@ -190,7 +190,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     check('Só as contas do jogo ficam na tela', s.onscreen === 1 && s.accounts.join() === 'Conta 1');
     check('PokeAFK passa para "Jogos abertos"', s.open.includes('PokeAFK:1') && !s.catalog.includes('pokeafk'));
     const afkUrl = await ui('document.querySelector(".panel:not(.offscreen) webview").getAttribute("src")');
-    check('Endereço vem do catálogo', afkUrl === 'https://pokeafk.io/', afkUrl);
+    check('Endereço vem do catálogo (PokeAFK direto no jogo)', afkUrl === 'https://pokeafk.io/#jogar', afkUrl);
 
     // "+ Outra conta deste jogo"
     await ui('document.querySelector(".nested .add-same").click()');

@@ -46,4 +46,20 @@ contextBridge.exposeInMainWorld('api', {
   livesReadLog: () => ipcRenderer.invoke('lives:read-log'),
   onTrayCommand: (cb) => ipcRenderer.on('tray:command', (_e, data) => cb(data)),
   onVisibility: (cb) => ipcRenderer.on('app:visibility', (_e, data) => cb(data)),
+  // Trava de navegação dos painéis
+  navPermitir: (token) => ipcRenderer.invoke('nav:permitir', token),
+  navLiberados: () => ipcRenderer.invoke('nav:liberados'),
+  navRemover: (gameId, dominio) => ipcRenderer.invoke('nav:remover', { gameId, dominio }),
+  onNavBloqueado: (cb) => ipcRenderer.on('nav:bloqueado', (_e, data) => cb(data)),
+  // Controle pelo celular
+  celEstado: () => ipcRenderer.invoke('celular:estado'),
+  celConectar: () => ipcRenderer.invoke('celular:conectar'),
+  celCancelar: () => ipcRenderer.invoke('celular:cancelar'),
+  celPin: (pin, atual) => ipcRenderer.invoke('celular:pin', { pin, atual }),
+  celRemover: (id) => ipcRenderer.invoke('celular:remover', id),
+  celAoVivoFechar: (conta) => ipcRenderer.invoke('celular:aovivo-fechar', conta),
+  celResponder: (id, dados) => ipcRenderer.send('celular:resposta', { id, dados }),
+  onCelPedido: (cb) => ipcRenderer.on('celular:pedido', (_e, data) => cb(data)),
+  onCelMudou: (cb) => ipcRenderer.on('celular:mudou', () => cb()),
+  onCelNovo: (cb) => ipcRenderer.on('celular:novo', (_e, data) => cb(data)),
 });

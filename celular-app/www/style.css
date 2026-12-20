@@ -1,0 +1,90 @@
+:root {
+  --bg: #0e1016; --surface: #171a23; --surface-2: #1f2330; --line: #2a2f3d;
+  --text: #e6e8ee; --muted: #8b92a5; --accent: #f5a623; --accent-2: #ffbf47;
+  --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; --frozen: #60a5fa;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { font: inherit; color: inherit; }
+
+.topo { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.topo .titulo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topo .titulo b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo .titulo small { color: var(--muted); font-size: 12px; }
+.topo .voltar, .topo .menu { background: none; border: 0; font-size: 26px; line-height: 1; padding: 2px 8px; }
+.ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.ponto.on { background: var(--ok); }
+.ponto.off { background: var(--danger); }
+
+main { padding: 14px; }
+.boas { max-width: 420px; margin: 24px auto; text-align: center; }
+.boas h1 { font-size: 22px; margin: 8px 0; }
+.boas p { color: var(--muted); }
+.logo { font-size: 52px; }
+
+.btn { display: inline-block; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); }
+.btn:active { transform: scale(.98); }
+.btn.grande { display: block; width: 100%; padding: 15px; margin: 18px 0 8px; font-size: 17px; font-weight: 600; background: var(--accent); border-color: var(--accent); color: #1a1205; }
+.btn.link { background: none; border: 0; color: var(--muted); }
+.btn.perigo { border-color: var(--danger); color: var(--danger); background: none; margin: 18px 0 8px; }
+.btn:disabled { opacity: .5; }
+
+input, textarea { width: 100%; margin-top: 12px; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+#pin { font-size: 26px; letter-spacing: 8px; text-align: center; }
+textarea { font: 12px/1.4 monospace; }
+.colar { margin-top: 18px; text-align: left; }
+.colar summary { color: var(--muted); }
+.mudo { color: var(--muted); font-size: 13px; }
+.erro { color: var(--danger); min-height: 1.2em; }
+
+.aviso { margin-bottom: 14px; padding: 12px; border-radius: 12px; background: #3a1d1d; border: 1px solid var(--danger); }
+.aviso p { margin: 0 0 10px; }
+
+.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.jogo { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.jogo .letra { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; background: var(--surface-2); color: var(--accent); flex: none; }
+.jogo .info { flex: 1; min-width: 0; }
+.jogo .info b { display: block; }
+.jogo .info small { color: var(--muted); }
+.jogo .seta { color: var(--muted); font-size: 22px; }
+
+.conta { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.conta .linha { display: flex; align-items: center; gap: 10px; }
+.conta .linha b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.chip.rodando { color: var(--ok); }
+.chip.travou { color: #fff; background: var(--danger); }
+.chip.desconectada { color: var(--warn); }
+.chip.pausada, .chip.fechada { color: var(--frozen); }
+.acoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.acoes .btn { padding: 10px 6px; font-size: 14px; }
+
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); text-align: center; z-index: 10; }
+.jogo .info .perigo { color: var(--danger); }
+.boas .erro { color: var(--danger); }
+
+.acoes .ao-vivo { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 600; }
+
+.modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 18px; }
+.modal[hidden] { display: none; }
+.modal .caixa { width: 100%; max-width: 380px; padding: 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
+.modal h2 { margin: 0 0 6px; }
+.modal .btn { width: 100%; margin-top: 10px; }
+.modal .btn[hidden] { display: none; }
+#av-pin { font-size: 24px; letter-spacing: 6px; text-align: center; }
+
+.aovivo { position: fixed; inset: 0; z-index: 25; background: #000; }
+.aovivo[hidden] { display: none; }
+.av-palco { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.av-palco video, .av-palco img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.av-palco [hidden] { display: none; }
+.av-barra { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: 8px; display: flex; flex-direction: column; gap: 10px; z-index: 2; }
+.av-barra button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(20,22,30,.6); color: #fff; font-size: 20px; }
+.av-barra button[hidden] { display: none; }
+.av-selo { position: absolute; right: 10px; top: 8px; z-index: 2; padding: 4px 10px; border-radius: 99px; background: rgba(20,22,30,.6); color: #fff; font-size: 12px; pointer-events: none; }
+.av-selo.ok { opacity: 0; transition: opacity 2s 2s; }
+.av-selo.reserva { background: rgba(180,110,10,.85); }
+#av-teclado { position: absolute; left: -2000px; bottom: 0; width: 10px; height: 10px; opacity: 0; margin: 0; padding: 0; }
+
+.ponto.nuvem { background: #4aa3ff; box-shadow: 0 0 8px #4aa3ff; }

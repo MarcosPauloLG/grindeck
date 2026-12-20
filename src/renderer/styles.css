@@ -1313,6 +1313,23 @@ body.tema-grindeck dialog { background: #1b1728; }
 .tema-op.grindeck i { background: url(logo.svg) no-repeat 88% 50% / 34px, linear-gradient(160deg, #14111d, #1f1b2e); }
 body.tema-grindeck .ini-hero:not(.alerta) { background: radial-gradient(circle at 92% -20%, rgba(255, 176, 32, .30), transparent 55%), linear-gradient(135deg, var(--surface-2), var(--surface)); }
 
+/* Configurações > Celular */
+.cel-pin-row { display: flex; gap: 8px; margin-bottom: 6px; }
+.cel-pin-row input { width: 140px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); letter-spacing: 3px; }
+.cel-bloq { color: #f59e0b; margin: 8px 0 0; }
+.cel-qr { display: flex; gap: 16px; align-items: center; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.cel-qr img { width: 240px; height: 240px; image-rendering: pixelated; background: #fff; border-radius: 8px; flex: none; }
+.cel-qr p { margin: 0 0 8px; }
+.cel-msg { margin: 8px 0 0; min-height: 1em; }
+.cel-msg.erro { color: var(--danger); }
+.cel-lista { list-style: none; margin: 0 0 6px; padding: 0; }
+.cel-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* Trava de navegação: aviso de site bloqueado */
+#trava-avisos { position: fixed; right: 16px; bottom: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+.trava-aviso { padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.trava-aviso > div:first-child { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.trava-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 /* Combos do Hardmode (Idle Pokemoon) */
 .hm-perm { margin: 4px 0 14px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 12px; }
 .hm-perm .check { margin: 0 0 10px; }

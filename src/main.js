@@ -51,6 +51,8 @@ const votelogin = require('./votelogin');
 const huntdata = require('./huntdata');
 const dataio = require('./dataio');
 const updater = require('./updater');
+const celular = require('./celular');
+const navtrava = require('./navtrava');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -326,10 +328,14 @@ app.on('web-contents-created', (_e, contents) => {
 
   if (contents.getType() !== 'webview') return;
 
+  // Trava de navegação: o painel só abre o site do jogo, logins conhecidos e o que o dono liberou.
+  navtrava.vigiar(contents);
+
   // Pop-ups (login com Google, Discord etc.) abrem numa janela própria que
   // herda a sessão do painel, então o login fica nessa conta.
   contents.setWindowOpenHandler(({ url }) => {
     if (!/^https?:\/\//i.test(url)) return { action: 'deny' };
+    if (!navtrava.podeAbrir(contents, url)) return { action: 'deny' };
     return {
       action: 'allow',
       overrideBrowserWindowOptions: {
@@ -865,6 +871,8 @@ if (!app.requestSingleInstanceLock()) {
     extensions.init({ getConfig: () => config, save: saveConfigSoon, fromPartition: (p) => session.fromPartition(p) });
     await extensions.loadAll(panelPartitions()).catch((err) => console.warn('[extensões]', err));
     registerIpc();
+    navtrava.iniciar({ getConfig: () => config, janela: () => win, ehJanela: fromMainWindow });
+    celular.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, navtrava });
     createTray();
     createWindow();
     updater.init((s) => send('update:status', s));
@@ -877,6 +885,7 @@ if (!app.requestSingleInstanceLock()) {
   let loginsSaved = false;
   app.on('before-quit', (e) => {
     lite.stopAll();
+    celular.parar();
     isQuitting = true;
     rememberBounds();
     saveConfigNow();

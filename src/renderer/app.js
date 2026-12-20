@@ -96,6 +96,16 @@ function normalizeUrl(raw) {
   }
 }
 
+// Endereço para abrir o jogo. PokeAFK: a página inicial é a apresentação do site;
+// o próprio jogo aceita "#jogar" para ir direto para a entrada (aí a conta salva continua sozinha).
+function urlEntrada(url) {
+  try {
+    const u = new URL(url);
+    if (/(^|\.)pokeafk\.io$/i.test(u.hostname) && (u.pathname === '/' || u.pathname === '') && !u.hash) { u.hash = 'jogar'; return u.href; }
+  } catch { /* endereço estranho: usa como está */ }
+  return url;
+}
+
 function hostOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
@@ -243,6 +253,7 @@ function gameRow(g, { catalog = false } = {}) {
 }
 
 function statusOf(v) {
+  if (v.noCelular) return ['eco', 'No celular'];
   if (v.overlay === 'crash') return ['crash', 'Travou'];
   if (v.p.cpu === 'frozen') return ['frozen', 'Pausado'];
   if (v.unloaded) return ['frozen', 'Fechada (LITE)'];
@@ -432,7 +443,7 @@ function createView(p) {
   const wv = document.createElement('webview');
   wv.setAttribute('partition', p.partition);
   wv.setAttribute('allowpopups', '');
-  wv.setAttribute('src', p.url);
+  wv.setAttribute('src', urlEntrada(p.url));
   $('.panel-body', el).prepend(wv);
   grid.appendChild(el);
 
@@ -558,6 +569,7 @@ function setOverlay(v, kind) {
     frozen: ['Pausado', 'O jogo está congelado e quase não usa CPU. Ao retomar, ele continua de onde parou.', 'Retomar'],
     crash: ['O painel travou', 'A página parou de responder ou ficou sem memória.', 'Recarregar'],
     error: ['Falha ao carregar', '', 'Tentar de novo'],
+    celular: ['📱 Aberta no celular', 'Esta conta está sendo usada pelo celular agora. Ela volta para cá sozinha quando fechar lá.', 'Trazer de volta'],
   };
   const [title, msg, action] = texts[kind];
   $('.title', ov).textContent = title;
@@ -612,12 +624,13 @@ function recarregar(v) {
   if (!v.unloaded) return;
   v.unloaded = false;
   v.liteReloaded = false;
-  v.wv.setAttribute('src', v.lastUrl || v.p.url);
+  v.wv.setAttribute('src', urlEntrada(v.lastUrl || v.p.url));
   $('.panel-body', v.el).prepend(v.wv);
   scheduleSidebar();
 }
 
 async function applyCpu(v) {
+  if (v.noCelular) return; // conta aberta no celular: fica fechada aqui até voltar
   if (litePaused(v)) { descarregar(v); return; }
   if (v.unloaded) recarregar(v);
   const mode = effectiveMode(v);
@@ -665,7 +678,7 @@ function onPanelAction(v, act, btn) {
   switch (act) {
     case 'back': if (v.ready && wv.canGoBack()) wv.goBack(); break;
     case 'reload': reloadView(v); break;
-    case 'home': if (v.ready) wv.loadURL(p.url); break;
+    case 'home': if (v.ready) wv.loadURL(urlEntrada(p.url)); break;
     case 'zoom-in': stepZoom(v, 1); break;
     case 'zoom-out': stepZoom(v, -1); break;
     case 'zoom-reset': p.zoom = 1; applyZoom(v); save(); break;
@@ -682,7 +695,8 @@ function onPanelAction(v, act, btn) {
     case 'lives': showLivesFor(p.id); break;
     case 'menu': openPanelMenu(v, btn); break;
     case 'overlay':
-      if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
+      if (v.overlay === 'celular') { if (typeof celTrazerDeVolta === 'function') celTrazerDeVolta(v); } // eslint-disable-line no-undef
+      else if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
       else { setOverlay(v, null); wv.reload(); }
       break;
     default: break;
@@ -1205,7 +1219,7 @@ async function logoutPanel(v) {
   });
   if (!r.ok) return;
   await api.clearData(v.p.partition);
-  if (v.ready) v.wv.loadURL(v.p.url);
+  if (v.ready) v.wv.loadURL(urlEntrada(v.p.url));
   toast('Dados do painel apagados.');
 }
 

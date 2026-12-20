@@ -1,0 +1,13 @@
+{
+  "appId": "com.grindeck.celular",
+  "appName": "Grindeck Celular",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

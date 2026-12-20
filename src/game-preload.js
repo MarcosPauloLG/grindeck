@@ -41,3 +41,29 @@ function pokeidleHook() {
 try {
   contextBridge.executeInMainWorld({ func: pokeidleHook });
 } catch { /* página sem acesso: ignora */ }
+
+// PokeAFK: ao abrir/recarregar, o jogo mostra "Continuar como <conta>" com a conta já salva.
+// Clica nesse botão uma vez por carregamento (só se houver exatamente um), para a conta
+// voltar sozinha. Não digita nada nem mexe em senha; "Entrar com outra conta" segue no jogo.
+function pokeafkContinuar() {
+  if (location.hostname !== 'pokeafk.io' && !location.hostname.endsWith('.pokeafk.io')) return;
+  let feito = false;
+  const fim = Date.now() + 90 * 1000;
+  const olhar = () => {
+    if (feito || Date.now() > fim) return true;
+    const bts = [...document.querySelectorAll('button, a, [role="button"]')].filter((b) => /^\W*continuar como\s+\S/i.test((b.textContent || '').trim()) && b.offsetParent !== null && !b.disabled);
+    if (bts.length !== 1) return false;
+    feito = true;
+    setTimeout(() => { try { bts[0].click(); } catch { /* segue */ } }, 600);
+    return true;
+  };
+  const comecar = () => {
+    if (olhar()) return;
+    const obs = new MutationObserver(() => { if (olhar()) obs.disconnect(); });
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 90 * 1000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', comecar, { once: true });
+  else comecar();
+}
+try { pokeafkContinuar(); } catch { /* ignora */ }

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http: https: ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Grindeck Celular</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <button class="voltar" id="voltar" hidden aria-label="Voltar">‹</button>
+    <div class="titulo"><b id="titulo">Grindeck</b><small id="subtitulo"></small></div>
+    <span class="ponto" id="ponto" title="Conexão"></span>
+    <button class="menu" id="btn-menu" hidden aria-label="Opções">⋮</button>
+  </header>
+
+  <main>
+    <!-- Sem pareamento -->
+    <section class="tela" id="tela-inicio" hidden>
+      <div class="boas">
+        <div class="logo">⚙️</div>
+        <h1>Conectar ao Grindeck</h1>
+        <p>No PC, abra o Grindeck em <b>Configurações › Celular</b> e toque em <b>Conectar celular</b>. Vai aparecer um QR code.</p>
+        <button class="btn grande" id="btn-escanear">📷 Escanear QR</button>
+        <details class="colar">
+          <summary>A câmera não funcionou?</summary>
+          <p class="mudo">Copie o código do QR com outro leitor e cole aqui:</p>
+          <textarea id="codigo" rows="4" spellcheck="false" autocomplete="off"></textarea>
+          <button class="btn" id="btn-colar">Usar este código</button>
+        </details>
+        <p class="erro" id="erro-inicio"></p>
+      </div>
+    </section>
+
+    <!-- PIN -->
+    <section class="tela" id="tela-pin" hidden>
+      <div class="boas">
+        <h1>Digite o PIN</h1>
+        <p>O PIN que você definiu no Grindeck, em <b>Configurações › Celular</b>.</p>
+        <input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="••••••">
+        <input type="text" id="nome-cel" maxlength="40" autocomplete="off" placeholder="Nome deste celular (ex.: Celular do Marcos)">
+        <button class="btn grande" id="btn-parear">Conectar</button>
+        <button class="btn link" id="btn-cancelar-pin">Cancelar</button>
+        <p class="erro" id="erro-pin"></p>
+      </div>
+    </section>
+
+    <!-- Jogos -->
+    <section class="tela" id="tela-jogos" hidden>
+      <div class="aviso" id="aviso-rede" hidden>
+        <p id="aviso-rede-txt"></p>
+        <button class="btn" id="btn-tentar">Tentar de novo</button>
+      </div>
+      <ul class="lista" id="lista-jogos"></ul>
+    </section>
+
+    <!-- Contas de um jogo -->
+    <section class="tela" id="tela-contas" hidden>
+      <ul class="lista" id="lista-contas"></ul>
+    </section>
+
+    <!-- Opções -->
+    <section class="tela" id="tela-menu" hidden>
+      <div class="boas">
+        <h1>Opções</h1>
+        <p>Conectado ao PC <b id="menu-pc"></b>.</p>
+        <p class="mudo" id="menu-end"></p>
+        <button class="btn perigo" id="btn-esquecer">Esquecer este PC</button>
+        <p class="mudo">Para conectar de novo, vai precisar do QR e do PIN. No PC você também pode remover este celular em Configurações › Celular.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirmar para abrir ao vivo: PIN ou digital -->
+  <div class="modal" id="av-auth" hidden>
+    <div class="caixa">
+      <h2>Abrir ao vivo</h2>
+      <p class="mudo" id="av-auth-txt"></p>
+      <input type="password" id="av-pin" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="PIN">
+      <button class="btn grande" id="av-pin-ok">Abrir</button>
+      <button class="btn" id="av-bio" hidden>👆 Usar a digital</button>
+      <button class="btn link" id="av-cancelar">Cancelar</button>
+      <p class="erro" id="av-auth-erro"></p>
+    </div>
+  </div>
+
+  <!-- Controle ao vivo (tela cheia, deitado) -->
+  <div class="aovivo" id="aovivo" hidden>
+    <div class="av-palco" id="av-palco">
+      <video id="av-video" playsinline muted autoplay></video>
+      <img id="av-img" alt="" hidden>
+    </div>
+    <div class="av-barra">
+      <button id="av-fechar" aria-label="Fechar">✕</button>
+      <button id="av-tecla" aria-label="Teclado">⌨</button>
+      <button id="av-zoom" aria-label="Tirar o zoom" hidden>1×</button>
+    </div>
+    <div class="av-selo" id="av-selo">Conectando…</div>
+    <input type="text" id="av-teclado" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Teclado">
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="capacitor.js"></script>
+  <script src="proto.js"></script>
+  <script src="nuvem-config.js"></script>
+  <script src="app.js"></script>
+  <script src="aovivo.js"></script>
+</body>
+</html>

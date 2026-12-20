@@ -4,6 +4,14 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: "0.8.0-tudo.1",
+    itens: [
+      "📱 **Grindeck Celular:** em Configurações › Celular, defina um PIN e toque em **Conectar celular** para parear o app pelo QR. Veja as contas, recarregue, mute e abra a tela do jogo **ao vivo** no celular, em casa ou fora dela.",
+      "🔒 **Segurança:** cada conta só abre o site do jogo e as páginas de login. Outro site mostra o aviso \"Site bloqueado\" com o botão **Permitir este site**.",
+      "🟢 **PokeAFK** abre direto no jogo e clica sozinho em \"Continuar como\".",
+    ],
+  },
+  {
     versao: '0.7.8',
     itens: [
       '🔥 **Combos do Hardmode (Idle Pokemoon):** em Caçadas, a aba nova **Combos Hardmode** mostra todos os ciclos de 6 tipos de TM AoE com os tipos que você escolher, na ordem do time e com o efeito de cada combo. Dá para permitir ou não o Normal e os tipos que podem pegar imunidade, e escolher o tipo da hunt para ver quem é imune.',

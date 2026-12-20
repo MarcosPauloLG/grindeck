@@ -1,0 +1,183 @@
+'use strict';
+/* global cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, descarregar, hostOf, urlEntrada, applyMute, save, toast, aviso, scheduleSidebar */
+// Controle pelo celular: a seção "Celular" das Configurações e quem cumpre os
+// pedidos que chegam do celular (lista de contas e os 3 comandos permitidos).
+// Todos os nomes aqui começam com "cel" (os scripts da tela dividem o mesmo escopo).
+
+const CEL_STATUS = {
+  celular: 'No celular', rodando: 'Rodando', travou: 'Travou', desconectada: 'Desconectada', pausada: 'Pausada', fechada: 'Fechada (LITE)', carregando: 'Carregando',
+};
+let celInfo = null;
+let celTimer = null;
+
+function celStatusDe(v) {
+  if (!v) return 'fechada';
+  if (v.noCelular) return 'celular';
+  if (v.overlay === 'crash') return 'travou';
+  if (v.overlay === 'error' || !navigator.onLine) return 'desconectada';
+  if (v.unloaded) return 'fechada';
+  if (v.p.cpu === 'frozen' || v.el.dataset.autoPause === '1') return 'pausada';
+  if (!v.ready || v.el.classList.contains('loading')) return 'carregando';
+  return 'rodando';
+}
+
+function celLista() {
+  const jogos = cfg.games.filter((g) => accountsOf(g.id).length > 0).map((g) => ({ id: g.id, nome: g.name }));
+  const contas = cfg.panels.map((p) => {
+    const v = views.get(p.id);
+    const st = celStatusDe(v);
+    return { id: p.id, jogo: p.gameId, nome: p.name, status: st, rotulo: CEL_STATUS[st], mutado: !!(p.muted || cfg.globalMuted) };
+  });
+  return { jogos, contas, tudoMutado: !!cfg.globalMuted };
+}
+
+function celComando(conta, acao) {
+  const v = views.get(conta);
+  if (!v) return { erro: 'conta' };
+  if (v.noCelular) return { erro: 'no-celular' };
+  const quebrada = v.overlay === 'crash' || v.overlay === 'error';
+  if (acao === 'recarregar') {
+    if (v.unloaded) recarregar(v);
+    else if (quebrada) { setOverlay(v, null); v.wv.reload(); } else reloadView(v);
+    return { ok: true };
+  }
+  if (acao === 'mutar') {
+    if (cfg.globalMuted) return { erro: 'tudo-mutado' };
+    v.p.muted = !v.p.muted;
+    applyMute(v);
+    save();
+    return { ok: true, mutado: v.p.muted };
+  }
+  if (acao === 'reabrir') {
+    if (v.unloaded) { recarregar(v); return { ok: true }; }
+    if (quebrada) setOverlay(v, null);
+    if (v.p.cpu === 'frozen') setPanelCpu(v, 'normal');
+    if (v.ready) v.wv.loadURL(urlEntrada(v.p.url)).catch(() => {}); else v.wv.setAttribute('src', urlEntrada(v.p.url));
+    return { ok: true };
+  }
+  return { erro: 'comando' };
+}
+
+// Controle ao vivo: a conta sai do painel (abre numa janela invisível para o celular).
+function celSairParaCelular(conta) {
+  const v = views.get(conta);
+  if (!v) return { erro: 'conta' };
+  let url = v.lastUrl || v.p.url;
+  try { if (v.ready) { const u = v.wv.getURL(); if (/^https:\/\//i.test(u) && hostOf(u) === hostOf(v.p.url)) url = u; } } catch { /* segue */ }
+  v.noCelular = true;
+  if (!v.unloaded) descarregar(v);
+  setOverlay(v, 'celular');
+  scheduleSidebar();
+  return { url: urlEntrada(url), zoom: v.p.zoom || 1 };
+}
+function celVoltarDoCelular(conta, motivo) {
+  const v = views.get(conta);
+  if (!v || !v.noCelular) return { ok: true };
+  v.noCelular = false;
+  setOverlay(v, null);
+  recarregar(v);
+  if (motivo !== 'pc') toast(`${v.p.name} voltou do celular.`);
+  return { ok: true };
+}
+// Botão "Trazer de volta" no painel.
+function celTrazerDeVolta(v) { api.celAoVivoFechar(v.p.id); }
+
+api.onCelPedido(({ id, tipo, conta, acao, motivo }) => {
+  let r;
+  try {
+    if (tipo === 'lista') r = celLista();
+    else if (tipo === 'cmd') r = celComando(conta, acao);
+    else if (tipo === 'aovivo-sair') r = celSairParaCelular(conta);
+    else if (tipo === 'aovivo-voltar') r = celVoltarDoCelular(conta, motivo);
+    else r = { erro: 'pedido' };
+  } catch { r = { erro: 'falhou' }; }
+  api.celResponder(id, r);
+});
+api.onCelMudou(() => celPintar());
+api.onCelNovo(({ nome }) => {
+  const txt = `Celular novo conectado: ${nome}. Se não foi você, remova em Configurações > Celular.`;
+  if (typeof aviso === 'function') aviso('conta', txt, true);
+  toast(txt);
+  celPintar();
+});
+
+// ---------------------------------------------------------------- Configurações > Celular
+const celEl = (id) => document.getElementById(id);
+function celData(ms) { return new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+function celEsc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+async function celPintar(novo) {
+  if (!celEl('cel-sec')) return;
+  celInfo = novo || await api.celEstado();
+  if (!celInfo) return;
+  const i = celInfo;
+  celEl('cel-pin-tit').textContent = i.temPin ? 'Trocar o PIN' : 'Defina um PIN (6 a 12 números)';
+  celEl('cel-pin-atual').hidden = !i.temPin;
+  celEl('cel-conectar').disabled = !i.temPin;
+  celEl('cel-conectar-dica').textContent = i.temPin ? '' : 'Defina o PIN acima para liberar.';
+  celEl('cel-bloq').hidden = !i.bloqueadoAte;
+  if (i.bloqueadoAte) celEl('cel-bloq').textContent = `🔒 PIN bloqueado até ${celData(i.bloqueadoAte)} (5 tentativas erradas).`;
+  const qr = celEl('cel-qr');
+  qr.hidden = !i.qr;
+  if (i.qr) {
+    celEl('cel-qr-img').src = i.qr.img;
+    celEl('cel-qr-end').textContent = i.qr.enderecos.join('  ·  ');
+  }
+  clearInterval(celTimer);
+  if (i.qr) {
+    const tic = () => {
+      const s = Math.max(0, Math.round((i.qr.ate - Date.now()) / 1000));
+      celEl('cel-qr-tempo').textContent = `Vale por ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (s <= 0) { clearInterval(celTimer); celPintar(); }
+    };
+    tic();
+    celTimer = setInterval(tic, 1000);
+  }
+  const ul = celEl('cel-lista');
+  ul.innerHTML = i.dispositivos.length ? '' : '<li class="muted">Nenhum celular conectado.</li>';
+  for (const d of i.dispositivos) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>📱 <b>${celEsc(d.nome)}</b> <span class="muted">conectado em ${celData(d.criado)} · visto ${celData(d.visto)}</span></span>`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = 'Remover';
+    b.addEventListener('click', async () => { celPintar(await api.celRemover(d.id)); toast(`${d.nome} não controla mais o Grindeck.`); });
+    li.appendChild(b);
+    ul.appendChild(li);
+  }
+  celEl('cel-ativo').textContent = i.ativo ? `Conexão aberta na porta ${i.porta} (só na sua rede).` : 'Conexão fechada.';
+}
+
+function celMsg(t, erro) { const m = celEl('cel-msg'); m.textContent = t || ''; m.classList.toggle('erro', !!erro); }
+
+async function celSalvarPin() {
+  const pin = celEl('cel-pin').value.trim();
+  const atual = celEl('cel-pin-atual').value.trim();
+  const r = await api.celPin(pin, atual);
+  if (!r || r.erro) { celMsg(r ? r.erro : 'Não deu certo.', true); return; }
+  celEl('cel-pin').value = '';
+  celEl('cel-pin-atual').value = '';
+  celMsg('PIN salvo.');
+  celPintar(r);
+}
+
+function celIniciarTela() {
+  if (!celEl('cel-sec')) return;
+  for (const id of ['cel-pin', 'cel-pin-atual']) {
+    celEl(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); celSalvarPin(); } });
+  }
+  celEl('cel-pin-salvar').addEventListener('click', celSalvarPin);
+  celEl('cel-conectar').addEventListener('click', async () => {
+    const r = await api.celConectar();
+    if (!r || r.erro) { celMsg(r ? r.erro : 'Não deu certo.', true); return; }
+    celMsg('');
+    celPintar(r);
+  });
+  celEl('cel-qr-fechar').addEventListener('click', async () => celPintar(await api.celCancelar()));
+  const aba = document.querySelector('.cfg-tab[data-sec="celular"]');
+  if (aba) aba.addEventListener('click', () => celPintar());
+  const btn = document.getElementById('btn-settings');
+  if (btn) btn.addEventListener('click', () => setTimeout(() => celPintar(), 50));
+}
+celIniciarTela();

@@ -1,0 +1,12 @@
+{
+  "name": "grindeck-ponte",
+  "private": true,
+  "description": "Ponte na nuvem (Cloudflare) do Grindeck Celular: repassa recados já criptografados entre o celular e o PC, e entrega o vídeo de repasse (TURN) com limite mensal.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "publicar": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

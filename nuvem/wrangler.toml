@@ -1,0 +1,19 @@
+# Ponte do Grindeck Celular (Cloudflare Workers, plano grátis).
+name = "grindeck-ponte"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "SALA"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]
+
+[vars]
+# Limites para nunca sair do plano grátis do vídeo de repasse (1.000 GB/mês).
+LIMITE_GB = "900"
+LIMITE_TURN_MES = "20000"
+LIMITE_TURN_SALA_DIA = "40"
+# TURN_KEY_ID e TURN_KEY_API_TOKEN são secretos: `npx wrangler secret put ...` (nunca no repositório).

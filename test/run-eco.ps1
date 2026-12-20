@@ -10,6 +10,6 @@ $env:MULTIIDLE_DATA = $data
 $env:MULTIIDLE_SHOTS = $shots
 $env:MULTIIDLE_SELFTEST = Join-Path $PSScriptRoot 'eco-check.js'
 $log = Join-Path $Out 'log.txt'
-$p = Start-Process (Join-Path $root 'node_modules\electron\dist\electron.exe') -ArgumentList "`"$root`"" -RedirectStandardOutput $log -RedirectStandardError (Join-Path $Out 'err.txt') -PassThru -WindowStyle Hidden
+$p = Start-Process (Join-Path $root 'node_modules\electron\dist\electron.exe') -ArgumentList "--disable-features=CalculateNativeWinOcclusion `"$root`"" -RedirectStandardOutput $log -RedirectStandardError (Join-Path $Out 'err.txt') -PassThru -WindowStyle Hidden
 $p.WaitForExit(90000) | Out-Null
 Get-Content $log -Encoding UTF8 | Where-Object { $_ -match 'PASS|FAIL|RESULTADO|^\s+at ' }
