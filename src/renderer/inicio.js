@@ -108,6 +108,7 @@ function numerosDoJogo(v) {
     const msg = !v.ready ? 'Abrindo o jogo…'
       : onde === 'normal' ? 'Ponha a conta em Eco para ver o relatório da sessão'
         : onde === 'sem-sessao' ? 'Comece uma caçada para ver o resumo'
+          : onde === 'antes-play' ? 'Clique em Play no jogo para ver o resumo'
           : onde === 'sem-analyzer' ? 'Abra o Hunt Analyzer no jogo para ver o resumo'
           : onde === 'premium' ? 'O Hunt Analyzer do Huntera precisa do Premium'
           : onde === 'login' ? 'Faça o login: clique em "Ver jogo"'

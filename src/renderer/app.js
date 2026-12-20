@@ -467,6 +467,7 @@ function createView(p) {
     applyZoom(v);
     applyMute(v);
     v.applied = null; // a cada carregamento reaplica o modo de CPU
+    v.jogoPronto = false; // página nova: o cartão espera o jogo entrar de novo
     applyCpu(v);
     applyGameLite(v);
     if (typeof ecoPronto === 'function') ecoPronto(v);

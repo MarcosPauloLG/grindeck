@@ -318,11 +318,12 @@ const HUNT_READ = (cover) => `(() => {
     }
     w = document.querySelector('.hunt-analyzer-window') || w;
   }
-  if (!w) return { ok: false, where: document.querySelector('input[type="password"]') ? 'login' : 'sem-analyzer' };
+  const emJogo = !!document.querySelector('.hud-hunt-analyzer, .hunt-analyzer-window, .hud-city-action');
+  if (!w) return { ok: false, emJogo, where: document.querySelector('input[type="password"]') ? 'login' : emJogo ? 'sem-analyzer' : 'antes-play' };
   const t = (sel) => { const e = w.querySelector(sel); const x = e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return x || null; };
   const v = (k) => t('[data-value="' + k + '"]') || t('[data-mini="' + k + '"]');
   const lock = w.querySelector('.analyzer-locked');
-  if (lock && lock.offsetParent !== null && !v('experience-hour')) return { ok: false, where: 'premium' };
+  if (lock && lock.offsetParent !== null && !v('experience-hour')) return { ok: false, emJogo: true, where: 'premium' };
   return { ok: true, sessao: t('[data-timer="session"]') || t('[data-mini="session"]'), proxNivel: t('[data-timer="next-level"]'),
     abates: v('kills'), xp: v('experience'), xpH: v('experience-hour'), rawH: v('raw-experience-hour'),
     ouro: v('loot'), ouroH: v('loot-hour'), gasto: v('waste'), gastoH: v('waste-hour'), saldo: v('balance'), saldoH: v('balance-hour') };
@@ -505,6 +506,12 @@ function pintarDropsMoon(box, d) {
 // O cartão é o mesmo do Início (minicurvas, números e eventos), só que grande.
 const SUMMARY_KINDS = ['pokemoon', 'tibidle', 'pokeidle', 'pokeafk', 'huntera'];
 const LEITOR_COBRE = { pokemoon: MOON_READ, tibidle: TIB_READ, huntera: HUNT_READ };
+// Estes jogos só ganham o cartão (e o modo econômico) depois de entrar de verdade:
+// Huntera depois do Play, PokeAFK e PokeIdle com o jogo carregado. Antes disso o jogo
+// fica à mostra, para a pessoa conseguir entrar.
+const ESPERA_JOGO = ['pokeafk', 'huntera', 'pokeidle'];
+const jogoPronto = (kind, d) => !!d && (d.ok || !!d.emJogo || ((kind === 'pokeidle' || kind === 'pokeafk') && d.where === 'sem-sessao'));
+const podeCobrir = (v, kind) => !ESPERA_JOGO.includes(kind) || !!v.jogoPronto;
 
 function ecoBox(v) {
   let box = $('.game-summary', v.el);
@@ -524,17 +531,25 @@ async function renderMoon(v) {
   const kind = gameKind(v.p);
   const on = liteOn(v) && SUMMARY_KINDS.includes(kind);
   const box = on ? ecoBox(v) : $('.game-summary', v.el);
-  const cover = on && !v.showGame;
+  const cover = on && !v.showGame && podeCobrir(v, kind);
   v.el.classList.toggle('gs-on', cover);
   v.el.classList.toggle('gs-game', on && !!v.showGame);
   if (box) box.hidden = !cover;
   if (typeof refreshHead === 'function') refreshHead(v);
   if (!v.ready) return;
+  let lido = null;
   if (LEITOR_COBRE[kind]) {
-    const d = await v.wv.executeJavaScript(LEITOR_COBRE[kind](cover)).catch(() => null);
-    if (d && (d.ok || !v.resumo)) v.resumo = { kind, d, t: Date.now() };
+    lido = await v.wv.executeJavaScript(LEITOR_COBRE[kind](cover)).catch(() => null);
+    if (lido && (lido.ok || !v.resumo)) v.resumo = { kind, d: lido, t: Date.now() };
   } else {
-    await lerResumoJogo(v);
+    const ant = v.resumo;
+    const r = await lerResumoJogo(v);
+    lido = r && r !== ant ? r.d : (r && r.d);
+  }
+  // Entrou no jogo agora: liga o modo econômico do jogo e cobre com o cartão.
+  if (!v.jogoPronto && jogoPronto(kind, lido)) {
+    v.jogoPronto = true;
+    if (liteOn(v)) { applyGameLite(v); return; }
   }
   if (typeof guardarAmostra === 'function') guardarAmostra(v.p, v);
   if (box && cover && typeof ecoCartaoHtml === 'function') {
@@ -555,6 +570,13 @@ async function applyGameLite(v) {
   // Entrou no modo resumo (pelo botão ou pelo "Modo" de cima): mostra o resumo.
   if (v.liteState !== on) v.showGame = false;
   v.liteState = on;
+  // Jogo ainda entrando (tela de login, Play, carregando): não mexe no jogo; só fica
+  // conferindo até ele entrar (aí o renderMoon chama de novo e liga o modo econômico).
+  if (on && ESPERA_JOGO.includes(kind) && !v.jogoPronto) {
+    renderMoon(v);
+    v.moonTimer = setInterval(() => renderMoon(v), SUMMARY_EVERY);
+    return;
+  }
   const changed = await v.wv.executeJavaScript(liteScript(kind, on)).catch(() => false);
   // Opção que o jogo só lê ao abrir: tenta trocar na hora pelo próprio jogo; se não der,
   // recarrega uma vez.
@@ -629,6 +651,7 @@ const AFK_ANALISADOR = `async () => {
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const w = document.querySelector('.ha-widget:not(.aw-widget)');
   if (!w) return { ok: false, where: 'carregando' };
+  const emJogo = true;
   const pane = w.querySelector('.ha-pane');
   const launch = w.querySelector('.ha-launch');
   if (!pane || !launch) return { ok: false, where: 'carregando' };
@@ -653,7 +676,7 @@ const AFK_ANALISADOR = `async () => {
     await espera(50);
     document.documentElement.classList.remove('mi-ha');
   }
-  if (!texto || !/Sessão de caça/.test(texto)) return { ok: false, where: 'sem-sessao' };
+  if (!texto || !/Sessão de caça/.test(texto)) return { ok: false, emJogo, where: 'sem-sessao' };
   const linha = (re) => { const m = texto.match(re); return m || null; };
   const tempo = linha(/Tempo:\\s*([\\d:]+)/);
   const seg = tempo ? tempo[1].split(':').map(Number).reduce((a, b) => a * 60 + b, 0) : 0;

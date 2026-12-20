@@ -4,8 +4,9 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
-    versao: "0.8.0-tudo.9",
+    versao: "0.8.0-tudo.10",
     itens: [
+      "🎮 **O cartão espera o jogo entrar:** no Huntera só depois do Play e no PokeAFK/PokeIdle só com o jogo carregado. Antes disso o jogo fica à mostra e o modo econômico não é ligado.",
       "⚡ **Cartão sempre com o jogo econômico por baixo:** contas que não estão na tela (Início, Painel + Jogo, Só Painel, rolagem) põem o jogo no modo econômico dele (bateria no PokeAFK, Ultra no PokeIdle, 1 quadro/s no Huntera).",
       "📊 **PokeAFK e Huntera com números desde o começo:** o app lê o analisador de caça de cada jogo também no modo normal, sem precisar entrar no Eco.",
       "🧩 **Layouts novos** (Layout › Especiais): **Destaque** (1 conta grande e as outras ao lado; clique no topo de uma pequena para trocar), **Painel + Jogo** (cartões à esquerda, o jogo escolhido à direita) e **Só Painel** (só os cartões; clique para abrir o jogo).",
