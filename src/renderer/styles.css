@@ -1434,3 +1434,4 @@ body.tema-img:not(.wall) .main, body.tema-img:not(.wall) .grid { background: tra
 .eco-cartao .ini-tile svg { height: 46px; }
 .eco-evt-tit { font-size: 12px; margin: 4px 0 0; color: var(--muted); }
 .eco-pe { color: var(--muted); font-size: 11px; text-align: center; }
+.game-summary.eco-cartao[hidden] { display: none; }

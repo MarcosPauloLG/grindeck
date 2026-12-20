@@ -557,6 +557,8 @@ function applyGameLiteAll() {
 
 // A conta mudou de Normal para Eco (ou o contrário): troca o modo do jogo.
 function syncGameLite(v) {
+  // O cartão do Eco segue o modo da conta na hora (aparece ou some), mesmo sem trocar o jogo.
+  if (SUMMARY_KINDS.includes(gameKind(v.p))) renderMoon(v);
   if (!gameKind(v.p) || !v.ready || v.p.cpu === 'frozen' || v.liteState === liteOn(v)) return;
   v.liteReloaded = false;
   applyGameLite(v);

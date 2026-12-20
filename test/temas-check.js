@@ -61,6 +61,17 @@ module.exports = async function ({ win, quit }) {
     await sleep(500);
     check("Cartão do Eco com curvas e botões", await ui(`(() => { const b = views.get("a1").el.querySelector(".eco-cartao"); return !!b && b.querySelectorAll(".ini-tile svg").length === 3 && !!b.querySelector("[data-eco-ver]"); })()`));
     await shot("eco-cartao.png");
+    // Saiu do Eco: o cartão tem que sumir de verdade
+    await ui(`(() => { const v = views.get("a1"); v.p.cpu = "eco"; v.ready = true; return true; })()`);
+    await ui(`(async () => { const v = views.get("a1"); v.p.cpu = "normal"; await renderMoon(v); return true; })()`);
+    await sleep(400);
+    check("Tirou o Eco: cartão some", await ui(`(() => { const v = views.get("a1"); const b = v.el.querySelector(".eco-cartao"); return !!b && getComputedStyle(b).display === "none" && !v.el.classList.contains("gs-on"); })()`));
+    await ui(`(async () => { const v = views.get("a1"); v.p.cpu = "eco"; await renderMoon(v); return true; })()`);
+    await sleep(400);
+    check("Voltou ao Eco: cartão aparece", await ui(`(() => { const v = views.get("a1"); const b = v.el.querySelector(".eco-cartao"); return getComputedStyle(b).display !== "none" && v.el.classList.contains("gs-on"); })()`));
+    await ui(`(async () => { const v = views.get("a1"); toggleResumo(v); await sleep0(); return true; })()`.replace("await sleep0();", "await new Promise((r) => setTimeout(r, 300));"));
+    await sleep(600);
+    check("Botão Ver jogo tira o cartão", await ui(`(() => { const v = views.get("a1"); const b = v.el.querySelector(".eco-cartao"); return getComputedStyle(b).display === "none"; })()`));
     check("Huntera: medidas do analisador", await ui(`(() => { const m = medidasDoJogo({ resumo: { kind: "huntera", d: { ok: true, sessao: "00:30:00", abates: "120", xpH: "1,234,567", saldoH: "-12,300 gp" } } }); return m.xp === 1234567 && m.gold === -12300 && m.terc === 240; })()`));
     await ui(`cfg.settings.tema = 'grindeck'; aplicarTema('grindeck'); true`);
     await sleep(300);
