@@ -52,6 +52,7 @@ const huntdata = require('./huntdata');
 const dataio = require('./dataio');
 const updater = require('./updater');
 const celular = require('./celular');
+const hud = require('./hud');
 const navtrava = require('./navtrava');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
@@ -279,6 +280,8 @@ function refreshTrayMenu() {
     { label: 'Pausar todas', click: () => send('tray:command', { cmd: 'cpu-all', value: 'frozen' }) },
     { label: 'Voltar todas ao normal', click: () => send('tray:command', { cmd: 'cpu-all', value: 'normal' }) },
     { label: 'Recarregar todas', click: () => send('tray:command', { cmd: 'reload-all' }) },
+    { type: 'separator' },
+    { label: 'Mini-HUD (resumo por cima)', type: 'checkbox', checked: hud.aberto(), click: () => hud.alternar() },
     { type: 'separator' },
     { label: 'Sair do Grindeck', click: quitApp },
   ]));
@@ -919,6 +922,7 @@ if (!app.requestSingleInstanceLock()) {
     celular.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, navtrava });
     createTray();
     createWindow();
+    hud.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, save: saveConfigSoon, icon: () => appIcon, mostrarJanela: showWindow, mudou: refreshTrayMenu });
     updater.init((s) => send('update:status', s));
     iniciarMonitorNet();
     if (process.env.MULTIIDLE_SELFTEST) {
@@ -928,6 +932,7 @@ if (!app.requestSingleInstanceLock()) {
 
   let loginsSaved = false;
   app.on('before-quit', (e) => {
+    hud.parar();
     lite.stopAll();
     celular.parar();
     isQuitting = true;

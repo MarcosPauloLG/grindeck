@@ -47,6 +47,11 @@ contextBridge.exposeInMainWorld('api', {
   liteRefresh: (key) => ipcRenderer.invoke('lite:refresh', key),
   liteRewards: (key) => ipcRenderer.invoke('lite:rewards', key),
   livesReadLog: () => ipcRenderer.invoke('lives:read-log'),
+  hudAlternar: (quer) => ipcRenderer.invoke('hud:alternar', quer),
+  hudAberto: () => ipcRenderer.invoke('hud:aberto'),
+  hudEnviar: (d) => ipcRenderer.send('hud:dados', d),
+  onHudEstado: (cb) => ipcRenderer.on('hud:estado', (_e, d) => cb(d)),
+  onHudConta: (cb) => ipcRenderer.on('hud:conta', (_e, id) => cb(id)),
   onTrayCommand: (cb) => ipcRenderer.on('tray:command', (_e, data) => cb(data)),
   onVisibility: (cb) => ipcRenderer.on('app:visibility', (_e, data) => cb(data)),
   // Trava de navegação dos painéis
