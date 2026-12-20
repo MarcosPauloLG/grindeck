@@ -70,6 +70,10 @@ function pastaAntiga(app, dirNovo, exeDir = path.dirname(process.execPath)) {
   if (temConfig(dirNovo)) return null;
   const candidatas = [];
   if (app.isPackaged) {
+    // O instalador aberto à mão põe o app em "MultiIdle\Grindeck" quando a pasta
+    // da instalação antiga não tem "Grindeck" no nome: os dados ficam um nível acima.
+    const acima = path.dirname(exeDir);
+    if (path.basename(acima).toLowerCase() === 'multiidle') candidatas.push(path.join(acima, 'dados'));
     // Instalação nova em "Programs\Grindeck" com a antiga ao lado em "Programs\MultiIdle".
     candidatas.push(path.join(path.dirname(exeDir), 'MultiIdle', 'dados'));
   }

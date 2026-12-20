@@ -1,10 +1,10 @@
 {
   "name": "multiidle",
   "productName": "MultiIdle Experimental",
-  "version": "0.6.0-exp.29",
+  "version": "0.7.8-exp.30",
   "description": "Várias contas de jogos idle em painéis, cada uma com login separado.",
   "main": "src/main.js",
-  "author": "MultiIdle",
+  "author": "Grindeck",
   "license": "MIT",
   "scripts": {
     "start": "electron .",

@@ -1,4 +1,4 @@
-/* global api, cfg, views, accountsOf, gameById, toast, $ */
+/* global api, cfg, views, accountsOf, gameById, toast, $, renderHmCombos */
 'use strict';
 
 // Ferramentas de caçada (Idle Pokemoon e PokeAFK): melhores áreas para o nível,
@@ -28,7 +28,7 @@ const FORTE_PADRAO = {
 const SR_BONUS = 10;
 const REGIAO_AFK = { kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', outland: 'Outland', frontier: 'Frontier', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelos' };
 
-const hunt = { game: null, data: null, me: null, tab: 'plan', panel: null };
+const hunt = { game: null, data: null, me: null, tab: 'plan', panel: null, aviso: '' };
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hnorm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -376,7 +376,7 @@ function renderTMs() {
 }
 
 const ABAS = {
-  pokemoon: [['plan', '🌙 Planejar hunt', renderPlano], ['drop', '🎒 Buscar drop', renderDrop], ['tipo', '◆ Filtro de tipagem', renderTipagem], ['tm', '✦ TMs', renderTMs]],
+  pokemoon: [['plan', '🌙 Planejar hunt', renderPlano], ['drop', '🎒 Buscar drop', renderDrop], ['tipo', '◆ Filtro de tipagem', renderTipagem], ['tm', '✦ TMs', renderTMs], ['combo', '🔥 Combos Hardmode', () => renderHmCombos()]],
   pokeafk: [['plan', '🎯 Planejar hunt', renderPlano], ['tipo', '◆ Filtro de tipagem', renderTipagem]],
 };
 
@@ -386,6 +386,8 @@ function renderTabs() {
   for (const b of $('#hunt-tabs').querySelectorAll('[data-tab]')) b.addEventListener('click', () => { hunt.tab = b.dataset.tab; renderTabs(); });
   const body = $('#hunt-body');
   body.replaceWith(body.cloneNode(false)); // tira os eventos da aba anterior
+  // Só a aba de combos funciona sem os dados do jogo (conta deslogada ou carregando).
+  if (!hunt.data && hunt.tab !== 'combo') { $('#hunt-body').innerHTML = `<p class="muted">${esc(hunt.aviso)}</p>`; return; }
   (abas.find(([k]) => k === hunt.tab) || abas[0])[2]();
 }
 
@@ -420,17 +422,24 @@ async function openHunts(gameId, panelId) {
   hunt.game = kind;
   hunt.tab = 'plan';
   hunt.me = null;
+  hunt.data = null;
+  hunt.aviso = 'Carregando os dados do jogo…';
   $('#hunt-title').textContent = `Caçadas · ${g.name}`;
   const sel = $('#hunt-account');
   const contas = accountsOf(g.id);
   sel.innerHTML = contas.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') || '<option value="">(sem conta)</option>';
   if (panelId) sel.value = panelId;
-  $('#hunt-tabs').innerHTML = '';
-  $('#hunt-body').innerHTML = '<p class="muted">Carregando os dados do jogo…</p>';
+  $('#hunt-base').textContent = '';
+  renderTabs();
   $('#hunt-status').textContent = '';
   $('#dlg-hunt').showModal();
   const r = await carregarDados(kind, false);
-  if (!r || !r.ok) { $('#hunt-body').innerHTML = `<p class="muted">Não consegui pegar os dados: ${esc(r && r.why)}.</p>`; return; }
+  if (hunt.game !== kind) return; // abriu a janela de outro jogo enquanto carregava
+  if (!r || !r.ok) {
+    hunt.aviso = `Não consegui pegar os dados: ${(r && r.why) || 'sem resposta'}.`;
+    if (hunt.tab !== 'combo') renderTabs();
+    return;
+  }
   hunt.data = r.data;
   $('#hunt-base').textContent = kind === 'pokemoon' ? `${hfmt(r.data.zones.length)} áreas · ${hfmt(especies().length)} espécies` : `${hfmt(r.data.hunts.length)} caçadas · ${hfmt(especies().length)} espécies`;
   await carregarConta();

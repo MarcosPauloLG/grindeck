@@ -25,6 +25,15 @@ try {
   fs.writeFileSync(path.join(dadosNovo, 'config.json'), '{"panels":[]}');
   check('Pasta nova já com dados: fica com ela', pastaAntiga(app(true), dadosNovo, exeNovo) === null);
 
+  // Caso real (0.7.8): o instalador criou MultiIdle\Grindeck e havia uma config velha no Roaming.
+  fs.writeFileSync(path.join(roamingVelho, 'config.json'), '{"panels":[]}');
+  const exeDentro = path.join(programs, 'MultiIdle', 'Grindeck');
+  const dadosDentro = path.join(exeDentro, 'dados');
+  fs.mkdirSync(dadosDentro, { recursive: true });
+  check('Instalado dentro de MultiIdle\\Grindeck: usa os dados de um nível acima', pastaAntiga(app(true), dadosDentro, exeDentro) === dadosVelho);
+  fs.writeFileSync(path.join(dadosDentro, 'config.json'), '{"panels":[1]}');
+  check('Dentro de MultiIdle\\Grindeck já com dados: fica com eles', pastaAntiga(app(true), dadosDentro, exeDentro) === null);
+
   const roamingNovo = path.join(appData, 'Grindeck');
   fs.writeFileSync(path.join(roamingVelho, 'config.json'), '{}');
   check('Sem modo portátil: usa a pasta antiga do Windows (Roaming\MultiIdle)', pastaAntiga(app(false), roamingNovo) === roamingVelho);

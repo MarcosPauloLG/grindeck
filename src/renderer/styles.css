@@ -1330,3 +1330,31 @@ body.tema-grindeck .ini-hero:not(.alerta) { background: radial-gradient(circle a
 .trava-aviso { padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 .trava-aviso > div:first-child { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .trava-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+/* Combos do Hardmode (Idle Pokemoon) */
+.hm-perm { margin: 4px 0 14px; padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: 12px; }
+.hm-perm .check { margin: 0 0 10px; }
+.tpick.hm-off { cursor: default; }
+.tpick.hm-off input:not(:checked) + span { opacity: .4; }
+.tpick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hm-tenho { margin: 0 0 10px; }
+.hm-tenho > summary { cursor: pointer; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.hm-regras { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.hm-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.hm-combo { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.hm-combo > summary { display: block; padding: 11px 14px; cursor: pointer; list-style: none; }
+.hm-combo > summary::-webkit-details-marker { display: none; }
+.hm-combo[open] { border-color: var(--accent); }
+.hm-ordem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hm-ordem > i { font-style: normal; color: var(--muted); }
+.hm-poke { display: inline-flex; align-items: center; gap: 4px; }
+.hm-poke small { color: var(--muted); font-size: 11px; }
+.hm-poke .tchip { margin: 0; font-size: 12px; padding: 3px 10px; }
+.hm-poke.imune .tchip { outline: 2px solid var(--danger); outline-offset: 1px; }
+.hm-avisos { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.hm-av.ruim { color: #fca5a5; }
+.hm-av.bom { color: #6ee7b7; }
+.hm-passos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 14px 14px; }
+.hm-passo { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 12px; }
+.hm-passo small, .hm-passo span { color: var(--muted); }
+.hm-passo b { font-size: 13px; }
+.hm-passo.fecha { border-color: #10b981; }
