@@ -647,6 +647,8 @@ async function applyCpu(v) {
     v.el.dataset.autoPause = autoPause;
     scheduleSidebar();
   }
+  // Entrou ou saiu do Eco automático: o jogo troca para o modo econômico dele (e volta).
+  if (typeof syncGameLite === 'function') syncGameLite(v);
   if (v.p.cpu === 'frozen') setOverlay(v, 'frozen');
   else if (v.overlay === 'frozen') setOverlay(v, null);
 

@@ -52,6 +52,7 @@ module.exports = async function ({ win, quit }) {
     check("Painel + Jogo: clicar no cartão troca o jogo", await vis() === "a2" && await ui(`!!document.querySelector('#lay-lado .ini-conta.lado-ativo[data-conta="a2"]')`), await vis());
     await sleep(5500);
     check("Painel + Jogo: números sem corte", await ui(`[...document.querySelectorAll("#lay-lado .ini-num b")].every((b) => b.scrollWidth <= b.clientWidth + 1)`));
+    check("Contas fora da tela ficam no modo econômico do jogo", await ui(`liteOn(views.get("a1")) && liteOn(views.get("a3")) && !liteOn(views.get("a2"))`));
     await shot("layout-painel-jogo.png");
     // Só Painel
     await lay("so-painel");

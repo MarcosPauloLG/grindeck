@@ -31,21 +31,21 @@ module.exports = async function ({ win, quit }) {
       renderInicio(); return true; })()`);
     await sleep(500);
     check('Quadros com curva nas 4 contas', await ui(`document.querySelectorAll('.ini-conta .ini-tiles').length === 4 && document.querySelectorAll('.ini-tile svg path').length >= 20`));
-    check('Capturas por abate no PokeIdle', /Capturas por abate[\s\S]*1,7%/.test(await ui(`document.querySelector('.ini-conta[data-conta="a1"]').textContent`)));
+    check('Capturas por abate no PokeIdle', /Capturas por abate[\s\S]*1,7%/.test(await ui(`document.querySelector('#inicio .ini-conta[data-conta="a1"]').textContent`)));
     check('Nada sai do cartão (largura)', await ui(`[...document.querySelectorAll('.ini-conta')].every((c) => c.scrollWidth <= c.clientWidth + 1)`));
     // Eventos e botões
     await ui(`views.get("a1").resumo.d.shinies = 1; views.get("a1").resumo.d.capturas = 35; renderInicio(); true`);
     await sleep(300);
-    const ev = await ui(`document.querySelector('.ini-conta[data-conta="a1"] .ini-evts').textContent`);
+    const ev = await ui(`document.querySelector('#inicio .ini-conta[data-conta="a1"] .ini-evts').textContent`);
     check("Eventos: shiny e capturas", /Shiny/.test(ev) && /\+2 captura/.test(ev), ev.replace(/\s+/g, " ").slice(0, 120));
-    check("Quatro botões no cartão", await ui(`document.querySelectorAll('.ini-conta[data-conta="a1"] [data-cact]').length === 4`));
-    await ui(`document.querySelector('.ini-conta[data-conta="a1"] [data-cact="eco"]').click(); true`);
+    check("Quatro botões no cartão", await ui(`document.querySelectorAll('#inicio .ini-conta[data-conta="a1"] [data-cact]').length === 4`));
+    await ui(`document.querySelector('#inicio .ini-conta[data-conta="a1"] [data-cact="eco"]').click(); true`);
     await sleep(300);
     check("Eco liga pelo cartão", await ui(`cfg.panels.find((p) => p.id === "a1").cpu === "eco" && cfg.inicio === true`));
-    await ui(`document.querySelector('.ini-conta[data-conta="a1"] [data-cact="pausar"]').click(); true`);
+    await ui(`document.querySelector('#inicio .ini-conta[data-conta="a1"] [data-cact="pausar"]').click(); true`);
     await sleep(300);
-    check("Pausar pelo cartão (e vira evento)", await ui(`cfg.panels.find((p) => p.id === "a1").cpu === "frozen"`) && /Pausado/.test(await ui(`document.querySelector('.ini-conta[data-conta="a1"] .ini-evts').textContent`)));
-    await ui(`document.querySelector('.ini-conta[data-conta="a1"] [data-cact="pausar"]').click(); true`);
+    check("Pausar pelo cartão (e vira evento)", await ui(`cfg.panels.find((p) => p.id === "a1").cpu === "frozen"`) && /Pausado/.test(await ui(`document.querySelector('#inicio .ini-conta[data-conta="a1"] .ini-evts').textContent`)));
+    await ui(`document.querySelector('#inicio .ini-conta[data-conta="a1"] [data-cact="pausar"]').click(); true`);
     await sleep(300);
     check("Nada sai do cartão com botões", await ui(`[...document.querySelectorAll(".ini-conta")].every((c) => c.scrollWidth <= c.clientWidth + 1)`));
     for (const t of ['fogo', 'agua', 'planta', 'eletrico', 'gelo', 'aco']) {

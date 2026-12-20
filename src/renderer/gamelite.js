@@ -34,7 +34,11 @@ function gameKind(p) {
 
 // Modo leve só nas contas em Eco (botão da conta ou seletor "Modo" de cima).
 // Modo leve do jogo: contas em Eco, ou todas no Modo LITE.
-const liteOn = (v) => !!v && (v.p.cpu === 'eco' || (typeof liteMode === 'function' && liteMode() && v.p.cpu !== 'frozen')) && !(cfg && cfg.settings && cfg.settings.gameLite === false);
+// Também as contas no Eco automático (fora da tela, Início, Painel + Jogo, Só Painel, app
+// minimizado): com o cartão de resumo à frente, o jogo fica no modo econômico dele.
+const liteOn = (v) => !!v && v.p.cpu !== 'frozen'
+  && (v.p.cpu === 'eco' || (typeof liteMode === 'function' && liteMode()) || (!!v.offscreen && !!(cfg && cfg.settings && cfg.settings.ecoOffscreen)))
+  && !(cfg && cfg.settings && cfg.settings.gameLite === false);
 
 // Opções econômicas de cada jogo. "get"/"set" leem e gravam a opção no
 // localStorage do jogo; o valor de antes fica guardado em BACKUP_KEY para o
@@ -297,7 +301,23 @@ const HUNT_READ = (cover) => `(() => {
     window.requestAnimationFrame = window.__miRaf;
     window.cancelAnimationFrame = window.__miCaf;
   }
-  const w = document.querySelector('.hunt-analyzer-window');
+  let w = document.querySelector('.hunt-analyzer-window');
+  if (!w || w.hidden) {
+    // Janela fechada: abre pelo botão do próprio jogo, escondida (só o app lê).
+    if (!document.getElementById('mi-han-css')) {
+      const st = document.createElement('style'); st.id = 'mi-han-css';
+      st.textContent = 'html.mi-han .hunt-analyzer-window{opacity:0!important;pointer-events:none!important}';
+      document.head.appendChild(st);
+    }
+    const b = document.querySelector('.hud-hunt-analyzer');
+    if (b && !window.__miHanAberto) {
+      window.__miHanAberto = true;
+      document.documentElement.classList.add('mi-han');
+      b.addEventListener('click', (e) => { if (e.isTrusted) document.documentElement.classList.remove('mi-han'); });
+      b.click();
+    }
+    w = document.querySelector('.hunt-analyzer-window') || w;
+  }
   if (!w) return { ok: false, where: document.querySelector('input[type="password"]') ? 'login' : 'sem-analyzer' };
   const t = (sel) => { const e = w.querySelector(sel); const x = e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return x || null; };
   const v = (k) => t('[data-value="' + k + '"]') || t('[data-mini="' + k + '"]');
@@ -562,7 +582,10 @@ function applyGameLiteAll() {
 // A conta mudou de Normal para Eco (ou o contrário): troca o modo do jogo.
 function syncGameLite(v) {
   // O cartão do Eco segue o modo da conta na hora (aparece ou some), mesmo sem trocar o jogo.
-  if (SUMMARY_KINDS.includes(gameKind(v.p))) renderMoon(v);
+  if (SUMMARY_KINDS.includes(gameKind(v.p))) {
+    const cobrir = liteOn(v) && !v.showGame;
+    if (v.liteState !== liteOn(v) || v.el.classList.contains('gs-on') !== cobrir) renderMoon(v);
+  }
   if (!gameKind(v.p) || !v.ready || v.p.cpu === 'frozen' || v.liteState === liteOn(v)) return;
   v.liteReloaded = false;
   applyGameLite(v);
@@ -598,11 +621,64 @@ const IDLE_READ = `(async () => {
     estado: est ? est.textContent.trim() : '' };
 })()`;
 
+// PokeAFK no modo normal: abre o ANALISADOR do jogo sem aparecer (o app esconde a janela
+// enquanto lê), aperta COPIAR e lê o resumo em texto que o jogo gera. A área de
+// transferência da pessoa não é tocada (a cópia é desviada só durante a leitura).
+// Se a pessoa já estiver com o analisador aberto, só copia, sem fechar.
+const AFK_ANALISADOR = `async () => {
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const w = document.querySelector('.ha-widget:not(.aw-widget)');
+  if (!w) return { ok: false, where: 'carregando' };
+  const pane = w.querySelector('.ha-pane');
+  const launch = w.querySelector('.ha-launch');
+  if (!pane || !launch) return { ok: false, where: 'carregando' };
+  if (!document.getElementById('mi-ha-css')) {
+    const st = document.createElement('style'); st.id = 'mi-ha-css';
+    st.textContent = 'html.mi-ha .ha-widget:not(.aw-widget) .ha-pane{opacity:0!important;pointer-events:none!important}';
+    document.head.appendChild(st);
+  }
+  const aberto = !pane.hidden;
+  const clip = navigator.clipboard;
+  const orig = clip && clip.writeText;
+  let texto = null;
+  document.documentElement.classList.add('mi-ha');
+  try {
+    if (clip) clip.writeText = async (t) => { texto = String(t); };
+    if (!aberto) { launch.click(); await espera(350); }
+    const copiar = w.querySelector('[data-ha="copy"]');
+    if (copiar) { copiar.click(); await espera(250); }
+    if (!aberto && !pane.hidden) { const fechar = w.querySelector('[data-ha="close"]'); if (fechar) fechar.click(); else launch.click(); }
+  } finally {
+    if (clip) clip.writeText = orig;
+    await espera(50);
+    document.documentElement.classList.remove('mi-ha');
+  }
+  if (!texto || !/Sessão de caça/.test(texto)) return { ok: false, where: 'sem-sessao' };
+  const linha = (re) => { const m = texto.match(re); return m || null; };
+  const tempo = linha(/Tempo:\\s*([\\d:]+)/);
+  const seg = tempo ? tempo[1].split(':').map(Number).reduce((a, b) => a * 60 + b, 0) : 0;
+  const xp = linha(/XP treinador:\\s*([^\\s(]+)\\s*\\(([^)\\/]+)\\/h/);
+  const xpm = linha(/XP Pokémon[^:]*:\\s*([^\\s(]+)\\s*\\(([^)\\/]+)\\/h/);
+  const ab = linha(/Abates:\\s*([\\d.,]+)\\s*·\\s*Capturas:\\s*([\\d.,]+)/);
+  const saldo = linha(/Saldo estimado da sessão:\\s*([^(]+)\\(([^)\\/]+)\\/h/);
+  const num = (t) => Number(String(t || '').replace(/\\./g, '').replace(',', '.')) || 0;
+  const porH = (n) => (seg > 60 ? Math.round(n * 3600 / seg).toLocaleString('pt-BR') : '—');
+  const lugar = linha(/Sessão de caça —\\s*(.+)/);
+  return { ok: true, fonte: 'analisador', hunting: true, place: lugar ? lugar[1].trim() : '', clock: tempo ? tempo[1] : '', rows: [], caps: [],
+    tiles: [
+      { l: 'XP do treinador', v: xp ? xp[2].trim() + '/h' : '', s: xp ? xp[1] + ' na sessão' : '' },
+      { l: 'XP do Pokémon', v: xpm ? xpm[2].trim() + '/h' : '', s: '' },
+      { l: '₽ (saldo)', v: saldo ? saldo[2].trim() + '/h' : '', s: saldo ? saldo[1].trim() : '' },
+      { l: 'Abates', v: ab ? porH(num(ab[1])) + '/h' : '', s: ab ? ab[1] + ' na sessão' : '' },
+      { l: 'Capturas', v: ab ? porH(num(ab[2])) + '/h' : '', s: ab ? ab[2] + ' na sessão' : '' },
+    ] };
+}`;
+
 // PokeAFK: o "Relatório da sessão" aparece na tela de economia (bateria ou ultra).
-const AFK_READ = `(() => {
+const AFK_READ = `(async () => {
   if (!/(^|\\.)pokeafk\\.io$/.test(location.hostname)) return { ok: false, where: 'site' };
   const box = document.querySelector('.hs-saver:not([hidden])');
-  if (!box) return { ok: false, where: 'normal' };
+  if (!box) return await (${AFK_ANALISADOR})();
   const tx = (el, sel) => { const e = sel ? el.querySelector(sel) : el; return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; };
   const tiles = [...box.querySelectorAll('.sv-tile')].map((t) => ({ l: tx(t, '.sv-l'), v: tx(t, 'strong'), s: tx(t, 'small') }));
   const rows = [...box.querySelectorAll('.su-row')].map((r) => { const m = tx(r).match(/([\\d.,]+)\\s*\\/h/); return { l: tx(r, 'span'), v: tx(r, 'strong'), ph: m ? m[1] : '' }; });

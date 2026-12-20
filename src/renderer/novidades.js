@@ -4,8 +4,10 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
-    versao: "0.8.0-tudo.8",
+    versao: "0.8.0-tudo.9",
     itens: [
+      "⚡ **Cartão sempre com o jogo econômico por baixo:** contas que não estão na tela (Início, Painel + Jogo, Só Painel, rolagem) põem o jogo no modo econômico dele (bateria no PokeAFK, Ultra no PokeIdle, 1 quadro/s no Huntera).",
+      "📊 **PokeAFK e Huntera com números desde o começo:** o app lê o analisador de caça de cada jogo também no modo normal, sem precisar entrar no Eco.",
       "🧩 **Layouts novos** (Layout › Especiais): **Destaque** (1 conta grande e as outras ao lado; clique no topo de uma pequena para trocar), **Painel + Jogo** (cartões à esquerda, o jogo escolhido à direita) e **Só Painel** (só os cartões; clique para abrir o jogo).",
       "🌿 **Eco igual em todos os jogos:** no modo Eco, a conta mostra o nosso cartão (minicurvas, números, botões e eventos) no lugar da tela do jogo, no PokeIdle, PokeAFK, Idle Pokemoon, Tibidle e Huntera.",
       "🗡️ **Huntera com resumo:** lê o Hunt Analyzer do jogo (EXP/h, saldo/h, ouro/h, abates, gasto) e mostra no Início e no Eco.",
