@@ -1456,3 +1456,17 @@ body.tema-img:not(.wall) .main, body.tema-img:not(.wall) .grid { background: tra
   .eco-cartao .ini-tiles { min-height: max(130px, 45cqh); }
   .eco-cartao .ini-evts, .eco-cartao .eco-evt-tit, .eco-cartao .ini-sub { display: none; }
 }
+/* Layouts especiais: Destaque, Painel + Jogo e Só Painel */
+.lay-lado { flex: none; overflow-y: auto; padding: 6px; }
+.lay-lado[hidden] { display: none; }
+body[data-lay-tipo="painel-jogo"] .lay-lado { width: clamp(340px, 30%, 470px); }
+body[data-lay-tipo="so-painel"] .lay-lado { flex: 1; }
+body[data-lay-tipo="so-painel"] .area-jogos > .grid { flex: 0 0 0; padding: 0; overflow: hidden; }
+.lado-contas { display: grid; gap: 10px; }
+body[data-lay-tipo="so-painel"] .lado-contas { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.lay-lado .ini-conta { cursor: pointer; }
+.lay-lado .ini-conta.lado-ativo { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+body[data-lay-tipo="painel-jogo"] .lay-lado .ini-tile svg { height: 28px; }
+body[data-lay-tipo="destaque"] .panel:not(.em-destaque) .panel-head { cursor: pointer; }
+body[data-lay-tipo="destaque"] .panel.em-destaque { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+body[data-lay-tipo="painel-jogo"] .lay-lado .ini-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }

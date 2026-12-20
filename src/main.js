@@ -523,7 +523,7 @@ function registerIpc() {
   ipcMain.on('config:save', (e, data) => {
     if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
     const prevSettings = config.settings;
-    for (const key of ['panels', 'games', 'gamesSeeded', 'selectedGame', 'sidebarCollapsed', 'layout', 'layouts', 'page', 'globalMuted']) {
+    for (const key of ['panels', 'games', 'gamesSeeded', 'selectedGame', 'sidebarCollapsed', 'layout', 'layouts', 'destaques', 'page', 'globalMuted']) {
       if (key in data) config[key] = data[key];
     }
     if (data.settings) config.settings = { ...config.settings, ...data.settings };

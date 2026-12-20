@@ -70,6 +70,7 @@ function save() {
     inicio: !!cfg.inicio,
     layout: cfg.layout,
     layouts: cfg.layouts,
+    destaques: cfg.destaques,
     globalMuted: cfg.globalMuted,
     settings: cfg.settings,
   });
@@ -501,6 +502,11 @@ function createView(p) {
 
   // Arrastar para reorganizar (só muda a posição na grade, sem recarregar)
   const head = $('.panel-head', el);
+  // No layout Destaque, clicar no topo de uma conta pequena põe ela em destaque.
+  head.addEventListener('click', (e) => {
+    if (e.target.closest('button, input, select') || tipoLayout() !== 'destaque' || maximizedId) return;
+    if (!el.classList.contains('em-destaque')) porEmDestaque(p.id);
+  });
   head.addEventListener('dragstart', (e) => {
     e.dataTransfer.setData('text/x-panel', p.id);
     e.dataTransfer.effectAllowed = 'move';
@@ -752,8 +758,22 @@ function autoDims(n) {
 // Cada jogo (e "Todas as contas") guarda o seu layout. Jogo que ainda não
 // escolheu usa o último layout geral (cfg.layout).
 const layoutChave = () => cfg.selectedGame || 'all';
+// Layouts especiais (além de colunas × linhas).
+const LAYOUT_TIPOS = [['destaque', 'Destaque (1 grande)'], ['painel-jogo', 'Painel + Jogo'], ['so-painel', 'Só Painel']];
+const tipoLayout = () => { const l = layoutAtual(); return l && l.tipo ? l.tipo : null; };
+// Conta em destaque (Destaque e Painel + Jogo), por jogo.
+function contaDestaque(list) {
+  const id = cfg.destaques && cfg.destaques[layoutChave()];
+  return list.find((p) => p.id === id) || list.find((p) => p.id === currentId) || list[0] || null;
+}
+function porEmDestaque(id) {
+  cfg.destaques = { ...(cfg.destaques || {}), [layoutChave()]: id };
+  layout();
+  save();
+}
 function layoutValido(l) {
   if (!l || typeof l !== 'object') return null;
+  if (l.tipo && LAYOUT_TIPOS.some(([t]) => t === l.tipo)) return { auto: false, tipo: l.tipo, cols: 1, rows: 1 };
   if (l.auto !== false) return { auto: true, cols: l.cols || 2, rows: l.rows || 2 };
   return LAYOUTS.some(([c, r]) => c === l.cols && r === l.rows) ? { auto: false, cols: l.cols, rows: l.rows } : null;
 }
@@ -805,15 +825,29 @@ function rolarPara(id) {
 
 function layout() {
   const list = visiblePanels();
-  const [cols, rows] = dimsFor(list.length);
+  const tipo = tipoLayout();
+  const [cols, rows] = tipo ? [1, 1] : dimsFor(list.length);
   const totalRows = Math.max(1, Math.ceil(list.length / cols));
   if (maximizedId && !list.some((p) => p.id === maximizedId)) maximizedId = null;
-  const rola = !maximizedId && totalRows > rows;
+  const rola = !maximizedId && !tipo && totalRows > rows;
+  // Destaque: 1 grande à esquerda e as outras à direita (2 colunas se forem mais de 4).
+  const grande = tipo && tipo !== 'so-painel' ? contaDestaque(list) : null;
+  const outras = tipo === 'destaque' ? list.filter((p) => p !== grande) : [];
+  const ladoCols = outras.length > 4 ? 2 : 1;
+  const ladoRows = Math.max(1, Math.ceil(outras.length / ladoCols));
+  document.body.dataset.layTipo = maximizedId ? '' : (tipo || '');
 
   grid.classList.toggle('rola', rola);
-  grid.style.gridTemplateColumns = maximizedId ? '1fr' : `repeat(${cols}, minmax(0, 1fr))`;
-  grid.style.gridTemplateRows = maximizedId ? '1fr'
-    : rola ? `repeat(${totalRows}, ${rowHeight(rows)}px)` : `repeat(${rows}, minmax(0, 1fr))`;
+  if (maximizedId || tipo === 'painel-jogo' || tipo === 'so-painel' || (tipo === 'destaque' && !outras.length)) {
+    grid.style.gridTemplateColumns = '1fr';
+    grid.style.gridTemplateRows = '1fr';
+  } else if (tipo === 'destaque') {
+    grid.style.gridTemplateColumns = `minmax(0, 3fr) repeat(${ladoCols}, minmax(0, 1fr))`;
+    grid.style.gridTemplateRows = `repeat(${ladoRows}, minmax(0, 1fr))`;
+  } else {
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    grid.style.gridTemplateRows = rola ? `repeat(${totalRows}, ${rowHeight(rows)}px)` : `repeat(${rows}, minmax(0, 1fr))`;
+  }
 
   const pos = new Map(list.map((p, i) => [p.id, i]));
   for (const p of cfg.panels) {
@@ -827,6 +861,23 @@ function layout() {
       onscreen = p.id === maximizedId;
       v.el.style.gridColumn = '1';
       v.el.style.gridRow = '1';
+    } else if (tipo === 'so-painel') {
+      onscreen = false;
+    } else if (tipo === 'painel-jogo') {
+      onscreen = p === grande;
+      v.el.style.gridColumn = '1';
+      v.el.style.gridRow = '1';
+    } else if (tipo === 'destaque') {
+      onscreen = true;
+      if (p === grande) {
+        v.el.style.gridColumn = '1';
+        v.el.style.gridRow = `1 / span ${ladoRows}`;
+      } else {
+        const j = outras.indexOf(p);
+        v.el.style.gridColumn = String((j % ladoCols) + 2);
+        v.el.style.gridRow = String(Math.floor(j / ladoCols) + 1);
+      }
+      v.el.classList.toggle('em-destaque', p === grande);
     } else {
       onscreen = true;
       v.el.style.gridColumn = String((i % cols) + 1);
@@ -847,7 +898,8 @@ function layout() {
 
   $('#pager').hidden = true;
   const lay = layoutAtual();
-  $('#layout-select').value = lay.auto ? 'auto' : `${lay.cols}x${lay.rows}`;
+  $('#layout-select').value = lay.tipo || (lay.auto ? 'auto' : `${lay.cols}x${lay.rows}`);
+  if (typeof renderLado === 'function') renderLado();
 
   const empty = $('#empty');
   empty.hidden = list.length > 0 || !!cfg.inicio;
@@ -1696,10 +1748,21 @@ async function init() {
     o.textContent = `${c} × ${r}  (${c * r})`;
     sel.appendChild(o);
   }
+  const grupo = document.createElement('optgroup');
+  grupo.label = 'Especiais';
+  for (const [t, nome] of LAYOUT_TIPOS) {
+    const o = document.createElement('option');
+    o.value = t;
+    o.textContent = nome;
+    grupo.appendChild(o);
+  }
+  sel.appendChild(grupo);
   sel.addEventListener('change', () => {
     // Só o jogo aberto agora muda de layout.
-    if (sel.value === 'auto') {
-      cfg.layouts[layoutChave()] = { ...layoutAtual(), auto: true };
+    if (LAYOUT_TIPOS.some(([t]) => t === sel.value)) {
+      cfg.layouts[layoutChave()] = { auto: false, tipo: sel.value, cols: 1, rows: 1 };
+    } else if (sel.value === 'auto') {
+      { const { tipo, ...resto } = layoutAtual(); cfg.layouts[layoutChave()] = { ...resto, cols: tipo ? 2 : resto.cols, rows: tipo ? 2 : resto.rows, auto: true }; }
     } else {
       const [c, r] = sel.value.split('x').map(Number);
       cfg.layouts[layoutChave()] = { auto: false, cols: c, rows: r };
