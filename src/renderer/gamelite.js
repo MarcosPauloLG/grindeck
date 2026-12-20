@@ -28,6 +28,7 @@ function gameKind(p) {
   if (p.gameId === 'pokemoon' || /idlepokemoon\.com\.br/.test(u)) return 'pokemoon';
   if (p.gameId === 'tibidle' || /tibidle\.com/.test(u)) return 'tibidle';
   if (p.gameId === 'grandline' || /grandline\.idleverse\.online/.test(u)) return 'grandline';
+  if (p.gameId === 'huntera' || /huntera\.com\.br/.test(u)) return 'huntera';
   return null;
 }
 
@@ -92,6 +93,7 @@ const OPTS = {
 // Devolve true quando mudou alguma opção que o jogo só lê ao carregar.
 function liteScript(kind, on) {
   const g = OPTS[kind];
+  if (!g) return 'false'; // jogo sem opção econômica própria (Huntera): só o cartão cobre a tela
   const list = g.opts.map((o) => `{ id: ${JSON.stringify(o.id)}, want: ${JSON.stringify(o.want)}, get: () => ${o.get}, set: ${o.set} }`).join(',\n');
   return `(() => {
     if (location.hostname !== ${JSON.stringify(g.host)}) return false;
@@ -279,6 +281,33 @@ const TIB_READ = (cover) => `(() => {
   };
 })()`;
 
+// Huntera: lê a janela "Hunt Analyzer" do jogo. Coberto, a página desenha 1 quadro
+// por segundo (o personagem continua caçando no servidor).
+const HUNT_READ = (cover) => `(() => {
+  if (!/(^|\\.)huntera\\.com\\.br$/.test(location.hostname)) return { ok: false, where: 'site' };
+  if (!window.__miRaf) { window.__miRaf = window.requestAnimationFrame; window.__miCaf = window.cancelAnimationFrame; }
+  if (${cover === null ? 'false' : 'true'} && ${cover ? 'true' : 'false'}) {
+    if (!window.__miLento) {
+      window.__miLento = true;
+      window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 1000);
+      window.cancelAnimationFrame = (id) => clearTimeout(id);
+    }
+  } else if (${cover === null ? 'false' : 'true'} && window.__miLento) {
+    window.__miLento = false;
+    window.requestAnimationFrame = window.__miRaf;
+    window.cancelAnimationFrame = window.__miCaf;
+  }
+  const w = document.querySelector('.hunt-analyzer-window');
+  if (!w) return { ok: false, where: document.querySelector('input[type="password"]') ? 'login' : 'sem-analyzer' };
+  const t = (sel) => { const e = w.querySelector(sel); const x = e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return x || null; };
+  const v = (k) => t('[data-value="' + k + '"]') || t('[data-mini="' + k + '"]');
+  const lock = w.querySelector('.analyzer-locked');
+  if (lock && lock.offsetParent !== null && !v('experience-hour')) return { ok: false, where: 'premium' };
+  return { ok: true, sessao: t('[data-timer="session"]') || t('[data-mini="session"]'), proxNivel: t('[data-timer="next-level"]'),
+    abates: v('kills'), xp: v('experience'), xpH: v('experience-hour'), rawH: v('raw-experience-hour'),
+    ouro: v('loot'), ouroH: v('loot-hour'), gasto: v('waste'), gastoH: v('waste-hour'), saldo: v('balance'), saldoH: v('balance-hour') };
+})()`;
+
 function tibSummaryEl(v) {
   return summaryEl(v, `
     <div class="gs-head">
@@ -452,22 +481,48 @@ function pintarDropsMoon(box, d) {
     </li>`).join('') : '<li class="vazio">Nenhum drop ainda.</li>';
 }
 
-// Jogos com cartão de resumo no lugar da tela (Pokemoon e Tibidle).
-const SUMMARY_KINDS = ['pokemoon', 'tibidle'];
+// Jogos com cartão no lugar da tela quando estão em Eco: todos os que o app sabe ler.
+// O cartão é o mesmo do Início (minicurvas, números e eventos), só que grande.
+const SUMMARY_KINDS = ['pokemoon', 'tibidle', 'pokeidle', 'pokeafk', 'huntera'];
+const LEITOR_COBRE = { pokemoon: MOON_READ, tibidle: TIB_READ, huntera: HUNT_READ };
+
+function ecoBox(v) {
+  let box = $('.game-summary', v.el);
+  if (box) return box;
+  box = document.createElement('div');
+  box.className = 'game-summary eco-cartao';
+  box.addEventListener('click', (e) => {
+    const cact = e.target.closest('[data-cact]');
+    if (cact && typeof acaoDoCartao === 'function') { e.stopPropagation(); acaoDoCartao(v.p.id, cact.dataset.cact, true); return; }
+    if (e.target.closest('[data-eco-ver]')) toggleResumo(v);
+  });
+  $('.panel-body', v.el).appendChild(box);
+  return box;
+}
 
 async function renderMoon(v) {
-  const tib = gameKind(v.p) === 'tibidle';
-  const on = liteOn(v) && SUMMARY_KINDS.includes(gameKind(v.p));
-  const box = on ? (tib ? tibSummaryEl(v) : summaryEl(v)) : $('.game-summary', v.el);
+  const kind = gameKind(v.p);
+  const on = liteOn(v) && SUMMARY_KINDS.includes(kind);
+  const box = on ? ecoBox(v) : $('.game-summary', v.el);
   const cover = on && !v.showGame;
   v.el.classList.toggle('gs-on', cover);
   v.el.classList.toggle('gs-game', on && !!v.showGame);
   if (box) box.hidden = !cover;
   if (typeof refreshHead === 'function') refreshHead(v);
   if (!v.ready) return;
-  const d = await v.wv.executeJavaScript(tib ? TIB_READ(cover) : MOON_READ(cover)).catch(() => null);
-  if (d && d.ok) v.resumo = { kind: tib ? 'tibidle' : 'pokemoon', d, t: Date.now() };
-  if (box && cover) (tib ? paintTib : paintSummary)(box, d);
+  if (LEITOR_COBRE[kind]) {
+    const d = await v.wv.executeJavaScript(LEITOR_COBRE[kind](cover)).catch(() => null);
+    if (d && (d.ok || !v.resumo)) v.resumo = { kind, d, t: Date.now() };
+  } else {
+    await lerResumoJogo(v);
+  }
+  if (typeof guardarAmostra === 'function') guardarAmostra(v.p, v);
+  if (box && cover && typeof ecoCartaoHtml === 'function') {
+    const sc = box.scrollTop;
+    box.innerHTML = ecoCartaoHtml(v);
+    if (typeof trocarIcones === 'function') trocarIcones(box);
+    box.scrollTop = sc;
+  }
 }
 
 // Chamado a cada carregamento do painel.
@@ -544,7 +599,7 @@ const AFK_READ = `(() => {
   if (!box) return { ok: false, where: 'normal' };
   const tx = (el, sel) => { const e = sel ? el.querySelector(sel) : el; return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; };
   const tiles = [...box.querySelectorAll('.sv-tile')].map((t) => ({ l: tx(t, '.sv-l'), v: tx(t, 'strong'), s: tx(t, 'small') }));
-  const rows = [...box.querySelectorAll('.su-row')].map((r) => ({ l: tx(r, 'span'), v: tx(r, 'strong') }));
+  const rows = [...box.querySelectorAll('.su-row')].map((r) => { const m = tx(r).match(/([\\d.,]+)\\s*\\/h/); return { l: tx(r, 'span'), v: tx(r, 'strong'), ph: m ? m[1] : '' }; });
   if (!tiles.length && !rows.length) return { ok: false, where: box.querySelector('.sv-empty, .su-empty') ? 'sem-sessao' : 'carregando' };
   const caps = [...box.querySelectorAll('.sv-log li')].map((li) => ({ n: tx(li, '.sv-log-n'), lv: tx(li, '.sv-log-lv'), shiny: li.classList.contains('sv-shiny') }));
   let clock = tx(box, '[data-sv-clock]');
@@ -553,7 +608,7 @@ const AFK_READ = `(() => {
     hunting: !!box.querySelector('.sv-dot.on') || rows.some((x) => x.l === 'Sessão' && /caçando/.test(x.v)) };
 })()`;
 
-const LEITORES = { tibidle: () => TIB_READ(null), pokemoon: () => MOON_READ(null), pokeidle: () => IDLE_READ, pokeafk: () => AFK_READ };
+const LEITORES = { tibidle: () => TIB_READ(null), pokemoon: () => MOON_READ(null), pokeidle: () => IDLE_READ, pokeafk: () => AFK_READ, huntera: () => HUNT_READ(null) };
 
 async function lerResumoJogo(v) {
   const kind = gameKind(v.p);

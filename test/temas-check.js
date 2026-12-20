@@ -54,6 +54,14 @@ module.exports = async function ({ win, quit }) {
       check(`Tema ${t}: classe e imagem`, await ui(`document.body.classList.contains('tema-${t}') && document.body.classList.contains('tema-elem') && document.body.classList.contains('tema-img')`));
       await shot(`tema-${t}.png`);
     }
+    // Cartão do Eco no lugar do jogo (PokeIdle e Huntera)
+    await ui(`cfg.settings.tema = "agua"; aplicarTema("agua"); cfg.inicio = false; layout(); selectGame("pokeidle"); true`);
+    await sleep(800);
+    await ui(`(() => { const v = views.get("a1"); const box = ecoBox(v); box.hidden = false; v.el.classList.add("gs-on"); box.innerHTML = ecoCartaoHtml(v); trocarIcones(box); return true; })()`);
+    await sleep(500);
+    check("Cartão do Eco com curvas e botões", await ui(`(() => { const b = views.get("a1").el.querySelector(".eco-cartao"); return !!b && b.querySelectorAll(".ini-tile svg").length === 3 && !!b.querySelector("[data-eco-ver]"); })()`));
+    await shot("eco-cartao.png");
+    check("Huntera: medidas do analisador", await ui(`(() => { const m = medidasDoJogo({ resumo: { kind: "huntera", d: { ok: true, sessao: "00:30:00", abates: "120", xpH: "1,234,567", saldoH: "-12,300 gp" } } }); return m.xp === 1234567 && m.gold === -12300 && m.terc === 240; })()`));
     await ui(`cfg.settings.tema = 'grindeck'; aplicarTema('grindeck'); true`);
     await sleep(300);
     check('Tema antigo tira o fundo do elemento', await ui(`!document.body.classList.contains('tema-elem') && !document.body.classList.contains('tema-img')`));

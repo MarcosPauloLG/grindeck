@@ -108,6 +108,9 @@ function numerosDoJogo(v) {
     const msg = !v.ready ? 'Abrindo o jogo…'
       : onde === 'normal' ? 'Ponha a conta em Eco para ver o relatório da sessão'
         : onde === 'sem-sessao' ? 'Comece uma caçada para ver o resumo'
+          : onde === 'sem-analyzer' ? 'Abra o Hunt Analyzer no jogo para ver o resumo'
+          : onde === 'premium' ? 'O Hunt Analyzer do Huntera precisa do Premium'
+          : onde === 'login' ? 'Faça o login: clique em "Ver jogo"'
           : r ? 'Entre no jogo para ver o resumo' : 'Lendo o jogo…';
     return `<div class="ini-sub muted">${msg}</div>`;
   }
@@ -134,6 +137,17 @@ function numerosDoJogo(v) {
         ${item('Ouro', d.ouro || '—')}
         ${item('Sessão', d.sessao || '—')}
       </div>${d.boost ? `<div class="ini-tag">🚀 ${esc(d.boost)}</div>` : ''}`;
+  }
+  if (r.kind === 'huntera') {
+    return `<div class="ini-sub">Caçando${d.sessao ? ` · sessão ${esc(d.sessao)}` : ''}${d.proxNivel ? ` · próximo nível ${esc(d.proxNivel)}` : ''}</div>
+      <div class="ini-nums">
+        ${item('EXP/h', d.xpH || '—')}
+        ${item('Saldo/h', d.saldoH || '—')}
+        ${item('Ouro/h', d.ouroH || '—')}
+        ${item('Abates', d.abates || '—')}
+        ${item('Gasto/h', d.gastoH || '—')}
+        ${item('Saldo', d.saldo || '—')}
+      </div>`;
   }
   if (r.kind === 'pokeidle') {
     return `<div class="ini-sub">${esc(d.nick || '')}${d.estado ? ` · ${esc(d.estado)}` : ''} · sessão ${hm(d.ms)}</div>
@@ -170,6 +184,13 @@ function numerosDoJogo(v) {
 const HIST_MAX = 180;
 const histContas = new Map(); // id da conta -> [{ t, xp, gold, terc }]
 
+// "00:12:34" ou "1:02:03" -> segundos
+function segundos(t) {
+  const m = String(t || '').match(/(\d+):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  return m[3] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]);
+}
+
 // "1,64M", "141.8k", "+12,9 mil", "3.410" -> número (null se não der).
 function numDe(x) {
   if (typeof x === 'number') return Number.isFinite(x) ? x : null;
@@ -197,6 +218,15 @@ function medidasDoJogo(v) {
   if (r.kind === 'pokeidle') {
     return { xp: porH(d.xpT, d.ms), gold: porH(d.gold, d.ms), goldRot: 'Ouro/h', terc: d.abates > 0 ? (d.capturas / d.abates) * 100 : null, tercRot: 'Capturas por abate', pct: true };
   }
+  if (r.kind === 'huntera') {
+    const seg = segundos(d.sessao);
+    const ab = numDe(d.abates);
+    return { xp: numDe(d.xpH), gold: numDe(d.saldoH), goldRot: 'Saldo/h', terc: seg > 60 && ab != null ? ab * 3600 / seg : null, tercRot: 'Abates/h' };
+  }
+  if (r.kind === 'pokeafk' && d.rows && d.rows.length) {
+    const ph = (re) => { const x = d.rows.find((y) => re.test(y.l)); return x ? numDe(x.ph) : null; };
+    return { xp: ph(/xp.*trein/i), gold: ph(/gold|ouro|₽|saldo/i), goldRot: 'Ouro/h', terc: ph(/xp.*pok/i), tercRot: 'XP Poké/h' };
+  }
   if (r.kind === 'pokeafk' && !(d.rows && d.rows.length)) {
     const t = (rot) => { const x = (d.tiles || []).find((y) => y.l === rot) || {}; return numDe((x.v || '').replace(/\/h$/, '')); };
     return { xp: t('XP do treinador'), gold: t('₽ (saldo)'), goldRot: '₽/h', terc: t('Capturas'), tercRot: 'Capturas/h' };
@@ -209,6 +239,7 @@ function guardarAmostra(p, v) {
   const md = medidasDoJogo(v);
   if (!md || (md.xp == null && md.gold == null)) return;
   const h = histContas.get(p.id) || [];
+  if (h.length && Date.now() - h[h.length - 1].t < 8000) return;
   h.push({ t: Date.now(), xp: md.xp, gold: md.gold, terc: md.terc });
   if (h.length > HIST_MAX) h.splice(0, h.length - HIST_MAX);
   histContas.set(p.id, h);
@@ -292,9 +323,9 @@ function conferirEventos(p, v, st, stLabel) {
 
 const horaCurta = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-function eventosHtml(id) {
+function eventosHtml(id, max = 3) {
   const e = evtContas.get(id);
-  const l = e ? e.lista.slice(0, 3) : [];
+  const l = e ? e.lista.slice(0, max) : [];
   return `<div class="ini-evts">${l.length
     ? l.map((x) => `<div class="ini-evt"><i>${x.ico}</i><span>${esc(x.txt)}</span><small>${horaCurta(x.t)}</small></div>`).join('')
     : '<div class="ini-evt vazio">Nenhum evento ainda</div>'}</div>`;
@@ -312,15 +343,41 @@ function botoesHtml(p, v) {
     </div>`;
 }
 
-function acaoDoCartao(id, act) {
+function acaoDoCartao(id, act, doEco = false) {
   const v = views.get(id);
   if (!v) return;
   const p = v.p;
-  if (act === 'mostrar') { abrirContaDoInicio(id); return; }
+  if (act === 'mostrar') { if (doEco && typeof toggleResumo === 'function') toggleResumo(v); else abrirContaDoInicio(id); return; }
   if (act === 'recarregar') { reloadView(v); evento(id, '↻', 'Recarregada'); }
   if (act === 'pausar') setPanelCpu(v, p.cpu === 'frozen' ? 'normal' : 'frozen');
   if (act === 'eco') setPanelCpu(v, p.cpu === 'eco' ? 'normal' : 'eco');
   renderInicio();
+}
+
+// Cartão grande que cobre o jogo quando a conta está em Eco (mesmo padrão do Início).
+function ecoCartaoHtml(v) {
+  const p = v.p;
+  const g = gameById(p.gameId);
+  const [st, stLabel] = statusOf(v);
+  conferirEventos(p, v, st, stLabel);
+  const corpo = quadrosHtml(p, v) + numerosDoJogo(v);
+  return `
+    <div class="ini-conta eco-grande st-${st}" data-conta="${esc(p.id)}" style="--cor-jogo:${esc((g && g.color) || p.color || '')}">
+      <div class="ini-conta-top">
+        <span class="ini-ico" data-game="${esc(p.gameId)}"></span>
+        <div class="ini-conta-nome"><b>${esc(p.name)}</b><small>${esc(g ? g.name : '')} · modo Eco</small></div>
+        <span class="ini-st">${esc(stLabel)}</span>
+      </div>
+      ${corpo}
+      <div class="ini-acoes">
+        <button type="button" class="ini-acao" data-cact="pausar">${p.cpu === 'frozen' ? '▶ Retomar' : '⏸ Pausar'}</button>
+        <button type="button" class="ini-acao on" data-eco-ver>🎮 Ver jogo</button>
+        <button type="button" class="ini-acao ico" data-cact="recarregar" title="Recarregar">↻</button>
+      </div>
+      <div class="ini-sec-tit eco-evt-tit">Eventos recentes</div>
+      ${eventosHtml(p.id, 6)}
+      <small class="eco-pe">O jogo continua rodando; a tela quase não desenha. Atualiza a cada 5 s.</small>
+    </div>`;
 }
 
 function contaHtml(p) {

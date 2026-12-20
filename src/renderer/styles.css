@@ -1426,3 +1426,11 @@ body.tema-img:not(.wall) .main, body.tema-img:not(.wall) .grid { background: tra
 .ini-evt span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ini-evt small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .ini-evt.vazio { color: var(--muted); font-style: italic; }
+/* Cartão do modo Eco (cobre o jogo; mesmo padrão do Início) */
+.game-summary.eco-cartao { display: block; padding: 14px; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(6px); }
+.eco-cartao .eco-grande { cursor: default; max-width: 760px; margin: 0 auto; gap: 10px; }
+.eco-cartao .eco-grande:hover { transform: none; }
+.eco-cartao .ini-tile b { font-size: 20px; }
+.eco-cartao .ini-tile svg { height: 46px; }
+.eco-evt-tit { font-size: 12px; margin: 4px 0 0; color: var(--muted); }
+.eco-pe { color: var(--muted); font-size: 11px; text-align: center; }
