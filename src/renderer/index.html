@@ -334,21 +334,27 @@
     <form method="dialog" id="form-settings">
       <aside class="cfg-nav">
         <div class="cfg-nav-tit"><img class="logo" src="logo.svg" alt="" aria-hidden="true" draggable="false"><b>Configurações</b></div>
+        <label class="cfg-busca"><span aria-hidden="true">🔍</span><input type="search" id="cfg-busca" placeholder="Buscar opção…" autocomplete="off" spellcheck="false" aria-label="Buscar nas configurações" title="Buscar em todas as seções (Ctrl+F)"></label>
+        <div class="cfg-nav-grupo">Geral</div>
         <button type="button" class="cfg-tab on" data-sec="aparencia"><span>🎨</span>Aparência</button>
-        <button type="button" class="cfg-tab" data-sec="desempenho"><span>⚡</span>Desempenho</button>
         <button type="button" class="cfg-tab" data-sec="janela"><span>🪟</span>Janela e bandeja</button>
-        <button type="button" class="cfg-tab" data-sec="atualizacoes"><span>🔄</span>Atualizações</button>
-        <button type="button" class="cfg-tab" data-sec="dados"><span>💾</span>Seus dados</button>
-        <button type="button" class="cfg-tab" data-sec="extensoes"><span>🧩</span>Extensões</button>
+        <button type="button" class="cfg-tab" data-sec="desempenho"><span>⚡</span>Desempenho</button>
+        <div class="cfg-nav-grupo">Contas e conexões</div>
         <button type="button" class="cfg-tab" data-sec="celular"><span>📱</span>Celular</button>
+        <button type="button" class="cfg-tab" data-sec="extensoes"><span>🧩</span>Extensões</button>
         <button type="button" class="cfg-tab" data-sec="seguranca"><span>🔒</span>Segurança</button>
+        <button type="button" class="cfg-tab" data-sec="dados"><span>💾</span>Seus dados</button>
+        <div class="cfg-nav-grupo">App</div>
+        <button type="button" class="cfg-tab" data-sec="atualizacoes"><span>🔄</span>Atualizações</button>
+        <button type="button" class="cfg-tab" data-sec="sobre"><span>ℹ️</span>Sobre</button>
+        <div class="cfg-nav-grupo">Comunidade</div>
         <button type="button" class="cfg-tab" data-sec="indique"><span>🎁</span>Criar conta</button>
         <button type="button" class="cfg-tab" data-sec="apoiar"><span>💜</span>Apoiar</button>
-        <button type="button" class="cfg-tab" data-sec="sobre"><span>ℹ️</span>Sobre</button>
       </aside>
 
       <div class="cfg-main">
-        <section class="cfg-sec on" data-sec="aparencia">
+        <p class="cfg-nada" id="cfg-nada" hidden>Nenhuma opção encontrada. Tente outra palavra.</p>
+        <section class="cfg-sec on" data-sec="aparencia" data-busca="tema cor cores visual fundo imagem wallpaper">
           <header><h2>Aparência</h2><p>Tema das cores e papel de parede do app.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">Tema</div>
@@ -386,7 +392,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="desempenho">
+        <section class="cfg-sec" data-sec="desempenho" data-busca="cpu ram memória pc fraco lento rápido gpu economia bateria velocidade">
           <header><h2>Desempenho</h2><p>Gaste menos CPU e memória com várias contas abertas.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">Modo LITE (PC fraco)</div>
@@ -409,7 +415,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="janela">
+        <section class="cfg-sec" data-sec="janela" data-busca="fechar minimizar iniciar windows inicialização bandeja relógio tray">
           <header><h2>Janela e bandeja</h2><p>Como o Grindeck abre e fecha.</p></header>
           <div class="cfg-grupo">
             <label class="check"><input type="checkbox" name="closeToTray"> <span><b>Fechar esconde na bandeja</b> <span class="muted">Fechar a janela esconde o app perto do relógio; os jogos continuam.</span></span></label>
@@ -418,7 +424,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="atualizacoes">
+        <section class="cfg-sec" data-sec="atualizacoes" data-busca="versão update atualizar baixar">
           <header><h2>Atualizações</h2><p>O Grindeck se atualiza sozinho.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-linha"><span id="update-info">Versão —</span> <button type="button" class="btn" id="btn-update-check">Procurar atualização</button></div>
@@ -426,7 +432,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="dados">
+        <section class="cfg-sec" data-sec="dados" data-busca="backup exportar importar pasta logins outro pc copiar">
           <header><h2>Seus dados</h2><p>Contas e logins guardados neste PC.</p></header>
           <div class="cfg-grupo">
             <p class="data-hint" id="data-hint"></p>
@@ -440,7 +446,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="extensoes">
+        <section class="cfg-sec" data-sec="extensoes" data-busca="chrome addon plugin loja web store">
           <header><h2>Extensões do Chrome</h2><p>Valem para todas as contas.</p></header>
           <div class="cfg-grupo">
             <p class="data-hint">Funcionam as que mexem na página do jogo (ex.: "/hunt for PokeIdle"); janelinhas de botão da barra não aparecem. Depois de instalar, recarregue os jogos.</p>
@@ -453,7 +459,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="indique">
+        <section class="cfg-sec" data-sec="indique" data-busca="indicação link referral convite">
           <header><h2>Ainda não tem conta?</h2><p>Crie pelo link do criador do Grindeck e ajude o projeto.</p></header>
           <div class="cfg-grupo">
             <p class="cfg-texto">Se você ainda não joga algum destes jogos, crie a sua conta pelo <b>link de indicação</b> do criador do Grindeck. Não custa nada para você e ajuda a manter o app grátis. 💜<br><span class="muted">Já tem conta? Não precisa fazer nada: é só entrar normalmente.</span></p>
@@ -465,7 +471,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="apoiar">
+        <section class="cfg-sec" data-sec="apoiar" data-busca="doação doar pix ajudar dinheiro qr">
           <header><h2>Apoiar o Grindeck</h2><p>Totalmente opcional: o app é e continua grátis.</p></header>
           <div class="cfg-grupo">
             <div class="doar">
@@ -475,7 +481,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="celular" id="cel-sec">
+        <section class="cfg-sec" data-sec="celular" data-busca="android telefone qr pin parear wi-fi rede app" id="cel-sec">
           <header><h2>Celular</h2><p>Veja e controle as suas contas pelo app Grindeck Celular, na mesma rede Wi-Fi.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot" id="cel-pin-tit">PIN</div>
@@ -508,7 +514,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="seguranca">
+        <section class="cfg-sec" data-sec="seguranca" data-busca="bloqueado site permitir trava navegação">
           <header><h2>Segurança</h2><p>Cada conta só abre o site do jogo dela e as páginas de login (Google, Discord, Twitch, Kick e outras).</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">Sites liberados por você</div>
@@ -517,7 +523,7 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="sobre">
+        <section class="cfg-sec" data-sec="sobre" data-busca="licença créditos aviso regras ban código aberto github">
           <header><h2>Sobre o Grindeck</h2><p>Projeto independente da comunidade, grátis e de código aberto. Até a versão 0.6.4 se chamava MultiIdle.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">100% grátis</div>
@@ -585,6 +591,7 @@
   <script src="layouts.js"></script>
   <script src="hud.js"></script>
   <script src="consumo.js"></script>
+  <script src="cfgbusca.js"></script>
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
   <script src="celular.js"></script>

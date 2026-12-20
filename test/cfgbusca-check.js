@@ -1,0 +1,55 @@
+'use strict';
+// Configurações: grupos no menu e busca em todas as seções.
+const fs = require('fs');
+const path = require('path');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const res = [];
+const check = (n, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? `  (${d})` : ''}`); };
+module.exports = async function ({ win, quit }) {
+  const ui = (js) => win.webContents.executeJavaScript(js, true);
+  const shot = async (n) => fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, n), (await win.capturePage()).toPNG());
+  const busca = (t) => ui(`(() => { const i = document.getElementById('cfg-busca'); i.value = ${JSON.stringify(t)}; i.dispatchEvent(new Event('input')); return true; })()`);
+  const visiveis = () => ui(`[...document.querySelectorAll('#dlg-settings .cfg-sec')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.dataset.sec).join(',')`);
+  try {
+    await sleep(4000);
+    await ui(`openSettings(); true`);
+    await sleep(600);
+    check('Menu com 4 grupos', await ui(`document.querySelectorAll('#dlg-settings .cfg-nav-grupo').length`) === 4);
+    check('Todas as 11 seções no menu', await ui(`document.querySelectorAll('#dlg-settings .cfg-tab').length`) === 11);
+    await shot('config-menu.png');
+    await busca('memoria');
+    await sleep(300);
+    let v = await visiveis();
+    check('"memoria" (sem acento) acha Desempenho', v === 'desempenho', v);
+    check('Palavra marcada em amarelo', await ui(`document.querySelectorAll('mark.cfg-achou').length`) > 0);
+    await busca('bandeja');
+    await sleep(300);
+    v = await visiveis();
+    check('"bandeja" acha Janela e bandeja', v.split(',').includes('janela'), v);
+    await busca('pix');
+    await sleep(300);
+    v = await visiveis();
+    check('"pix" acha Apoiar e Sobre', v.includes('apoiar') && v.includes('sobre'), v);
+    await busca('hardware');
+    await sleep(300);
+    v = await visiveis();
+    const gruposEco = await ui(`[...document.querySelectorAll('#dlg-settings .cfg-sec[data-sec="desempenho"] .cfg-grupo')].map((g) => g.hidden ? 0 : 1).join('')`);
+    check('"gpu" mostra só o grupo certo de Desempenho', v.includes('desempenho') && gruposEco.includes('0') && gruposEco.includes('1'), `${v} / ${gruposEco}`);
+    await shot('config-busca.png');
+    await busca('xyzqualquer');
+    await sleep(300);
+    check('Sem resultado mostra o aviso', await ui(`!document.getElementById('cfg-nada').hidden`) && await visiveis() === '');
+    await busca('tema');
+    await sleep(200);
+    await ui(`document.getElementById('cfg-busca').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
+    await sleep(300);
+    check('Esc limpa e volta para a aba', await visiveis() === 'aparencia' && await ui(`document.getElementById('cfg-busca').value === '' && document.querySelectorAll('mark.cfg-achou').length === 0 && document.getElementById('dlg-settings').open`));
+    await busca('gpu');
+    await sleep(200);
+    await ui(`document.querySelector('#dlg-settings .cfg-tab[data-sec="celular"]').click(); true`);
+    await sleep(300);
+    check('Clicar numa aba durante a busca limpa e abre a aba', await visiveis() === 'celular' && await ui(`document.getElementById('cfg-busca').value === ''`));
+    check('Textos voltam inteiros depois da busca', await ui(`!document.querySelector('#dlg-settings mark') && document.querySelector('#dlg-settings .cfg-sec[data-sec="desempenho"] .cfg-grupo').textContent.includes('Ligar o Modo LITE')`));
+    await ui(`document.getElementById('dlg-settings').close(); true`);
+  } catch (e) { check('Erro', false, e.stack); } finally { console.log(`RESULTADO: ${res.filter(Boolean).length}/${res.length} passaram`); quit(); }
+};

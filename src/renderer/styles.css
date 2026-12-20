@@ -1470,3 +1470,28 @@ body[data-lay-tipo="painel-jogo"] .lay-lado .ini-tile svg { height: 28px; }
 body[data-lay-tipo="destaque"] .panel:not(.em-destaque) .panel-head { cursor: pointer; }
 body[data-lay-tipo="destaque"] .panel.em-destaque { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
 body[data-lay-tipo="painel-jogo"] .lay-lado .ini-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Configurações: busca e grupos do menu */
+.cfg-busca { display: flex; align-items: center; gap: 6px; margin: 0 2px 8px; padding: 0 8px; height: 34px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0, 0, 0, .22); }
+.cfg-busca:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124, 91, 242, .25); }
+.cfg-busca span { font-size: 12px; opacity: .7; }
+.cfg-busca input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; outline: none; padding: 0; }
+.cfg-busca input::-webkit-search-cancel-button { filter: invert(1); opacity: .5; cursor: pointer; }
+.cfg-busca kbd { font: 10px/1 inherit; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+.cfg-busca:focus-within kbd { display: none; }
+.cfg-nav-grupo { margin: 10px 12px 2px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); opacity: .75; }
+.cfg-nav { overflow-y: auto; gap: 2px; }
+#dlg-settings .cfg-nav .cfg-tab { padding: 8px 12px; }
+.cfg-nav:focus, .cfg-nav:focus-visible { outline: none; }
+dialog.cfg.buscando .actions { margin-top: auto; }
+.cfg-nada { margin: 40px 26px; text-align: center; color: var(--muted); }
+/* Buscando: todas as seções com resultado aparecem em sequência, numa rolagem só. */
+dialog.cfg.buscando .cfg-main { overflow-y: auto; }
+dialog.cfg.buscando .cfg-sec { display: none; flex: none; overflow: visible; padding-bottom: 0; animation: none; }
+dialog.cfg.buscando .cfg-sec.achou { display: block; }
+dialog.cfg.buscando .cfg-sec.achou + .cfg-sec.achou { border-top: 1px solid var(--line); }
+dialog.cfg.buscando .cfg-sec header { margin-bottom: 10px; }
+dialog.cfg.buscando .cfg-sec header h2 { font-size: 15px; }
+dialog.cfg.buscando .actions { position: sticky; bottom: 0; background: var(--surface); }
+mark.cfg-achou { background: rgba(250, 204, 21, .35); color: inherit; border-radius: 3px; padding: 0 1px; }
+@media (max-width: 720px) { .cfg-busca, .cfg-nav-grupo { display: none; } }
