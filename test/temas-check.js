@@ -62,6 +62,7 @@ module.exports = async function ({ win, quit }) {
     check("Cartão do Eco com curvas e botões", await ui(`(() => { const b = views.get("a1").el.querySelector(".eco-cartao"); return !!b && b.querySelectorAll(".ini-tile svg").length === 3 && !!b.querySelector("[data-eco-ver]"); })()`));
     check("Cartão do Eco ocupa o painel inteiro", await ui(`(() => { const b = views.get("a1").el.querySelector(".eco-cartao"); const c = b.querySelector(".eco-grande"); return c.offsetWidth >= b.clientWidth - 40 && c.offsetHeight >= b.clientHeight - 40 && b.scrollWidth <= b.clientWidth + 1; })()`));
     await shot("eco-cartao.png");
+    check("Com duas contas, curvas ocupam metade da altura", await ui(`(() => { const b = views.get("a1").el.querySelector(".eco-cartao"); return b.querySelector(".ini-tiles").offsetHeight >= b.clientHeight * 0.45; })()`));
     // Saiu do Eco: o cartão tem que sumir de verdade
     await ui(`(() => { const v = views.get("a1"); v.p.cpu = "eco"; v.ready = true; return true; })()`);
     await ui(`(async () => { const v = views.get("a1"); v.p.cpu = "normal"; await renderMoon(v); return true; })()`);

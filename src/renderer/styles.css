@@ -1445,3 +1445,14 @@ body.tema-img:not(.wall) .main, body.tema-img:not(.wall) .grid { background: tra
 .eco-cartao .ini-tile b { font-size: 24px; }
 .eco-cartao .eco-grande, .eco-cartao .eco-grande * { box-sizing: border-box; }
 .game-summary.eco-cartao { overflow-x: hidden; }
+/* Curvas grandes em qualquer tamanho de painel (duas ou mais contas na tela):
+   os quadros ficam com metade da altura do painel e os eventos encolhem. */
+.game-summary.eco-cartao { container-type: size; }
+.eco-cartao .ini-tiles { min-height: max(150px, 50cqh); }
+@container (max-height: 760px) {
+  .eco-cartao .ini-evt:nth-child(n+4), .eco-cartao .eco-pe { display: none; }
+}
+@container (max-height: 560px) {
+  .eco-cartao .ini-tiles { min-height: max(130px, 45cqh); }
+  .eco-cartao .ini-evts, .eco-cartao .eco-evt-tit, .eco-cartao .ini-sub { display: none; }
+}
