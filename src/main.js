@@ -704,6 +704,50 @@ function registerIpc() {
     return { ok: true };
   });
 
+  // Imagem de cada tema por elemento: dados/temas/<tema>.<ext> (vai junto ao exportar).
+  const TEMAS_IMG = ['fogo', 'agua', 'planta', 'eletrico', 'gelo', 'aco'];
+  const temaDir = () => path.join(app.getPath('userData'), 'temas');
+  const temaFile = (t) => {
+    if (!TEMAS_IMG.includes(t)) return null;
+    try {
+      const re = new RegExp(`^${t}\\.(png|jpe?g|jfif|webp|gif|bmp|avif)$`, 'i');
+      const f = fs.readdirSync(temaDir()).find((n) => re.test(n));
+      return f ? path.join(temaDir(), f) : null;
+    } catch { return null; }
+  };
+  const temaData = (t) => {
+    const f = temaFile(t);
+    if (!f) return null;
+    try {
+      const buf = fs.readFileSync(f);
+      if (buf.length > WALL_MAX) return null;
+      return `data:${WALL_TYPES[path.extname(f).slice(1).toLowerCase()]};base64,${buf.toString('base64')}`;
+    } catch { return null; }
+  };
+  ipcMain.handle('app:tema-img-get', (e, t) => (fromMainWindow(e) ? temaData(String(t)) : null));
+  ipcMain.handle('app:tema-img-pick', async (e, t) => {
+    if (!fromMainWindow(e) || !TEMAS_IMG.includes(String(t))) return null;
+    const pick = await dialog.showOpenDialog(win, { title: 'Escolha a imagem deste tema', buttonLabel: 'Usar esta imagem', properties: ['openFile'], filters: [{ name: 'Imagens', extensions: Object.keys(WALL_TYPES) }] });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
+    const src = pick.filePaths[0];
+    const ext = path.extname(src).slice(1).toLowerCase();
+    if (!WALL_TYPES[ext]) return { ok: false, why: 'escolha uma imagem PNG, JPG, WEBP, GIF, BMP ou AVIF' };
+    try {
+      if (fs.statSync(src).size > WALL_MAX) return { ok: false, why: 'a imagem passa de 20 MB' };
+      fs.mkdirSync(temaDir(), { recursive: true });
+      const old = temaFile(String(t));
+      if (old) fs.rmSync(old, { force: true });
+      fs.copyFileSync(src, path.join(temaDir(), `${t}.${ext}`));
+      return { ok: true, data: temaData(String(t)) };
+    } catch (err) { return { ok: false, why: err.message }; }
+  });
+  ipcMain.handle('app:tema-img-remove', (e, t) => {
+    if (!fromMainWindow(e)) return null;
+    const f = temaFile(String(t));
+    if (f) fs.rmSync(f, { force: true });
+    return { ok: true };
+  });
+
   ipcMain.handle('app:data-import', async (e) => {
     if (!fromMainWindow(e)) return null;
     const pick = await dialog.showOpenDialog(win, { title: 'Escolha a pasta dados para importar', buttonLabel: 'Importar esta pasta', properties: ['openDirectory'] });

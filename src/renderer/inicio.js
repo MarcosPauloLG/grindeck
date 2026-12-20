@@ -163,18 +163,104 @@ function numerosDoJogo(v) {
   return '';
 }
 
+// ---------------------------------------------------------------------------
+// Minicurvas: guarda uma amostra de cada conta a cada leitura (10 s), até 30 min.
+// ---------------------------------------------------------------------------
+
+const HIST_MAX = 180;
+const histContas = new Map(); // id da conta -> [{ t, xp, gold, terc }]
+
+// "1,64M", "141.8k", "+12,9 mil", "3.410" -> número (null se não der).
+function numDe(x) {
+  if (typeof x === 'number') return Number.isFinite(x) ? x : null;
+  if (typeof x !== 'string') return null;
+  const m = x.replace(/\s/g, '').replace(/^[^\d+-]+/, '').match(/^[+]?(-?[\d.,]+)(k|mil|m|mi|mm|b|bi)?/i);
+  if (!m) return null;
+  let n = m[1];
+  if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(n)) n = n.replace(/\./g, '');
+  else n = n.replace(/,/g, '');
+  const v = parseFloat(n);
+  if (!Number.isFinite(v)) return null;
+  const mult = { k: 1e3, mil: 1e3, m: 1e6, mi: 1e6, mm: 1e6, b: 1e9, bi: 1e9 }[(m[2] || '').toLowerCase()] || 1;
+  return v * mult;
+}
+
+// As três medidas de cada jogo: XP/h, lucro/h e uma terceira.
+function medidasDoJogo(v) {
+  const r = v && v.resumo;
+  if (!r || !r.d || !r.d.ok) return null;
+  const d = r.d;
+  if (r.kind === 'pokemoon') {
+    return { xp: numDe(d.xpHour), gold: numDe(d.goldHour), goldRot: 'Saldo/h', terc: d.secs > 60 ? numDe(d.kills) * 3600 / d.secs : null, tercRot: 'Abates/h' };
+  }
+  if (r.kind === 'pokeidle') {
+    return { xp: porH(d.xpT, d.ms), gold: porH(d.gold, d.ms), goldRot: 'Ouro/h', terc: d.abates > 0 ? (d.capturas / d.abates) * 100 : null, tercRot: 'Capturas por abate', pct: true };
+  }
+  if (r.kind === 'pokeafk' && !(d.rows && d.rows.length)) {
+    const t = (rot) => { const x = (d.tiles || []).find((y) => y.l === rot) || {}; return numDe((x.v || '').replace(/\/h$/, '')); };
+    return { xp: t('XP do treinador'), gold: t('₽ (saldo)'), goldRot: '₽/h', terc: t('Capturas'), tercRot: 'Capturas/h' };
+  }
+  if (r.kind === 'tibidle') return { xp: numDe(d.xpH), gold: numDe(d.lucroH), goldRot: 'Lucro/h', terc: null, tercRot: '' };
+  return null;
+}
+
+function guardarAmostra(p, v) {
+  const md = medidasDoJogo(v);
+  if (!md || (md.xp == null && md.gold == null)) return;
+  const h = histContas.get(p.id) || [];
+  h.push({ t: Date.now(), xp: md.xp, gold: md.gold, terc: md.terc });
+  if (h.length > HIST_MAX) h.splice(0, h.length - HIST_MAX);
+  histContas.set(p.id, h);
+}
+
+// Curva suave em SVG (100 x 34, estica na largura do quadro).
+function curva(vals) {
+  const pts = vals.filter((x) => Number.isFinite(x));
+  if (pts.length < 2) return '<svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="M0,30 L100,30" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="2 3" fill="none" vector-effect="non-scaling-stroke"/></svg>';
+  const mn = Math.min(...pts); const mx = Math.max(...pts); const sp = (mx - mn) || Math.abs(mx) * 0.01 || 1;
+  const xy = pts.map((y, i) => [(i / (pts.length - 1)) * 100, 31 - ((y - mn) / sp) * 26]);
+  let d = `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
+  for (let i = 1; i < xy.length; i++) {
+    const [x0, y0] = xy[i - 1]; const [x1, y1] = xy[i]; const mxp = ((x0 + x1) / 2).toFixed(1);
+    d += ` C${mxp},${y0.toFixed(1)} ${mxp},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  return `<svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="${d} L100,34 L0,34Z" fill="var(--c)" fill-opacity=".18"/><path d="${d}" fill="none" stroke="var(--c)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function quadrosHtml(p, v) {
+  const md = medidasDoJogo(v);
+  if (!md) return '';
+  const h = histContas.get(p.id) || [];
+  // Variação: média dos últimos 2 min contra os 6 min anteriores.
+  const varia = (k) => {
+    const agora = Date.now();
+    const rec = h.filter((x) => agora - x.t <= 120000 && Number.isFinite(x[k])).map((x) => x[k]);
+    const ant = h.filter((x) => agora - x.t > 120000 && agora - x.t <= 480000 && Number.isFinite(x[k])).map((x) => x[k]);
+    if (!rec.length || !ant.length) return '';
+    const a = rec.reduce((s, x) => s + x, 0) / rec.length; const b = ant.reduce((s, x) => s + x, 0) / ant.length;
+    if (!b) return '';
+    const pc = Math.round(((a - b) / Math.abs(b)) * 100);
+    return pc ? `<em class="${pc > 0 ? 'sobe' : 'desce'}">${pc > 0 ? '+' : ''}${pc}%</em>` : '';
+  };
+  const val = (x, pct) => (x == null ? '—' : pct ? `${x.toFixed(1).replace('.', ',')}%` : short(x));
+  const q = (cls, rot, k, pct) => `<div class="ini-tile ${cls}"><small>${rot}</small><b>${val(md[k], pct)}${varia(k)}</b>${curva(h.map((x) => x[k]))}</div>`;
+  return `<div class="ini-tiles">${q('xp', 'XP/h', 'xp')}${q('gold', md.goldRot, 'gold')}${md.tercRot ? q('cap', md.tercRot, 'terc', md.pct) : '<div></div>'}</div>`;
+}
+
 function contaHtml(p) {
   const v = views.get(p.id);
   const g = gameById(p.gameId);
   const [st, stLabel] = v ? statusOf(v) : ['frozen', 'Fechada'];
   const m = v && v.wcId != null && ultimaMetrica ? ultimaMetrica.byWc[v.wcId] : null;
   return `
-    <button type="button" class="ini-conta st-${st}" data-conta="${esc(p.id)}" title="Abrir ${esc(p.name)}">
+    <button type="button" class="ini-conta st-${st}" data-conta="${esc(p.id)}" title="Abrir ${esc(p.name)}" style="--cor-jogo:${esc((g && g.color) || p.color || '')}">
       <div class="ini-conta-top">
         <span class="ini-ico" data-game="${esc(p.gameId)}"></span>
         <div class="ini-conta-nome"><b>${esc(p.name)}</b><small>${esc(g ? g.name : '')}</small></div>
         <span class="ini-st">${esc(stLabel)}</span>
       </div>
+      ${quadrosHtml(p, v || {})}
       ${numerosDoJogo(v || {})}
       <div class="ini-conta-pe">${m ? `CPU ${m.cpu.toFixed(1)}% · ${memTxt(m.memMB)}` : 'sem uso medido'}</div>
     </button>`;
@@ -313,6 +399,7 @@ async function lerJogos() {
   if (inicioLendo || !inicioAtivo() || typeof lerResumoJogo !== 'function') return;
   inicioLendo = true;
   try { await Promise.all([...views.values()].map((v) => lerResumoJogo(v).catch(() => null))); } finally { inicioLendo = false; }
+  for (const p of cfg.panels) { const v = views.get(p.id); if (v) guardarAmostra(p, v); }
   renderInicio();
 }
 

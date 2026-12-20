@@ -1432,12 +1432,38 @@ $('#btn-update-check').addEventListener('click', async () => {
 });
 
 // Tema: muda na hora e fica salvo.
-const TEMAS = ['grindeck', 'lua', 'pokedex', 'floresta'];
+const TEMAS_ELEM = ['fogo', 'agua', 'planta', 'eletrico', 'gelo', 'aco'];
+const TEMAS = ['grindeck', 'lua', 'pokedex', 'floresta', ...TEMAS_ELEM];
+let temaPedido = 0;
 function aplicarTema(t) {
   const tema = TEMAS.includes(t) ? t : 'grindeck';
   for (const x of TEMAS) document.body.classList.toggle(`tema-${x}`, x === tema);
   for (const i of document.querySelectorAll('#tema-opcoes input')) i.checked = i.value === tema;
+  const elem = TEMAS_ELEM.includes(tema);
+  document.body.classList.toggle('tema-elem', elem);
+  $('#tema-img-row').hidden = !elem;
+  // Imagem do tema (dados/temas/<tema>.*): só os temas por elemento têm.
+  const pedido = ++temaPedido;
+  mostrarImgTema(null);
+  if (elem) api.temaImgGet(tema).then((d) => { if (pedido === temaPedido) mostrarImgTema(d); }).catch(() => {});
 }
+function mostrarImgTema(d) {
+  document.body.classList.toggle('tema-img', !!d);
+  if (d) document.body.style.setProperty('--tema-img', `url("${d}")`); else document.body.style.removeProperty('--tema-img');
+  $('#btn-tema-img-remove').hidden = !d;
+  $('#tema-img-msg').textContent = d ? 'A imagem aparece atrás das contas, escurecida na cor do tema.' : 'Sem imagem: usa o fundo do tema.';
+}
+$('#btn-tema-img').addEventListener('click', async () => {
+  const tema = cfg.settings && cfg.settings.tema;
+  const r = await api.temaImgPick(tema);
+  if (!r || r.canceled) return;
+  if (!r.ok || !r.data) { toast(`Não deu para usar a imagem: ${(r && r.why) || 'arquivo inválido'}.`); return; }
+  mostrarImgTema(r.data);
+});
+$('#btn-tema-img-remove').addEventListener('click', async () => {
+  await api.temaImgRemove(cfg.settings && cfg.settings.tema);
+  mostrarImgTema(null);
+});
 // Papel de parede escolhido pela pessoa (fica por cima do fundo do tema).
 let wallUrl = null;
 function aplicarFundo() {

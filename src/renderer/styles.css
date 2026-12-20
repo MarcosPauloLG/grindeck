@@ -1358,3 +1358,58 @@ body.tema-grindeck .ini-hero:not(.alerta) { background: radial-gradient(circle a
 .hm-passo small, .hm-passo span { color: var(--muted); }
 .hm-passo b { font-size: 13px; }
 .hm-passo.fecha { border-color: #10b981; }
+
+/* ---------- Temas por elemento (0.8.0) ----------
+   Cores do elemento, barras e cartões transparentes e imagem de fundo do tema
+   (dados/temas/<tema>.jpg, escolhida em Configurações > Aparência). */
+body.tema-fogo { --bg: #1a0f0c; --surface: rgba(42,23,18, .62); --surface-2: rgba(52,28,21, .55); --line: rgba(90,46,32, .75); --accent: #ff8a1f; --accent-2: #ffb05c; --muted: #c79a88; --acc-txt: #1a0a00; --m-xp: #fb923c; --m-gold: #facc15; --m-cap: #f87171;
+  background: radial-gradient(ellipse at 80% 0%, #f0661a66, transparent 60%), linear-gradient(180deg, #5a150d, #1a0f0c); }
+.tema-op.fogo i { background: linear-gradient(135deg, #f0661a, #5a150d 60%, #ff8a1f); }
+body.tema-agua { --bg: #08172a; --surface: rgba(14,37,66, .62); --surface-2: rgba(18,48,86, .55); --line: rgba(31,74,122, .75); --accent: #38bdf8; --accent-2: #7dd3fc; --muted: #8fb3d6; --acc-txt: #03192b; --m-xp: #22d3ee; --m-gold: #fde68a; --m-cap: #60a5fa;
+  background: radial-gradient(ellipse at 80% 0%, #2b7fb866, transparent 60%), linear-gradient(180deg, #0b3a6b, #08172a); }
+.tema-op.agua i { background: linear-gradient(135deg, #2b7fb8, #0b3a6b 60%, #38bdf8); }
+body.tema-planta { --bg: #0d1a14; --surface: rgba(18,38,29, .62); --surface-2: rgba(24,50,38, .55); --line: rgba(42,74,56, .75); --accent: #4ade80; --accent-2: #86efac; --muted: #93b3a0; --acc-txt: #052e16; --m-xp: #2dd4bf; --m-gold: #facc15; --m-cap: #86efac;
+  background: radial-gradient(ellipse at 80% 0%, #2f6e4c66, transparent 60%), linear-gradient(180deg, #1d5a4a, #0d1a14); }
+.tema-op.planta i { background: linear-gradient(135deg, #2f6e4c, #1d5a4a 60%, #4ade80); }
+body.tema-eletrico { --bg: #16140a; --surface: rgba(36,32,14, .62); --surface-2: rgba(46,41,17, .55); --line: rgba(90,79,28, .75); --accent: #facc15; --accent-2: #fde047; --muted: #c9bd85; --acc-txt: #1a1500; --m-xp: #fde047; --m-gold: #fb923c; --m-cap: #a3e635;
+  background: radial-gradient(ellipse at 80% 0%, #5b548666, transparent 60%), linear-gradient(180deg, #1e1b3a, #16140a); }
+.tema-op.eletrico i { background: linear-gradient(135deg, #5b5486, #1e1b3a 60%, #facc15); }
+body.tema-gelo { --bg: #0e1a24; --surface: rgba(22,42,56, .62); --surface-2: rgba(28,52,70, .55); --line: rgba(54,88,110, .75); --accent: #7dd3fc; --accent-2: #bae6fd; --muted: #a3c4d6; --acc-txt: #062130; --m-xp: #a5f3fc; --m-gold: #fde68a; --m-cap: #c4b5fd;
+  background: radial-gradient(ellipse at 80% 0%, #5f90b466, transparent 60%), linear-gradient(180deg, #1d3c58, #0e1a24); }
+.tema-op.gelo i { background: linear-gradient(135deg, #5f90b4, #1d3c58 60%, #7dd3fc); }
+body.tema-aco { --bg: #121417; --surface: rgba(28,32,38, .62); --surface-2: rgba(35,40,48, .55); --line: rgba(61,69,82, .75); --accent: #94a3b8; --accent-2: #cbd5e1; --muted: #9aa3b0; --acc-txt: #0f1419; --m-xp: #5eead4; --m-gold: #fcd34d; --m-cap: #93c5fd;
+  background: radial-gradient(ellipse at 80% 0%, #4a556366, transparent 60%), linear-gradient(180deg, #1b2027, #121417); }
+.tema-op.aco i { background: linear-gradient(135deg, #4a5563, #1b2027 60%, #94a3b8); }
+body.tema-elem::before { display: none; }
+body.tema-elem .sidebar, body.tema-elem .toolbar { background: color-mix(in srgb, var(--bg) 52%, transparent); backdrop-filter: blur(10px); }
+body.tema-elem .panel { border-color: color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+body.tema-elem .panel-head { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--bg) 85%, transparent)); }
+body.tema-elem .game-row.active { background: var(--accent); color: var(--acc-txt); }
+body.tema-elem .game-row.active .badge { background: rgba(0, 0, 0, .25); color: inherit; }
+body.tema-elem .btn.primary { background: var(--accent); border-color: var(--accent-2); color: var(--acc-txt); }
+body.tema-elem dialog { background: var(--bg); }
+body.tema-elem .ini-hero { background: radial-gradient(circle at 92% -20%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 55%), linear-gradient(135deg, var(--surface-2), var(--surface)); backdrop-filter: blur(8px); }
+body.tema-elem .ini-conta, body.tema-elem .ini-card { backdrop-filter: blur(8px); }
+/* Imagem do tema: escurecida na cor do tema para os números continuarem legíveis.
+   O papel de parede próprio (body.wall) continua valendo por cima dela. */
+body.tema-img:not(.wall) .wall-bg { display: block; opacity: 1;
+  background: linear-gradient(color-mix(in srgb, var(--bg) 50%, transparent), color-mix(in srgb, var(--bg) 50%, transparent)), var(--tema-img) center / cover no-repeat; }
+body.tema-img:not(.wall) .sidebar, body.tema-img:not(.wall) .main { position: relative; z-index: 1; }
+body.tema-img:not(.wall) .main, body.tema-img:not(.wall) .grid { background: transparent; }
+
+/* Início: quadros com minicurva (XP/h, Lucro/h e a terceira medida do jogo) */
+.ini-contas { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.ini-conta { position: relative; overflow: hidden; }
+.ini-conta::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--cor-jogo, var(--accent)); }
+.ini-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ini-tile { border-radius: 10px; padding: 7px 9px 0; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, transparent), transparent); min-width: 0; }
+.ini-tile small { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-tile b { display: block; font-size: 16px; color: var(--c); font-variant-numeric: tabular-nums; margin: 1px 0 2px; white-space: nowrap; }
+.ini-tile b em { font-style: normal; font-size: 10.5px; margin-left: 5px; }
+.ini-tile b em.sobe { color: #34d399; } .ini-tile b em.desce { color: #f87171; }
+.ini-tile svg { display: block; width: 100%; height: 34px; }
+.ini-tile.xp { --c: var(--m-xp, #2dd4bf); } .ini-tile.gold { --c: var(--m-gold, #facc15); } .ini-tile.cap { --c: var(--m-cap, #38bdf8); }
+.ini-nums { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tema-img-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tema-img-row[hidden] { display: none; }
