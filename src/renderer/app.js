@@ -1414,7 +1414,8 @@ function mostrarAtualizacao(s) {
   if (s.state === 'ready') { b.textContent = `⬆ Atualizar para ${s.version}`; b.title = 'Fecha, instala a nova versão e abre de novo (contas e logins continuam)'; }
   const txt = {
     idle: '', checking: 'procurando…', latest: 'você está na última versão', downloading: `baixando a ${s.version} (${s.percent || 0}%)`,
-    ready: `a ${s.version} está pronta para instalar`, error: `não deu para procurar agora (${s.error || 'sem internet?'})`,
+    ready: `a ${s.version} está pronta para instalar`, conferindo: `conferindo a assinatura da ${s.version}…`,
+    recusada: `a ${s.version} não foi instalada: veio sem a assinatura do Grindeck`, error: `não deu para procurar agora (${s.error || 'sem internet?'})`,
   }[s.state] || '';
   $('#update-info').textContent = `Versão ${s.current || '—'}${s.enabled === false ? ' (atualização automática só na versão instalada)' : txt ? ` · ${txt}` : ''}`;
   if (s.state === 'ready' && updAvisado !== s.version) { updAvisado = s.version; aviso('app', `Atualização ${s.version} baixada e pronta para instalar.`); toast(`Nova versão ${s.version} pronta. Clique em "Atualizar" lá em cima quando quiser.`); }
@@ -1427,7 +1428,7 @@ $('#btn-update').addEventListener('click', async () => {
 });
 $('#btn-update-check').addEventListener('click', async () => {
   const s = await api.updateCheck();
-  mostrarAtualizacao(s && { ...s, state: s.enabled === false ? s.state : (s.state === 'ready' || s.state === 'downloading' ? s.state : 'checking') });
+  mostrarAtualizacao(s && { ...s, state: s.enabled === false ? s.state : (['ready', 'downloading', 'conferindo'].includes(s.state) ? s.state : 'checking') });
 });
 
 // Tema: muda na hora e fica salvo.

@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
-    "portatil": "node scripts/portatil.js"
+    "portatil": "node scripts/portatil.js",
+    "assinar": "node scripts/assinar-release.js --enviar"
   },
   "build": {
     "appId": "com.multiidle.app",
