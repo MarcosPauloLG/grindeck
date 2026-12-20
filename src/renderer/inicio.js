@@ -248,13 +248,89 @@ function quadrosHtml(p, v) {
   return `<div class="ini-tiles">${q('xp', 'XP/h', 'xp')}${q('gold', md.goldRot, 'gold')}${md.tercRot ? q('cap', md.tercRot, 'terc', md.pct) : '<div></div>'}</div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Eventos recentes de cada conta (só nesta sessão do app, até 20 por conta)
+// ---------------------------------------------------------------------------
+
+const EVT_MAX = 20;
+const evtContas = new Map(); // id -> { lista: [{ t, ico, txt }], st, shinies, caps }
+
+function evento(id, ico, txt) {
+  const e = evtContas.get(id) || { lista: [] };
+  e.lista.unshift({ t: Date.now(), ico, txt });
+  if (e.lista.length > EVT_MAX) e.lista.length = EVT_MAX;
+  evtContas.set(id, e);
+}
+
+// Compara com a última vez: estado, shinies e capturas.
+function conferirEventos(p, v, st, stLabel) {
+  const e = evtContas.get(p.id) || { lista: [] };
+  evtContas.set(p.id, e);
+  if (e.st && e.st !== st) {
+    const ico = { crash: '⚠️', frozen: '⏸', eco: '🌿' }[st] || '▶️';
+    evento(p.id, ico, st === 'crash' ? 'A conta travou' : `Agora: ${stLabel}`);
+  }
+  e.st = st;
+  const r = v && v.resumo;
+  if (!r || !r.d || !r.d.ok) return;
+  const d = r.d;
+  const sh = d.shinies != null ? Number(d.shinies) : null;
+  if (sh != null && Number.isFinite(sh)) {
+    if (e.shinies != null && sh > e.shinies) evento(p.id, '✨', `Shiny! (${fmt(sh)} na sessão)`);
+    e.shinies = sh;
+  }
+  if (r.kind === 'pokeafk' && Array.isArray(d.caps) && d.caps.length) {
+    const ult = `${d.caps[0].n}|${d.caps[0].lv}`;
+    if (e.caps != null && ult !== e.caps) evento(p.id, d.caps[0].shiny ? '✨' : '🎯', `Capturou ${d.caps[0].n} ${d.caps[0].lv || ''}`.trim());
+    e.caps = ult;
+  } else if (d.capturas != null) {
+    const c = Number(d.capturas);
+    if (e.caps != null && c > e.caps) evento(p.id, '🎯', `+${fmt(c - e.caps)} captura(s)`);
+    e.caps = c;
+  }
+}
+
+const horaCurta = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+function eventosHtml(id) {
+  const e = evtContas.get(id);
+  const l = e ? e.lista.slice(0, 3) : [];
+  return `<div class="ini-evts">${l.length
+    ? l.map((x) => `<div class="ini-evt"><i>${x.ico}</i><span>${esc(x.txt)}</span><small>${horaCurta(x.t)}</small></div>`).join('')
+    : '<div class="ini-evt vazio">Nenhum evento ainda</div>'}</div>`;
+}
+
+function botoesHtml(p, v) {
+  if (!v) return '';
+  const pausado = p.cpu === 'frozen';
+  const eco = p.cpu === 'eco';
+  return `<div class="ini-acoes">
+      <button type="button" class="ini-acao" data-cact="pausar">${pausado ? '▶ Retomar' : '⏸ Pausar'}</button>
+      <button type="button" class="ini-acao${eco ? ' on' : ''}" data-cact="eco">🌿 Eco</button>
+      <button type="button" class="ini-acao" data-cact="mostrar">👁 Mostrar jogo</button>
+      <button type="button" class="ini-acao ico" data-cact="recarregar" title="Recarregar">↻</button>
+    </div>`;
+}
+
+function acaoDoCartao(id, act) {
+  const v = views.get(id);
+  if (!v) return;
+  const p = v.p;
+  if (act === 'mostrar') { abrirContaDoInicio(id); return; }
+  if (act === 'recarregar') { reloadView(v); evento(id, '↻', 'Recarregada'); }
+  if (act === 'pausar') setPanelCpu(v, p.cpu === 'frozen' ? 'normal' : 'frozen');
+  if (act === 'eco') setPanelCpu(v, p.cpu === 'eco' ? 'normal' : 'eco');
+  renderInicio();
+}
+
 function contaHtml(p) {
   const v = views.get(p.id);
   const g = gameById(p.gameId);
   const [st, stLabel] = v ? statusOf(v) : ['frozen', 'Fechada'];
+  conferirEventos(p, v, st, stLabel);
   const m = v && v.wcId != null && ultimaMetrica ? ultimaMetrica.byWc[v.wcId] : null;
   return `
-    <button type="button" class="ini-conta st-${st}" data-conta="${esc(p.id)}" title="Abrir ${esc(p.name)}" style="--cor-jogo:${esc((g && g.color) || p.color || '')}">
+    <div class="ini-conta st-${st}" role="button" tabindex="0" data-conta="${esc(p.id)}" title="Abrir ${esc(p.name)}" style="--cor-jogo:${esc((g && g.color) || p.color || '')}">
       <div class="ini-conta-top">
         <span class="ini-ico" data-game="${esc(p.gameId)}"></span>
         <div class="ini-conta-nome"><b>${esc(p.name)}</b><small>${esc(g ? g.name : '')}</small></div>
@@ -262,8 +338,10 @@ function contaHtml(p) {
       </div>
       ${quadrosHtml(p, v || {})}
       ${numerosDoJogo(v || {})}
+      ${botoesHtml(p, v)}
+      ${eventosHtml(p.id)}
       <div class="ini-conta-pe">${m ? `CPU ${m.cpu.toFixed(1)}% · ${memTxt(m.memMB)}` : 'sem uso medido'}</div>
-    </button>`;
+    </div>`;
 }
 
 function contasHtml() {
@@ -418,6 +496,8 @@ function initInicio() {
   });
   $('#inicio').addEventListener('click', (e) => {
     if (inicioAba === 'ext' && typeof extClique === 'function' && extClique(e)) return;
+    const cact = e.target.closest('[data-cact]');
+    if (cact) { const c = cact.closest('[data-conta]'); if (c) acaoDoCartao(c.dataset.conta, cact.dataset.cact); return; }
     const conta = e.target.closest('[data-conta]');
     if (conta) { abrirContaDoInicio(conta.dataset.conta); return; }
     const act = e.target.closest('[data-act]');

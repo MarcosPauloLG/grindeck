@@ -4,8 +4,9 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
-    versao: "0.8.0-tudo.2",
+    versao: "0.8.0-tudo.3",
     itens: [
+      "🎛️ **Cartões do Início com botões:** Pausar, Eco, Mostrar jogo e ↻ direto no cartão, mais os **eventos recentes** da conta (shiny, capturas, pausou, travou).",
       "🎨 **Temas por elemento:** Fogo, Água, Planta, Elétrico, Gelo e Aço, com cantos redondos, barras transparentes e as cores do elemento. Em Configurações › Aparência, **Imagem deste tema** põe uma imagem atrás das contas, escurecida na cor do tema.",
       "📈 **Início com minicurvas:** cada conta mostra XP/h, lucro/h e capturas (ou abates) com a curva dos últimos 30 minutos e quanto subiu ou caiu.",
     ],
