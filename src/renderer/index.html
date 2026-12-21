@@ -44,6 +44,7 @@
     </div>
 
     <div class="side-bottom">
+      <button id="btn-apoiar" class="btn wide apoiar" title="Apoiar o Grindeck (PIX ou cartão)">💜 Apoiar o Grindeck</button>
       <button id="btn-add-game" class="btn wide" title="Cadastrar um jogo uma vez só (nome e endereço)">+ Adicionar jogo</button>
       <button id="btn-add" class="btn wide primary" title="Adicionar conta (Ctrl+N)">+ Adicionar conta</button>
     </div>
@@ -471,13 +472,38 @@
           </div>
         </section>
 
-        <section class="cfg-sec" data-sec="apoiar" data-busca="doação doar pix ajudar dinheiro qr">
-          <header><h2>Apoiar o Grindeck</h2><p>Totalmente opcional: o app é e continua grátis.</p></header>
-          <div class="cfg-grupo">
-            <div class="doar">
-              <img class="doar-qr" src="doar-pix.jpg" alt="QR code PIX para doação" draggable="false">
-              <p class="doar-txt">💜 Gostou do Grindeck? Se quiser ajudar a manter o projeto, qualquer doação pelo <b>PIX</b> é bem-vinda! É só ler o QR code com o app do seu banco.<br><span class="muted">A doação não libera nada a mais: todo mundo tem o app completo.</span></p>
+        <section class="cfg-sec" data-sec="apoiar" data-busca="doação doar pix cartão crédito mercado pago ajudar dinheiro qr estrela github">
+          <div class="apoio-hero">
+            <div class="apoio-hero-ico" aria-hidden="true">💜</div>
+            <div>
+              <h2>Apoiar o Grindeck</h2>
+              <p>O Grindeck é grátis, sem anúncio e sem nada bloqueado, e vai continuar assim. Se ele te ajuda a farmar, uma doação ajuda a manter o projeto e a trazer novidades.</p>
             </div>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Doar</div>
+            <div class="apoio-cards">
+              <div class="apoio-card pix">
+                <div class="apoio-card-tit"><span class="apoio-tag">PIX</span><b>Qualquer valor</b></div>
+                <img class="doar-qr" src="doar-pix.jpg" alt="QR code PIX para doação" draggable="false">
+                <small class="muted">Abra o app do seu banco, escolha <b>Pagar com PIX → Ler QR code</b> e aponte para a tela.</small>
+              </div>
+              <div class="apoio-card cartao" id="apoio-cartao" hidden>
+                <div class="apoio-card-tit"><span class="apoio-tag">Cartão</span><b>Mercado Pago</b></div>
+                <p class="apoio-card-txt">Crédito, débito ou saldo do Mercado Pago. Abre a página segura do Mercado Pago no seu navegador.</p>
+                <button type="button" class="btn primary" data-apoio="cartao">💳 Doar com cartão</button>
+              </div>
+            </div>
+            <small class="muted">A doação não libera nada a mais: todo mundo tem o app completo. Obrigado! 💜</small>
+          </div>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Outras formas de ajudar (grátis)</div>
+            <div class="apoio-outras">
+              <button type="button" class="apoio-outra" data-apoio-ir="indique"><span>🎁</span><b>Criar conta pelo link</b><small>Ainda não joga algum jogo? Crie pelo link de indicação.</small></button>
+              <button type="button" class="apoio-outra" data-apoio="github"><span>⭐</span><b>Estrela no GitHub</b><small>Ajuda mais gente a encontrar o projeto.</small></button>
+              <button type="button" class="apoio-outra" data-apoio-copiar="https://github.com/MarcosPauloLG/grindeck"><span>📣</span><b>Contar para os amigos</b><small>Copia o link do Grindeck para mandar.</small></button>
+            </div>
+            <small class="muted" id="apoio-msg"></small>
           </div>
         </section>
 
@@ -527,7 +553,7 @@
           <header><h2>Sobre o Grindeck</h2><p>Projeto independente da comunidade, grátis e de código aberto. Até a versão 0.6.4 se chamava MultiIdle.</p></header>
           <div class="cfg-grupo">
             <div class="cfg-rot">100% grátis</div>
-            <p class="cfg-texto">Sem assinatura, sem versão paga, sem anúncio e sem nada bloqueado. A doação pelo PIX (aba <b>Apoiar</b>) é opcional e não libera nada a mais.</p>
+            <p class="cfg-texto">Sem assinatura, sem versão paga, sem anúncio e sem nada bloqueado. A doação pelo PIX ou cartão (aba <b>Apoiar</b>) é opcional e não libera nada a mais.</p>
           </div>
           <div class="cfg-grupo">
             <div class="cfg-rot">Aviso importante</div>
@@ -592,6 +618,7 @@
   <script src="hud.js"></script>
   <script src="consumo.js"></script>
   <script src="cfgbusca.js"></script>
+  <script src="apoio.js"></script>
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
   <script src="celular.js"></script>

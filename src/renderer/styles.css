@@ -1495,3 +1495,26 @@ dialog.cfg.buscando .cfg-sec header h2 { font-size: 15px; }
 dialog.cfg.buscando .actions { position: sticky; bottom: 0; background: var(--surface); }
 mark.cfg-achou { background: rgba(250, 204, 21, .35); color: inherit; border-radius: 3px; padding: 0 1px; }
 @media (max-width: 720px) { .cfg-busca, .cfg-nav-grupo { display: none; } }
+
+/* Apoiar */
+.btn.apoiar { background: linear-gradient(135deg, rgba(236, 72, 153, .22), rgba(124, 91, 242, .22)); border-color: rgba(236, 72, 153, .45); }
+.btn.apoiar:hover { background: linear-gradient(135deg, rgba(236, 72, 153, .35), rgba(124, 91, 242, .35)); }
+.apoio-hero { display: flex; gap: 16px; align-items: center; margin-bottom: 18px; padding: 18px 20px; border-radius: 14px; background: linear-gradient(135deg, rgba(236, 72, 153, .18), rgba(124, 91, 242, .16)); border: 1px solid rgba(236, 72, 153, .3); }
+.apoio-hero-ico { font-size: 34px; width: 58px; height: 58px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .07); }
+.apoio-hero h2 { margin: 0 0 4px; font-size: 20px; }
+.apoio-hero p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); opacity: .9; }
+.apoio-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.apoio-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); text-align: center; }
+.apoio-card[hidden] { display: none; }
+.apoio-card .doar-qr { width: 190px; }
+.apoio-card-tit { display: flex; align-items: center; gap: 8px; align-self: stretch; }
+.apoio-card-txt { margin: 0; font-size: 13px; line-height: 1.5; flex: 1; }
+.apoio-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 3px 7px; border-radius: 6px; background: rgba(50, 188, 173, .2); color: #5eead4; }
+.apoio-card.cartao .apoio-tag { background: rgba(0, 158, 227, .2); color: #7dd3fc; }
+.apoio-outras { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.apoio-outra { display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.apoio-outra:hover { border-color: var(--accent); }
+.apoio-outra span { grid-row: span 2; font-size: 18px; text-align: center; }
+.apoio-outra b { font-size: 13px; }
+.apoio-outra small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+dialog.cfg .cfg-sec[data-sec="apoiar"] > header { display: none; }

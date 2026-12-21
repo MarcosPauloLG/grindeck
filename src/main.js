@@ -57,6 +57,12 @@ const navtrava = require('./navtrava');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
+// Links da aba Apoiar. Cartão (Mercado Pago): vazio = o cartão não aparece.
+const APOIO_LINKS = {
+  cartao: '',
+  github: 'https://github.com/MarcosPauloLG/grindeck',
+};
+
 const configPath = path.join(app.getPath('userData'), 'config.json');
 
 function loadConfig() {
@@ -863,6 +869,14 @@ function registerIpc() {
     const height = Math.round(wa.height * 0.85);
     const bounds = { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };
     return votelogin.open(app.getPath('userData'), name, url, legacy, bounds);
+  });
+
+  // Apoiar: só abre no navegador os links fixos daqui (nada vindo da página).
+  ipcMain.handle('apoio:links', (e) => (fromMainWindow(e) ? Object.keys(APOIO_LINKS).filter((k) => APOIO_LINKS[k]) : []));
+  ipcMain.handle('apoio:abrir', (e, nome) => {
+    if (!fromMainWindow(e) || !Object.prototype.hasOwnProperty.call(APOIO_LINKS, nome) || !APOIO_LINKS[nome]) return false;
+    shell.openExternal(APOIO_LINKS[nome]);
+    return true;
   });
 
   // Janela avulsa (ex.: site de votação) usando o login de uma conta.
