@@ -8,6 +8,8 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File test/run-todos.ps1",
+    "test:ci": "powershell -NoProfile -ExecutionPolicy Bypass -File test/run-todos.ps1 -CI",
     "dist": "electron-builder --win nsis",
     "portatil": "node scripts/portatil.js",
     "assinar": "node scripts/assinar-release.js --enviar"

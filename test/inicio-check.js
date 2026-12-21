@@ -77,6 +77,7 @@ module.exports = async function ({ win, quit }) {
       check(`Barra cabe com ${w}px`, t2[0] <= t2[1], t2.join(' ≤ '));
     }
     win.setSize(1400, 900); await sleep(500);
+    await ui(`objModo = 'obj'; renderObjPainel(); true`); // a aba abre em Ferramentas; os objetivos são a 2ª aba
     check('Tarefas padrão (com Votar)', /Votar no TopIdle/.test(await txt('#obj-painel')));
     await ui(`(() => { const i = document.querySelector('.oa-in'); i.value = 'Roleta grátis'; i.form.requestSubmit(); return true; })()`);
     await sleep(200);

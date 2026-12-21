@@ -1,0 +1,25 @@
+# Testes automáticos do Grindeck no GitHub (Windows).
+# Roda a cada envio para o main e em cada pull request. Os testes abrem o app
+# com dados de mentira (nenhuma conta real) e sem internet de jogo.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar
+        run: npm ci
+      - name: Rodar os testes
+        run: npm run test:ci

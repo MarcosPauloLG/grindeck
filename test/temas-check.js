@@ -51,7 +51,7 @@ module.exports = async function ({ win, quit }) {
     for (const t of ['fogo', 'agua', 'planta', 'eletrico', 'gelo', 'aco']) {
       await ui(`cfg.settings.tema = '${t}'; aplicarTema('${t}'); renderInicio(); true`);
       await sleep(1200);
-      check(`Tema ${t}: classe e imagem`, await ui(`document.body.classList.contains('tema-${t}') && document.body.classList.contains('tema-elem') && document.body.classList.contains('tema-img')`));
+      check(`Tema ${t}: classe e imagem`, await ui(`document.body.classList.contains('tema-${t}') && document.body.classList.contains('tema-elem') && (${!process.env.GRINDECK_TEMAS_IMG} || document.body.classList.contains('tema-img'))`)); // imagem só quando o PC tem as imagens dos temas
       await shot(`tema-${t}.png`);
     }
     // Cartão do Eco no lugar do jogo (PokeIdle e Huntera)
