@@ -8,6 +8,7 @@
 // Também entrega credenciais temporárias do servidor de repasse de vídeo (TURN),
 // com limites para nunca passar do plano grátis.
 import { DurableObject } from 'cloudflare:workers';
+import { ID_RE, VERSAO_RE, PAGINA, usoMarcar, usoResumo } from './uso.js';
 
 const MAX_MSG = 400 * 1024; // foto do modo reserva cabe com folga
 const SALA_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -69,6 +70,21 @@ export default {
       if (req.headers.get('Upgrade') !== 'websocket') return json({ erro: 'websocket' }, 426);
       return env.SALA.get(env.SALA.idFromName(m[1])).fetch(req);
     }
+    if (url.pathname === '/v1/uso' && req.method === 'POST') {
+      const txt = await req.text();
+      let d = null;
+      try { if (txt.length <= 200) d = JSON.parse(txt); } catch { /* inválido */ }
+      if (!d || !ID_RE.test(d.id) || !VERSAO_RE.test(d.v)) return json({ erro: 'dados' }, 400);
+      return json({ ok: await env.SALA.get(env.SALA.idFromName('__uso__')).usoMarcar(d.id, d.v) });
+    }
+    if (url.pathname === '/v1/uso/resumo' && req.method === 'POST') {
+      if (!env.USO_CHAVE || env.USO_CHAVE.trim().length < 12) return json({ erro: 'sem-senha' }, 503);
+      let dada = '';
+      try { dada = decodeURIComponent((req.headers.get('Authorization') || '').replace(/^Bearer /, '')); } catch { /* inválida */ }
+      if ((await sha256(dada)) !== (await sha256(env.USO_CHAVE.trim()))) return json({ erro: 'senha' }, 401);
+      return json(await env.SALA.get(env.SALA.idFromName('__uso__')).usoResumo());
+    }
+    if (url.pathname === '/uso') return new Response(PAGINA, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' } });
     if (url.pathname === '/' || url.pathname === '/v1') return json({ ok: true, servico: 'grindeck-ponte' });
     return json({ erro: 'nao' }, 404);
   },
@@ -148,6 +164,11 @@ export class Sala extends DurableObject {
     if (hoje > Number(this.env.LIMITE_PUSH_SALA_DIA || 300)) return { ok: false, erro: 'limite' };
     try { return await fcmEnviar(this.env, tokens, titulo, texto); } catch (e) { return { ok: false, erro: e.message }; }
   }
+
+  // Contador anônimo de uso (sala especial '__uso__').
+  usoMarcar(id, v) { return usoMarcar(this.ctx.storage.sql, id, v); }
+
+  usoResumo() { return usoResumo(this.ctx.storage.sql); }
 
   // Contador mensal único para todos os PCs (uma sala especial guarda).
   async contar(campo, n) {

@@ -1590,3 +1590,8 @@ dialog.guia .link-btn:hover { color: var(--text); }
 .fr-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .fr-presets .fr-item { margin-top: 0; text-align: center; }
 .fr-presets .fr-item:first-child { grid-column: 1 / -1; }
+
+/* Pergunta da contagem anônima de uso */
+#uso-aviso { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(340px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px; border-radius: 14px; background: #211a33; color: #f3f0fb; border: 1px solid rgba(124,91,242,.6); box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 13px; }
+#uso-aviso p { margin: 6px 0 12px; line-height: 1.45; color: #cfc8e2; }
+#uso-aviso div { display: flex; gap: 8px; justify-content: flex-end; }

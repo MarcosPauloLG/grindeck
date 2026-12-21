@@ -19,3 +19,5 @@ LIMITE_TURN_SALA_DIA = "40"
 # Avisos no celular (push) por sala por dia. FCM_CONTA (chave do Firebase) é secreto: `npx wrangler secret put FCM_CONTA`.
 LIMITE_PUSH_SALA_DIA = "300"
 # TURN_KEY_ID e TURN_KEY_API_TOKEN são secretos: `npx wrangler secret put ...` (nunca no repositório).
+
+# USO_CHAVE (senha da página /uso, 12+ letras) também é secreta: `npx wrangler secret put USO_CHAVE`.

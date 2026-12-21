@@ -120,7 +120,9 @@ Sim, e você pode conferir:
 
 - **Código aberto**: tudo o que o Grindeck faz está aqui neste repositório, para qualquer pessoa ler.
 - **Suas senhas não passam pelo Grindeck**: você entra na conta pela própria página do jogo, como no navegador. O app não pede, não guarda à parte e não envia sua senha para lugar nenhum.
-- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Não existe servidor do Grindeck recebendo nada.
+- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Nada disso é enviado para um servidor do Grindeck.
+- **Contagem anônima, só se você aceitar**: o app pergunta uma vez se pode contar o seu uso. Se aceitar, ele envia 1 vez por dia um código aleatório e a versão do app, só para saber quantas pessoas usam. Os registros são apagados depois de cerca de um mês. Dá para desligar em Configurações > Janela e bandeja.
+- **Grindeck Celular fora de casa**: se você usar, os recados passam criptografados por uma ponte na Cloudflare. Os avisos no celular passam por essa ponte e pelo Firebase, do Google, com o texto do aviso.
 - **Cada conta separada**: cada conta tem a sua própria sessão, isolada das outras. Páginas de fora (como o precificador) abrem numa área à parte, sem acesso às suas contas.
 - **Atualizações daqui do GitHub**: o app só baixa versões novas publicadas nesta página.
 

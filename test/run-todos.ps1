@@ -6,7 +6,7 @@ param([switch]$CI)
 $ErrorActionPreference = 'Continue'
 # Fora da lista: provas manuais, os que usam contas/internet de verdade e os que só tiram fotos.
 $fora = @('run-todos', 'run-aovivo-prova', 'run-aovivo-prova2', 'run-kickapi', 'run-readme-shots', 'run-ram', 'run-wall-temas')
-if ($CI) { $fora += @('run-celular-app', 'run-celular-nuvem', 'run-apkqr') }
+if ($CI) { $fora += @('run-celular-app', 'run-celular-nuvem', 'run-uso', 'run-apkqr') }
 $testes = Get-ChildItem (Join-Path $PSScriptRoot 'run-*.ps1') | Where-Object { $fora -notcontains $_.BaseName } | Sort-Object Name
 $res = @()
 $ini = Get-Date

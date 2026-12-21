@@ -79,6 +79,8 @@ contextBridge.exposeInMainWorld('api', {
   celAoVivoFechar: (conta) => ipcRenderer.invoke('celular:aovivo-fechar', conta),
   celResponder: (id, dados) => ipcRenderer.send('celular:resposta', { id, dados }),
   onCelPedido: (cb) => ipcRenderer.on('celular:pedido', (_e, data) => cb(data)),
+  usoAtivo: () => ipcRenderer.invoke('uso:ativo'),
+  usoMudar: (sim) => ipcRenderer.invoke('uso:mudar', sim),
   motorIniciar: (id, d) => ipcRenderer.invoke('motor:iniciar', id, d),
   motorParar: (id) => ipcRenderer.invoke('motor:parar', id),
   motorLista: () => ipcRenderer.invoke('motor:lista'),
