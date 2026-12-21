@@ -269,27 +269,34 @@ function createTray() {
   refreshTrayMenu();
 }
 
+// Textos da bandeja em inglês e espanhol (o resto do app troca na própria tela).
+const TRAY_TXT = {
+  en: { 'Mostrar janela': 'Show window', 'Ocultar janela': 'Hide window', 'Mutar tudo': 'Mute all', 'Modo eco em todas': 'Eco mode on all', 'Pausar todas': 'Pause all', 'Voltar todas ao normal': 'All back to normal', 'Recarregar todas': 'Reload all', 'Mini-HUD (resumo por cima)': 'Mini-HUD (always-on-top summary)', 'Sair do Grindeck': 'Quit Grindeck', conta: 'account', contas: 'accounts' },
+  es: { 'Mostrar janela': 'Mostrar ventana', 'Ocultar janela': 'Ocultar ventana', 'Mutar tudo': 'Silenciar todo', 'Modo eco em todas': 'Modo eco en todas', 'Pausar todas': 'Pausar todas', 'Voltar todas ao normal': 'Todas a normal', 'Recarregar todas': 'Recargar todas', 'Mini-HUD (resumo por cima)': 'Mini-HUD (resumen encima)', 'Sair do Grindeck': 'Salir de Grindeck', conta: 'cuenta', contas: 'cuentas' },
+};
+const trT = (s) => ((TRAY_TXT[config.settings && config.settings.idioma] || {})[s]) || s;
+
 function refreshTrayMenu() {
   if (!tray) return;
   const count = config.panels.length;
-  tray.setToolTip(`Grindeck — ${count} ${count === 1 ? 'conta' : 'contas'}`);
+  tray.setToolTip(`Grindeck — ${count} ${trT(count === 1 ? 'conta' : 'contas')}`);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: isWindowHidden() ? 'Mostrar janela' : 'Ocultar janela', click: toggleWindow },
+    { label: trT(isWindowHidden() ? 'Mostrar janela' : 'Ocultar janela'), click: toggleWindow },
     { type: 'separator' },
     {
-      label: 'Mutar tudo',
+      label: trT('Mutar tudo'),
       type: 'checkbox',
       checked: !!config.globalMuted,
       click: (item) => send('tray:command', { cmd: 'mute-all', value: item.checked }),
     },
-    { label: 'Modo eco em todas', click: () => send('tray:command', { cmd: 'cpu-all', value: 'eco' }) },
-    { label: 'Pausar todas', click: () => send('tray:command', { cmd: 'cpu-all', value: 'frozen' }) },
-    { label: 'Voltar todas ao normal', click: () => send('tray:command', { cmd: 'cpu-all', value: 'normal' }) },
-    { label: 'Recarregar todas', click: () => send('tray:command', { cmd: 'reload-all' }) },
+    { label: trT('Modo eco em todas'), click: () => send('tray:command', { cmd: 'cpu-all', value: 'eco' }) },
+    { label: trT('Pausar todas'), click: () => send('tray:command', { cmd: 'cpu-all', value: 'frozen' }) },
+    { label: trT('Voltar todas ao normal'), click: () => send('tray:command', { cmd: 'cpu-all', value: 'normal' }) },
+    { label: trT('Recarregar todas'), click: () => send('tray:command', { cmd: 'reload-all' }) },
     { type: 'separator' },
-    { label: 'Mini-HUD (resumo por cima)', type: 'checkbox', checked: hud.aberto(), click: () => hud.alternar() },
+    { label: trT('Mini-HUD (resumo por cima)'), type: 'checkbox', checked: hud.aberto(), click: () => hud.alternar() },
     { type: 'separator' },
-    { label: 'Sair do Grindeck', click: quitApp },
+    { label: trT('Sair do Grindeck'), click: quitApp },
   ]));
 }
 
@@ -869,6 +876,13 @@ function registerIpc() {
     const height = Math.round(wa.height * 0.85);
     const bounds = { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };
     return votelogin.open(app.getPath('userData'), name, url, legacy, bounds);
+  });
+
+  ipcMain.on('app:idioma', (e, lang) => {
+    if (!fromMainWindow(e) || !['pt', 'en', 'es'].includes(lang)) return;
+    config.settings = { ...config.settings, idioma: lang };
+    refreshTrayMenu();
+    hud.idioma(lang);
   });
 
   // Apoiar: só abre no navegador os links fixos daqui (nada vindo da página).

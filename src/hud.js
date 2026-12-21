@@ -73,7 +73,7 @@ function abrir() {
   hud.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   hud.webContents.on('will-navigate', (e) => e.preventDefault());
   hud.loadFile(path.join(__dirname, 'hud.html'));
-  hud.once('ready-to-show', () => { if (vivo()) { hud.showInactive(); if (ultimo) hud.webContents.send('hud:dados', ultimo); } });
+  hud.once('ready-to-show', () => { if (vivo()) { hud.showInactive(); hud.webContents.send('hud:idioma', (ctx.getConfig().settings || {}).idioma || 'pt'); if (ultimo) hud.webContents.send('hud:dados', ultimo); } });
   const salvarLogo = () => { clearTimeout(boundsTimer); boundsTimer = setTimeout(() => guardar(true), 500); };
   hud.on('move', salvarLogo);
   hud.on('resize', salvarLogo);
@@ -124,8 +124,12 @@ function iniciar(opts) {
   if ((ctx.getConfig().hud || {}).aberto) abrir();
 }
 
+function idioma(lang) {
+  if (vivo()) hud.webContents.send('hud:idioma', lang);
+}
+
 function parar() {
   if (vivo()) { guardar(true); hud.destroy(); }
 }
 
-module.exports = { iniciar, alternar, aberto, parar };
+module.exports = { iniciar, alternar, aberto, parar, idioma };

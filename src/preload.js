@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('api', {
   onHudConta: (cb) => ipcRenderer.on('hud:conta', (_e, id) => cb(id)),
   apoioLinks: () => ipcRenderer.invoke('apoio:links'),
   apoioAbrir: (nome) => ipcRenderer.invoke('apoio:abrir', nome),
+  idioma: (lang) => ipcRenderer.send('app:idioma', lang),
   onTrayCommand: (cb) => ipcRenderer.on('tray:command', (_e, data) => cb(data)),
   onVisibility: (cb) => ipcRenderer.on('app:visibility', (_e, data) => cb(data)),
   // Trava de navegação dos painéis

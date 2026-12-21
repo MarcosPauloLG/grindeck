@@ -371,8 +371,16 @@
 
       <div class="cfg-main">
         <p class="cfg-nada" id="cfg-nada" hidden>Nenhuma opção encontrada. Tente outra palavra.</p>
-        <section class="cfg-sec on" data-sec="aparencia" data-busca="tema cor cores visual fundo imagem wallpaper">
+        <section class="cfg-sec on" data-sec="aparencia" data-busca="tema cor cores visual fundo imagem wallpaper idioma língua language inglês english espanhol español">
           <header><h2>Aparência</h2><p>Tema das cores e papel de parede do app.</p></header>
+          <div class="cfg-grupo">
+            <div class="cfg-rot">Idioma</div>
+            <select id="idioma-select" class="idioma-select" aria-label="Idioma / Language / Idioma">
+              <option value="pt">🇧🇷 Português (Brasil)</option>
+              <option value="en">🇺🇸 English</option>
+              <option value="es">🇪🇸 Español</option>
+            </select>
+          </div>
           <div class="cfg-grupo">
             <div class="cfg-rot">Tema</div>
             <div class="tema-opcoes" id="tema-opcoes">
@@ -640,6 +648,8 @@
   <script src="cfgbusca.js"></script>
   <script src="apoio.js"></script>
   <script src="guia.js"></script>
+  <script src="i18n-es.js"></script>
+  <script src="i18n.js"></script>
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
   <script src="celular.js"></script>

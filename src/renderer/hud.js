@@ -1,6 +1,6 @@
 'use strict';
 
-/* global cfg, views, $, api, gameById, statusOf, short, lerResumoJogo, medidasDoJogo, inicioAtivo, abrirContaDoInicio */
+/* global t, cfg, views, $, api, gameById, statusOf, short, lerResumoJogo, medidasDoJogo, inicioAtivo, abrirContaDoInicio */
 
 // ---------------------------------------------------------------------------
 // Mini-HUD: monta o resumo das contas e manda para a janelinha que fica por
@@ -14,16 +14,18 @@ let hudLendo = false;
 
 function hudMsg(v) {
   const onde = v.resumo && v.resumo.d && v.resumo.d.where;
-  if (!v.ready) return 'Abrindo o jogo…';
-  if (onde === 'login') return 'Faça o login';
-  if (onde === 'antes-play') return 'Clique em Play no jogo';
-  if (onde === 'sem-sessao') return 'Comece uma caçada';
-  if (onde === 'normal') return 'Ponha em Eco para ver os números';
-  return v.resumo ? 'Sem números ainda' : 'Lendo o jogo…';
+  const tr = typeof t === 'function' ? t : (x) => x;
+  if (!v.ready) return tr('Abrindo o jogo…');
+  if (onde === 'login') return tr('Faça o login');
+  if (onde === 'antes-play') return tr('Clique em Play no jogo');
+  if (onde === 'sem-sessao') return tr('Comece uma caçada');
+  if (onde === 'normal') return tr('Ponha em Eco para ver os números');
+  return tr(v.resumo ? 'Sem números ainda' : 'Lendo o jogo…');
 }
 
 // O que vai para a janelinha (só texto; nada de HTML).
 function hudDados() {
+  const tr = typeof t === 'function' ? t : (x) => x;
   let travadas = 0;
   let rodando = 0;
   const contas = cfg.panels.map((p) => {
@@ -35,12 +37,12 @@ function hudDados() {
     const nums = [];
     if (md) {
       if (md.xp != null) nums.push(['XP/h', short(md.xp)]);
-      if (md.gold != null) nums.push([md.goldRot || 'Lucro/h', short(md.gold)]);
-      if (md.terc != null && md.tercRot) nums.push([md.tercRot.replace('Capturas por abate', 'Capt./abate'), md.pct ? `${md.terc.toFixed(1).replace(".", ",")}%` : short(md.terc)]);
+      if (md.gold != null) nums.push([tr(md.goldRot || 'Lucro/h'), short(md.gold)]);
+      if (md.terc != null && md.tercRot) nums.push([tr(md.tercRot.replace('Capturas por abate', 'Capt./abate')), md.pct ? `${md.terc.toFixed(1).replace(".", ",")}%` : short(md.terc)]);
     }
-    return { id: p.id, nome: p.name || 'Conta', jogo: g ? g.name : '', st, stTxt, nums: nums.slice(0, 3), msg: v ? hudMsg(v) : '' };
+    return { id: p.id, nome: p.name || 'Conta', jogo: g ? g.name : '', st, stTxt: tr(stTxt), nums: nums.slice(0, 3), msg: v ? hudMsg(v) : '' };
   });
-  const titulo = travadas ? `${travadas} travada(s) · ${rodando} rodando` : `${rodando} de ${contas.length} rodando`;
+  const titulo = tr(travadas ? `${travadas} travada(s) · ${rodando} rodando` : `${rodando} de ${contas.length} rodando`);
   const cor = getComputedStyle(document.body).getPropertyValue('--accent').trim();
   return { titulo, contas, cor, t: Date.now() };
 }

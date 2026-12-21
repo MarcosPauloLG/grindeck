@@ -1,0 +1,54 @@
+'use strict';
+// Idiomas: PT -> EN -> ES -> PT ao vivo, textos dinâmicos, Mini-HUD e volta ao original.
+const fs = require('fs');
+const path = require('path');
+const { BrowserWindow } = require('electron');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const res = [];
+const check = (n, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? `  (${d})` : ''}`); };
+module.exports = async function ({ win, quit }) {
+  const ui = (js) => win.webContents.executeJavaScript(js, true);
+  const shot = async (n) => fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, n), (await win.capturePage()).toPNG());
+  const lang = (l) => ui(`(() => { const s = document.getElementById('idioma-select'); s.value = '${l}'; s.dispatchEvent(new Event('change')); return true; })()`);
+  const txt = (sel) => ui(`(document.querySelector(${JSON.stringify(sel)}) || {}).textContent || ''`);
+  const attr = (sel, a) => ui(`(document.querySelector(${JSON.stringify(sel)}) || { getAttribute: () => '' }).getAttribute('${a}')`);
+  try {
+    await sleep(5000);
+    await ui(`abrirInicio('inicio'); true`); await sleep(800);
+    const ptHtml = await ui(`document.querySelector('#dlg-settings .cfg-sec[data-sec="sobre"]').innerHTML`);
+    check('Começa em português', /Início/.test(await txt('#game-home .game-name')));
+    await ui(`openSettings(); true`); await sleep(300);
+    await lang('en'); await sleep(400);
+    check('EN: barra lateral', (await txt('#game-home .game-name')).trim() === 'Home' && /All accounts/.test(await txt('#game-all')), await txt('#game-home .game-name'));
+    check('EN: dica do botão de Configurações', await attr('#btn-settings', 'title') === 'Settings');
+    check('EN: abas das Configurações', /Appearance/.test(await txt('.cfg-tab[data-sec="aparencia"]')) && /Performance/.test(await txt('.cfg-tab[data-sec="desempenho"]')));
+    check('EN: frase com negrito traduzida', /no official connection/.test(await ui(`document.querySelector('#dlg-settings .cfg-sec[data-sec="sobre"]').innerHTML`)));
+    check('EN: busca no idioma novo', await attr('#cfg-busca', 'placeholder') === 'Search setting…');
+    await shot('idioma-en-config.png');
+    await ui(`document.getElementById('dlg-settings').close(); renderInicio(); true`); await sleep(500);
+    check('EN: Início redesenhado continua em inglês', /Accounts summary/.test(await ui(`document.getElementById('inicio').textContent`)) && !/Resumo das contas/.test(await ui(`document.getElementById('inicio').textContent`)));
+    await shot('idioma-en-inicio.png');
+    await ui(`guiaAbrir(2); true`); await sleep(300);
+    check('EN: guia', (await txt('#guia-tit')) === 'Add your accounts' && /Step 2 of 5/.test(await txt('#guia-passo')));
+    await ui(`document.getElementById('dlg-guia').close(); true`);
+    await ui(`document.getElementById('game-hud').click(); true`); await sleep(2500);
+    const hud = BrowserWindow.getAllWindows().find((w) => w !== win && /Mini-HUD/.test(w.getTitle()));
+    const hudTit = hud ? await hud.webContents.executeJavaScript(`document.getElementById('fechar').title + ' | ' + document.getElementById('resumo').textContent`) : '';
+    check('EN: Mini-HUD', /Close the Mini-HUD/.test(hudTit) && /running/.test(hudTit), hudTit);
+    await lang('es'); await sleep(1500);
+    check('ES: barra lateral', (await txt('#game-home .game-name')).trim() === 'Inicio' && /Todas las cuentas/.test(await txt('#game-all')), await txt('#game-home .game-name'));
+    check('ES: Configurações', await attr('#btn-settings', 'title') === 'Ajustes');
+    check('ES: Início', /Resumen de las cuentas/.test(await ui(`document.getElementById('inicio').textContent`)));
+    const hudEs = hud && !hud.isDestroyed() ? await hud.webContents.executeJavaScript(`document.getElementById('fechar').title`) : '';
+    check('ES: Mini-HUD', hudEs === 'Cerrar el Mini-HUD', hudEs);
+    await ui(`openSettings(); cfgSecao('apoiar'); true`); await sleep(300);
+    await shot('idioma-es-apoiar.png');
+    await lang('pt'); await sleep(400);
+    check('PT de novo: textos originais', (await txt('#game-home .game-name')).trim() === 'Início' && await attr('#btn-settings', 'title') === 'Configurações');
+    check('PT de novo: frases com negrito voltam iguais', await ui(`document.querySelector('#dlg-settings .cfg-sec[data-sec="sobre"]').innerHTML`) === ptHtml);
+    await sleep(800);
+    const disk = JSON.parse(fs.readFileSync(path.join(process.env.MULTIIDLE_DATA, 'config.json'), 'utf8'));
+    check('Idioma fica salvo', disk.settings && disk.settings.idioma === 'pt');
+    if (hud && !hud.isDestroyed()) hud.close();
+  } catch (e) { check('Erro', false, e.stack); } finally { console.log(`RESULTADO: ${res.filter(Boolean).length}/${res.length} passaram`); quit(); }
+};

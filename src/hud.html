@@ -49,17 +49,31 @@ document.getElementById('lista').addEventListener('click', (e) => {
   const c = e.target.closest('[data-id]');
   if (c) window.hud.abrirConta(c.dataset.id);
 });
+const HUD_TXT = {
+  pt: { mover: 'Arraste para mover', janela: 'Mostrar o Grindeck', fechar: 'Fechar o Mini-HUD', abrir: 'Abrir esta conta no Grindeck', vazio: 'Nenhuma conta aberta.', espera: 'Aguardando o app…' },
+  en: { mover: 'Drag to move', janela: 'Show Grindeck', fechar: 'Close the Mini-HUD', abrir: 'Open this account in Grindeck', vazio: 'No accounts open.', espera: 'Waiting for the app…' },
+  es: { mover: 'Arrastra para mover', janela: 'Mostrar Grindeck', fechar: 'Cerrar el Mini-HUD', abrir: 'Abrir esta cuenta en Grindeck', vazio: 'Ninguna cuenta abierta.', espera: 'Esperando la app…' },
+};
+let L = HUD_TXT.pt;
+window.hud.onIdioma((lang) => {
+  L = HUD_TXT[lang] || HUD_TXT.pt;
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  document.querySelector('header').title = L.mover;
+  document.getElementById('janela').title = L.janela;
+  document.getElementById('fechar').title = L.fechar;
+  const v = document.querySelector('.vazio'); if (v && !document.querySelector('.conta')) v.textContent = L.espera;
+});
 window.hud.onDados((d) => {
   if (d.cor && /^#[0-9a-f]{3,8}$/i.test(d.cor)) document.documentElement.style.setProperty('--acc', d.cor);
   const contas = Array.isArray(d.contas) ? d.contas : [];
   document.getElementById('resumo').textContent = d.titulo || '';
   document.getElementById('lista').innerHTML = contas.length ? contas.map((c) => `
-    <div class="conta ${ST[c.st] ? c.st : ''}" data-id="${esc(c.id)}" title="Abrir esta conta no Grindeck">
+    <div class="conta ${ST[c.st] ? c.st : ''}" data-id="${esc(c.id)}" title="${esc(L.abrir)}">
       <div class="topo"><span class="nome">${esc(c.nome)}</span><span class="jogo">${esc(c.jogo)}</span><span class="st">${esc(c.stTxt)}</span></div>
       ${Array.isArray(c.nums) && c.nums.length
         ? `<div class="nums">${c.nums.map((n) => `<span>${esc(n[0])}<b>${esc(n[1])}</b></span>`).join('')}</div>`
         : `<div class="msg">${esc(c.msg || '')}</div>`}
-    </div>`).join('') : '<div class="vazio">Nenhuma conta aberta.</div>';
+    </div>`).join('') : `<div class="vazio">${esc(L.vazio)}</div>`;
 });
 </script>
 </body>
