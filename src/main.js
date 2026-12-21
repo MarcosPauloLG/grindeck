@@ -609,6 +609,7 @@ function registerIpc() {
   });
 
   // CPU e memória por painel, para mostrar no cabeçalho de cada um.
+  // percentCPUUsage já vem em % do PC inteiro (todos os núcleos): não dividir por núcleos na tela.
   ipcMain.handle('app:metrics', (e) => {
     if (!fromMainWindow(e)) return null;
     const metrics = app.getAppMetrics();

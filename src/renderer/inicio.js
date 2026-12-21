@@ -451,7 +451,7 @@ function monitorHtml() {
     <div class="ini-card ini-monitor">
       <h3>Monitor <small>ao vivo · a cada 5 s</small></h3>
       <div class="ini-gauges">
-        ${gauge(m.total.cpu / cores, 'CPU', `${(m.total.cpu / cores).toFixed(1)}%`, `de ${cores} núcleos`, 'var(--accent)')}
+        ${gauge(m.total.cpu, 'CPU', `${m.total.cpu.toFixed(1)}%`, `de ${cores} núcleos`, 'var(--accent)')}
         ${gauge(memSys ? (m.total.memMB / memSys) * 100 : 0, 'RAM', memTxt(m.total.memMB), memSys ? `${((m.total.memMB / memSys) * 100).toFixed(1)}% de ${memTxt(memSys)}` : '', '#38bdf8')}
       </div>
       <div class="ini-membar">${barra}</div>

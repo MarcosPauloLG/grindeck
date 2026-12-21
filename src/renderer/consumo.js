@@ -15,7 +15,6 @@ let consumoAberto = false;
 function consumoTopHtml() {
   const m = ultimaMetrica;
   if (!m) return '';
-  const cores = (m.sys && m.sys.cores) || 1;
   const lista = [...views.values()]
     .map((v) => ({ v, d: v.wcId != null ? m.byWc[v.wcId] : null }))
     .filter((x) => x.d)
@@ -24,7 +23,7 @@ function consumoTopHtml() {
   if (!lista.length) return '';
   return `<div class="consumo-top"><div class="consumo-top-tit">Contas que mais gastam</div>${lista.map(({ v, d }) => {
     const g = gameById(v.p.gameId);
-    const pct = Math.min(100, d.cpu / cores);
+    const pct = Math.min(100, d.cpu);
     return `<div class="consumo-conta" data-id="${esc(v.p.id)}" title="Ir para esta conta">
       <span class="consumo-nome"><b>${esc(v.p.name)}</b><small>${esc(g ? g.name : '')}</small></span>
       <span class="consumo-barra"><i style="width:${Math.max(2, pct)}%"></i></span>
