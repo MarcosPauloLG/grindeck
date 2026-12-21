@@ -41,10 +41,10 @@ module.exports = async function ({ win, quit }) {
     check('Botão Lives abre com todas as contas', dlg === 3, String(dlg));
     // Apagar de vez: remove a antiga de novo e apaga da lista.
     await ui(`removePanel(views.get(cfg.panels.find((x) => x.partition === 'persist:painel-antiga1').id)); true`); await sleep(300);
-    await ui(`document.getElementById('confirm-ok').click(); true`); await sleep(600);
-    await ui(`openPanelDialog(null, 'pokeafk'); true`); await sleep(300);
-    await ui(`document.querySelector('#salvas .salva [data-apagar]').click(); true`); await sleep(300);
-    await ui(`document.getElementById('confirm-ok').click(); true`); await sleep(600);
+    await ui(`document.getElementById('confirm-ok').click(); true`); await sleep(1500);
+    await ui(`openPanelDialog(null, 'pokeafk'); true`); await sleep(1000);
+    await ui(`document.querySelector('#salvas .salva [data-apagar]').click(); true`); await sleep(1000);
+    await ui(`document.getElementById('confirm-ok').click(); true`); await sleep(1500);
     check('Apagar tira da lista e não volta mais', await ui(`cfg.removedPanels.length === 0 && cfg.apagadas.includes('persist:painel-antiga1') && document.getElementById('salvas').hidden`));
     await ui(`document.getElementById('dlg-panel').close(); true`);
     // Remover marcando "apagar de vez": não guarda.

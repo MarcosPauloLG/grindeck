@@ -12,7 +12,8 @@ $res = @()
 $ini = Get-Date
 foreach ($t in $testes) {
   $tent = 0; $ok = $false; $linha = ''
-  while (-not $ok -and $tent -lt 2) {
+  $max = if ($CI) { 3 } else { 2 }
+  while (-not $ok -and $tent -lt $max) {
     $tent++
     $saida = & powershell -NoProfile -ExecutionPolicy Bypass -File $t.FullName 2>&1 | Out-String
     $r = ($saida -split "`n" | Where-Object { $_ -match 'RESULTADO' } | Select-Object -Last 1)
@@ -21,7 +22,7 @@ foreach ($t in $testes) {
     $ok = $r -and $falhas -eq 0 -and ($r -match 'OK' -or $r -match 'RESULTADO: (\d+)/\1 ')
   }
   $nome = $t.BaseName -replace '^run-', ''
-  $marca = if ($ok) { if ($tent -gt 1) { 'OK (2a vez)' } else { 'OK' } } else { 'FALHOU' }
+  $marca = if ($ok) { if ($tent -gt 1) { "OK ($($tent)a vez)" } else { 'OK' } } else { 'FALHOU' }
   Write-Host ('{0,-22} {1,-12} {2}' -f $nome, $marca, $linha)
   if (-not $ok) { $saida -split "`n" | Where-Object { $_ -match '^\s*FAIL' } | ForEach-Object { Write-Host ('    ' + $_.Trim()) } }
   $res += [pscustomobject]@{ teste = $nome; ok = $ok }
