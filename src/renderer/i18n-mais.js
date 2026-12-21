@@ -67,6 +67,8 @@ const I18N_MAIS = [
   ["Celular: os avisos chegam no app Grindeck Celular, mesmo fechado e fora de casa.","Phone: alerts arrive in the Grindeck phone app, even closed and away from home.","Móvil: los avisos llegan a la app Grindeck del móvil, aunque esté cerrada y fuera de casa."],
   ["Celular: conecte o app Grindeck Celular (Configurações > Celular) e permita as notificações nele para receber os avisos.","Phone: connect the Grindeck phone app (Settings > Phone) and allow notifications in it to get the alerts.","Móvil: conecta la app Grindeck del móvil (Ajustes > Móvil) y permite las notificaciones en ella para recibir los avisos."],
   ['Celular: teste enviado. Chegou?', 'Phone: test sent. Did it arrive?', 'Móvil: prueba enviada. ¿Llegó?'],
+  ['Não deixar o PC suspender enquanto farma', 'Keep the PC from sleeping while farming', 'No dejar que el PC se suspenda mientras farmea'],
+  ['Com alguma conta rodando, o Windows não entra em suspensão. A tela ainda pode apagar.', 'With any account running, Windows does not go to sleep. The screen can still turn off.', 'Con alguna cuenta funcionando, Windows no entra en suspensión. La pantalla aún puede apagarse.'],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],

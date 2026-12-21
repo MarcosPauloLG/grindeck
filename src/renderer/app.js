@@ -1416,7 +1416,17 @@ function confirmBox({ title, message, ok = 'OK', danger = false, checkbox = null
   });
 }
 
-const SETTINGS_BOOLS = ['liteMode', 'litePause', 'gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
+const SETTINGS_BOOLS = ['semSuspender', 'liteMode', 'litePause', 'gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
+
+// Avisa o app se alguma conta está farmando (rodando ou em Eco): enquanto estiver,
+// o Windows não suspende (a tela ainda pode apagar).
+function avisarAcordado() {
+  if (typeof cfg === 'undefined' || !cfg || !cfg.panels || !api.acordado) return;
+  const farmando = [...views.values()].some((v) => !v.unloaded && v.p.cpu !== 'frozen' && !v.noCelular) || (typeof liveViews !== 'undefined' && liveViews.size > 0);
+  api.acordado(farmando && cfg.settings.semSuspender !== false);
+}
+setInterval(avisarAcordado, 30000);
+setTimeout(avisarAcordado, 5000);
 
 function openSettings() {
   const form = $('#form-settings');

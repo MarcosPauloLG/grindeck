@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('api', {
   apoioLinks: () => ipcRenderer.invoke('apoio:links'),
   apoioAbrir: (nome) => ipcRenderer.invoke('apoio:abrir', nome),
   idioma: (lang) => ipcRenderer.send('app:idioma', lang),
+  acordado: (farmando) => ipcRenderer.send('app:acordado', farmando),
+  acordadoEstado: () => ipcRenderer.invoke('app:acordado-estado'),
   notificar: (titulo, texto) => ipcRenderer.send('alerta:notificar', titulo, texto),
   celPush: (titulo, texto) => ipcRenderer.invoke('celular:push', titulo, texto),
   onTrayCommand: (cb) => ipcRenderer.on('tray:command', (_e, data) => cb(data)),

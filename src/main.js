@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog, clipboard, Notification,
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog, clipboard, powerSaveBlocker, Notification,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -26,6 +26,7 @@ const DEFAULT_CONFIG = {
   globalMuted: false,
   trayHintShown: false,
   settings: {
+    semSuspender: true,
     closeToTray: true,
     startInTray: false,
     launchAtStartup: false,
@@ -886,6 +887,16 @@ function registerIpc() {
     n.on('click', () => showWindow());
     n.show();
   });
+
+  // Não deixar o Windows suspender enquanto alguma conta farma (a tela pode apagar).
+  let acordadoId = null;
+  ipcMain.on('app:acordado', (e, farmando) => {
+    if (!fromMainWindow(e)) return;
+    const querer = !!farmando && config.settings.semSuspender !== false;
+    if (querer && acordadoId === null) acordadoId = powerSaveBlocker.start('prevent-app-suspension');
+    else if (!querer && acordadoId !== null) { powerSaveBlocker.stop(acordadoId); acordadoId = null; }
+  });
+  ipcMain.handle('app:acordado-estado', (e) => (fromMainWindow(e) ? acordadoId !== null && powerSaveBlocker.isStarted(acordadoId) : null));
 
   ipcMain.on('app:idioma', (e, lang) => {
     if (!fromMainWindow(e) || !['pt', 'en', 'es'].includes(lang)) return;
