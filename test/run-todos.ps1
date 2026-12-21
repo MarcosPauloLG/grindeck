@@ -23,6 +23,7 @@ foreach ($t in $testes) {
   $nome = $t.BaseName -replace '^run-', ''
   $marca = if ($ok) { if ($tent -gt 1) { 'OK (2a vez)' } else { 'OK' } } else { 'FALHOU' }
   Write-Host ('{0,-22} {1,-12} {2}' -f $nome, $marca, $linha)
+  if (-not $ok) { $saida -split "`n" | Where-Object { $_ -match '^\s*FAIL' } | ForEach-Object { Write-Host ('    ' + $_.Trim()) } }
   $res += [pscustomobject]@{ teste = $nome; ok = $ok }
 }
 $bad = @($res | Where-Object { -not $_.ok })
