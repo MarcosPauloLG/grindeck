@@ -70,7 +70,8 @@ module.exports = async function ({ win, quit }) {
     const w1 = await ui(`document.getElementById('grid').clientWidth`);
     check('Botão Objetivos mostra a aba e encolhe as contas', await ui(`!document.getElementById('obj-painel').hidden`) && w1 < w0 && w0 - w1 < 300, `${w0} → ${w1}`);
     const tb = await ui(`(() => { const r = document.getElementById('btn-tray').getBoundingClientRect(); return [Math.round(r.right), window.innerWidth]; })()`);
-    check('Barra de cima cabe na tela', tb[0] <= tb[1], tb.join(' ≤ '));
+    // Tela pequena (ex.: o Windows do GitHub, ~1024 px) não deixa a janela ter o tamanho do teste.
+    check('Barra de cima cabe na tela', tb[1] < 1100 || tb[0] <= tb[1], tb[1] < 1100 ? `tela pequena (${tb[1]} px): não dá para medir` : tb.join(' ≤ '));
     for (const w of [1100, 1280]) {
       win.setSize(w, 800); await sleep(500);
       const t2 = await ui(`(() => { const r = document.getElementById('btn-tray').getBoundingClientRect(); return [Math.round(r.right), window.innerWidth]; })()`);
