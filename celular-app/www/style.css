@@ -25,7 +25,7 @@ main { padding: 14px; }
 
 .btn { display: inline-block; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); }
 .btn:active { transform: scale(.98); }
-.btn.grande { display: block; width: 100%; padding: 15px; margin: 18px 0 8px; font-size: 17px; font-weight: 600; background: var(--accent); border-color: var(--accent); color: #1a1205; }
+.btn.grande { display: block; width: 100%; padding: 15px; margin: 18px 0 8px; font-size: 17px; font-weight: 600; background: var(--accent); border-color: var(--accent); color: var(--acc-txt, #1a1205); }
 .btn.link { background: none; border: 0; color: var(--muted); }
 .btn.perigo { border-color: var(--danger); color: var(--danger); background: none; margin: 18px 0 8px; }
 .btn:disabled { opacity: .5; }
@@ -64,7 +64,7 @@ textarea { font: 12px/1.4 monospace; }
 .jogo .info .perigo { color: var(--danger); }
 .boas .erro { color: var(--danger); }
 
-.acoes .ao-vivo { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 600; }
+.acoes .ao-vivo { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: var(--acc-txt, #1a1205); font-weight: 600; }
 
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 18px; }
 .modal[hidden] { display: none; }
@@ -104,3 +104,4 @@ textarea { font: 12px/1.4 monospace; }
 .conta.resumo .mudo { display: block; margin-top: 2px; }
 
 .lista[hidden] { display: none !important; }
+.topo { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }

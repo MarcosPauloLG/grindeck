@@ -66,6 +66,10 @@ contextBridge.exposeInMainWorld('api', {
   // Controle pelo celular
   celEstado: () => ipcRenderer.invoke('celular:estado'),
   celConectar: () => ipcRenderer.invoke('celular:conectar'),
+  celApkAbrir: () => ipcRenderer.invoke('celular:apk-abrir'),
+  celApkEstado: () => ipcRenderer.invoke('celular:apk-estado'),
+  celApkFechar: () => ipcRenderer.invoke('celular:apk-fechar'),
+  onCelApkBaixou: (fn) => ipcRenderer.on('celular:apk-baixou', () => fn()),
   celCancelar: () => ipcRenderer.invoke('celular:cancelar'),
   celPin: (pin, atual) => ipcRenderer.invoke('celular:pin', { pin, atual }),
   celRemover: (id) => ipcRenderer.invoke('celular:remover', id),

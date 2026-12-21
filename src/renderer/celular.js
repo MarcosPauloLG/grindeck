@@ -33,6 +33,17 @@ function celLerJogos() {
   Promise.all([...views.values()].map((v) => lerResumoJogo(v).catch(() => null))).finally(() => { celLendo = false; });
 }
 
+// Cores do tema do PC, para o app do celular combinar.
+const CEL_TEMA_VARS = ['bg', 'surface', 'surface-2', 'line', 'text', 'muted', 'accent', 'accent-2', 'danger', 'acc-txt'];
+function celTema() {
+  const cs = getComputedStyle(document.body);
+  const t = { nome: (cfg.settings && cfg.settings.tema) || 'grindeck' };
+  for (const k of CEL_TEMA_VARS) { const v = cs.getPropertyValue(`--${k}`).trim(); if (v) t[k] = v; }
+  const fundo = cs.backgroundImage;
+  if (fundo && fundo !== 'none' && !/url\(/i.test(fundo)) t.fundo = fundo;
+  return t;
+}
+
 function celLista() {
   celLerJogos();
   const hud = celHud();
@@ -49,7 +60,7 @@ function celLista() {
       lives: { on: !!(p.lives && p.lives.on), n: lv.length, pts: lv.reduce((s, x) => s + (x.balance || 0), 0), semLogin: lv.some((x) => x.loggedIn === false) },
     };
   });
-  return { jogos, contas, tudoMutado: !!cfg.globalMuted, v: 2 };
+  return { jogos, contas, tudoMutado: !!cfg.globalMuted, v: 2, tema: celTema() };
 }
 
 function celComando(conta, acao) {
@@ -187,6 +198,28 @@ async function celPintar(novo) {
   celEl('cel-ativo').textContent = i.ativo ? `Conexão aberta na porta ${i.porta} (só na sua rede).` : 'Conexão fechada.';
 }
 
+let celApkTimer = null;
+function celApkPintar(a) {
+  const box = celEl('cel-apk-qr');
+  clearInterval(celApkTimer);
+  if (!a || a.erro || !a.aberto) {
+    box.hidden = true;
+    if (a && a.erro) celMsg(a.erro, true);
+    return;
+  }
+  box.hidden = false;
+  celEl('cel-apk-img').src = a.img;
+  celEl('cel-apk-url').textContent = a.url;
+  celEl('cel-apk-baixou').textContent = a.baixou ? `· baixado ${a.baixou}x` : '';
+  const tick = () => {
+    const s = Math.max(0, Math.round((a.ate - Date.now()) / 1000));
+    celEl('cel-apk-tempo').textContent = `Vale por ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (!s) { clearInterval(celApkTimer); box.hidden = true; }
+  };
+  tick();
+  celApkTimer = setInterval(tick, 1000);
+}
+
 function celMsg(t, erro) { const m = celEl('cel-msg'); m.textContent = t || ''; m.classList.toggle('erro', !!erro); }
 
 async function celSalvarPin() {
@@ -213,6 +246,9 @@ function celIniciarTela() {
     celPintar(r);
   });
   celEl('cel-qr-fechar').addEventListener('click', async () => celPintar(await api.celCancelar()));
+  celEl('cel-apk').addEventListener('click', async () => celApkPintar(await api.celApkAbrir()));
+  celEl('cel-apk-fechar').addEventListener('click', async () => celApkPintar(await api.celApkFechar()));
+  api.onCelApkBaixou(async () => celApkPintar(await api.celApkEstado()));
   celEl('cel-qr-copiar').addEventListener('click', async () => {
     const i = await api.celEstado();
     if (!i || !i.qr || !i.qr.codigo) return;

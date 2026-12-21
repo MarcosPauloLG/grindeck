@@ -53,6 +53,14 @@ const I18N_MAIS = [
   ["📋 Copiar código","📋 Copy code","📋 Copiar código"],
   ["Para parear sem câmera, ou testar o app do celular no PC","To pair without a camera, or to test the phone app on the PC","Para emparejar sin cámara, o probar la app del móvil en el PC"],
   ["Código copiado. Na janela do celular, abra \"A câmera não funcionou?\" e cole. Vale só para este pareamento.","Code copied. In the phone window, open \"A câmera não funcionou?\" and paste. It only works for this pairing.","Código copiado. En la ventana del móvil, abre \"A câmera não funcionou?\" y pega. Vale solo para este emparejamiento."],
+  ["Instalar o app no celular","Install the app on the phone","Instalar la app en el móvil"],
+  ["📲 Baixar o app pelo QR","📲 Download the app by QR","📲 Descargar la app por QR"],
+  ["Android. O celular precisa estar no mesmo Wi-Fi deste PC.","Android. The phone must be on the same Wi-Fi as this PC.","Android. El móvil debe estar en la misma Wi-Fi que este PC."],
+  ["QR code para baixar o app","QR code to download the app","Código QR para descargar la app"],
+  ["No celular: aponte a câmera para o QR e abra o link. O download do Grindeck-Celular.apk começa; depois toque nele para instalar.","<b>On the phone:</b> point the camera at the QR and open the link. The download of <b>Grindeck-Celular.apk</b> starts; then tap it to install.","<b>En el móvil:</b> apunta la cámara al QR y abre el enlace. Empieza la descarga de <b>Grindeck-Celular.apk</b>; después tócalo para instalar."],
+  ["Se o Android perguntar, permita instalar apps desta fonte (o navegador). Endereço:","If Android asks, allow installing apps from this source (the browser). Address:","Si Android pregunta, permite instalar apps de esta fuente (el navegador). Dirección:"],
+  ["Fechar","Close","Cerrar"],
+  ["O APK não veio nesta versão do Grindeck.","The APK did not come with this Grindeck version.","El APK no vino en esta versión de Grindeck."],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],
@@ -250,6 +258,7 @@ const I18N_MAIS = [
 // Textos com números ou nomes no meio: [regex, inglês, espanhol]
 // Nomes dos bônus ("Bônus +15% XP…") NÃO são traduzidos: vêm da própria live e ficam como o canal escreve.
 const I18N_MAIS_PADROES = [
+  [/^· baixado (\d+)x$/, (m) => `· downloaded ${m[1]}x`, (m) => `· descargado ${m[1]}x`],
   [/^(.+) \((.*)\) travou$/, (m) => `${m[1]} (${m[2]}) crashed`, (m) => `${m[1]} (${m[2]}) se colgó`],
   [/^(.+): live da (Twitch|Kick) sem login$/, (m) => `${m[1]}: ${m[2]} stream not logged in`, (m) => `${m[1]}: directo de ${m[2]} sin sesión`],
   [/^Votar hoje no (.+)$/, (m) => `Vote today on ${m[1]}`, (m) => `Votar hoy en ${m[1]}`],

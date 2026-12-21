@@ -297,6 +297,7 @@ async function atualizar() {
     if (r.erro === 'removido') throw Object.assign(new Error('removido'), { codigo: 'removido' });
     if (r.erro) throw Object.assign(new Error(r.erro), { codigo: r.erro });
     lista = r;
+    aplicarTema(r.tema);
     // O PC conta a sala da nuvem (celulares pareados antes dela também passam a ter).
     if (typeof r.sala === 'string' && /^[A-Za-z0-9_-]{22}$/.test(r.sala) && pc.sala !== r.sala) { pc.sala = r.sala; gravar('pc', pc).catch(() => {}); }
     $('aviso-rede').hidden = true;
@@ -311,6 +312,26 @@ async function atualizar() {
     if (tela === 'contas') aviso('Sem conexão com o PC.');
   }
 }
+
+// Tema do PC: só cores e degradês (nada de imagem ou endereço).
+const TEMA_VARS = ['bg', 'surface', 'surface-2', 'line', 'text', 'muted', 'accent', 'accent-2', 'danger', 'acc-txt'];
+const corOk = (v) => typeof v === 'string' && v.length < 60 && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v.trim());
+const fundoOk = (v) => typeof v === 'string' && v.length < 600 && /^[a-z\-(),.%#\d\s]+$/i.test(v) && !/url|expression|image-set|var\(/i.test(v);
+let temaAtual = '';
+function aplicarTema(t) {
+  if (!t || typeof t !== 'object') return;
+  const chave = JSON.stringify(t);
+  if (chave === temaAtual) return;
+  temaAtual = chave;
+  const r = document.documentElement.style;
+  for (const k of TEMA_VARS) { if (corOk(t[k])) r.setProperty(`--${k}`, t[k].trim()); else r.removeProperty(`--${k}`); }
+  document.body.style.backgroundImage = fundoOk(t.fundo) ? t.fundo : '';
+  document.body.style.backgroundAttachment = 'fixed';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && corOk(t.bg)) meta.setAttribute('content', t.bg.trim());
+  try { localStorage.setItem('grindeck-tema', chave); } catch { /* sem espaço */ }
+}
+try { const t = JSON.parse(localStorage.getItem('grindeck-tema') || 'null'); if (t) aplicarTema(t); } catch { /* sem tema guardado */ }
 
 let abaJogos = 'jogos';
 const CPU_TXT = { normal: 'Normal', eco: 'Eco', frozen: 'Pausada' };

@@ -114,6 +114,28 @@ module.exports = async function ({ win, quit }) {
     const res = await c(`[...document.querySelectorAll('#lista-resumo .conta')].map((li) => li.innerText.replace(/\\s+/g, ' '))`);
     ok(res.length >= 2 && res.some((t) => /Teste pokeafk/.test(t) && /lives? |live no ar/.test(t)), 'Aba Resumo lista todas as contas, com as lives', res.join(' | '));
     await foto('cel-7-resumo.png');
+
+    // Tema do PC vai para o celular.
+    await ui(`cfg.settings = { ...cfg.settings, tema: 'fogo' }; aplicarTema('fogo'); true`);
+    await c(`atualizar(); true`);
+    await sleep(1500);
+    const acc = await c(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`);
+    ok(acc === '#ff8a1f', 'Celular usa as cores do tema do PC (Fogo)', acc);
+    ok(await c(`/gradient/.test(document.body.style.backgroundImage)`), 'Celular usa o fundo do tema do PC');
+    await foto('cel-8-tema-fogo.png');
+    await ui(`cfg.settings = { ...cfg.settings, tema: 'grindeck' }; aplicarTema('grindeck'); true`);
+
+    // Baixar o APK pelo QR.
+    const ap = await ui(`api.celApkAbrir()`);
+    ok(ap && ap.aberto && /^http:\/\/.+\/grindeck-celular-[0-9a-f]{12}\.apk$/.test(ap.url) && /^data:image/.test(ap.img), 'PC abre o endereço do APK com QR', ap && (ap.url || ap.erro));
+    const baixar = (u) => new Promise((r) => { const q = http.get(u.replace(/\/\/[^:/]+:/, '//127.0.0.1:'), (res) => { let n = 0; res.on('data', (d) => { n += d.length; }); res.on('end', () => r({ st: res.statusCode, tipo: res.headers['content-type'], n })); }); q.on('error', (e) => r({ st: 0, e: e.message })); });
+    const d1 = await baixar(ap.url);
+    ok(d1.st === 200 && /android\.package-archive/.test(d1.tipo) && d1.n > 1e6, 'Celular baixa o APK pelo endereço', JSON.stringify(d1));
+    const d2 = await baixar(ap.url.replace(/[0-9a-f]{12}\.apk$/, '000000000000.apk'));
+    ok(d2.st === 404, 'Endereço sem o código certo não baixa nada', String(d2.st));
+    const ap2 = await ui(`api.celApkFechar()`);
+    const d3 = await baixar(ap.url);
+    ok(!ap2.aberto && d3.st === 0, 'Fechar desliga o endereço do APK', String(d3.st));
     await c(`document.querySelector('[data-aba="jogos"]').click(); true`);
     await sleep(300); await c(`[...document.querySelectorAll('#lista-jogos .jogo')].find((li) => /PokeAFK/.test(li.textContent)).click(); true`); await sleep(800);
     await sleep(1200);

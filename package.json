@@ -1,7 +1,7 @@
 {
   "name": "grindeck",
   "productName": "Grindeck",
-  "version": "0.8.0-tudo.22",
+  "version": "0.8.0-tudo.23",
   "description": "Várias contas de jogos idle em painéis, cada uma com login separado.",
   "main": "src/main.js",
   "author": "Grindeck",
@@ -40,6 +40,12 @@
         "owner": "MarcosPauloLG",
         "repo": "grindeck",
         "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "celular-app/android/app/build/outputs/apk/release/app-release.apk",
+        "to": "Grindeck-Celular.apk"
       }
     ]
   },

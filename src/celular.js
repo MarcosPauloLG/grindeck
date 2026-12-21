@@ -360,6 +360,9 @@ function iniciar(opcoes) {
   carregar();
   aovivo.iniciar({ pedirTela, getConfig: opcoes.getConfig || (() => ({ panels: [] })), navtrava: opcoes.navtrava || null });
   ipcMain.handle('celular:estado', (e) => (ehJanela(e) ? estado() : null));
+  ipcMain.handle('celular:apk-abrir', (e) => (ehJanela(e) ? apkAbrir() : null));
+  ipcMain.handle('celular:apk-estado', (e) => (ehJanela(e) ? apkEstado() : null));
+  ipcMain.handle('celular:apk-fechar', (e) => { if (ehJanela(e)) apkFechar(); return ehJanela(e) ? apkEstado() : null; });
   ipcMain.handle('celular:conectar', (e) => (ehJanela(e) ? conectar() : null));
   ipcMain.handle('celular:cancelar', async (e) => {
     if (!ehJanela(e)) return null;
@@ -400,6 +403,56 @@ function iniciar(opcoes) {
   setInterval(() => { if (qr && Date.now() > qr.ate) { qr = null; atualizarServidor().then(avisarTela).catch(() => {}); } }, 15000).unref();
 }
 
-function parar() { aovivo.fecharTodas(); nuvem.desligar(); if (servidor) fecharServidor(); }
+// Baixar o app pelo QR: um endereço só para o APK, aberto por 10 minutos na rede de casa.
+// O nome do arquivo tem uma parte aleatória: quem não viu o QR não acha o endereço.
+const APK_PORTAS = process.env.MULTIIDLE_SELFTEST ? [47920, 47921, 47922] : [47820, 47821, 47822];
+const APK_VALIDADE = 10 * 60 * 1000;
+let apk = null; // { srv, porta, nome, ate, timer, baixou }
+function apkArquivo() {
+  const l = [
+    path.join(process.resourcesPath || '', 'Grindeck-Celular.apk'),
+    path.join(__dirname, '..', 'celular-app', 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
+  ];
+  return l.find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || null;
+}
+function apkFechar() {
+  if (!apk) return;
+  clearTimeout(apk.timer);
+  try { apk.srv.close(); } catch { /* já fechado */ }
+  apk = null;
+}
+function apkEstado() {
+  if (!apk) return { aberto: false, tem: !!apkArquivo() };
+  const ips = enderecos();
+  const url = `http://${ips[0]}:${apk.porta}/${apk.nome}`;
+  const q = qrcode(0, 'L'); q.addData(url); q.make();
+  return { aberto: true, tem: true, url, outros: ips.slice(1).map((ip) => `http://${ip}:${apk.porta}/${apk.nome}`), img: q.createDataURL(8, 4), ate: apk.ate, baixou: apk.baixou };
+}
+async function apkAbrir() {
+  const arq = apkArquivo();
+  if (!arq) return { erro: 'O APK não veio nesta versão do Grindeck.' };
+  if (!enderecos().length) return { erro: 'O PC não está conectado a nenhuma rede Wi-Fi ou cabo.' };
+  apkFechar();
+  const nome = `grindeck-celular-${crypto.randomBytes(6).toString('hex')}.apk`;
+  const srv = http.createServer((req, res) => {
+    if (req.method !== 'GET' || (req.url || '').split('?')[0] !== `/${nome}`) { res.writeHead(404); res.end(); return; }
+    let tam = 0; try { tam = fs.statSync(arq).size; } catch { /* some */ }
+    res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': tam, 'Content-Disposition': 'attachment; filename="Grindeck-Celular.apk"' });
+    fs.createReadStream(arq).pipe(res);
+    if (apk) apk.baixou += 1;
+    const w = janela(); if (w && !w.isDestroyed()) w.webContents.send('celular:apk-baixou');
+  });
+  for (const p of APK_PORTAS) {
+    const ok = await new Promise((r) => { srv.once('error', () => r(false)); srv.listen(p, HOST, () => r(true)); });
+    if (ok) {
+      apk = { srv, porta: p, nome, ate: Date.now() + APK_VALIDADE, baixou: 0 };
+      apk.timer = setTimeout(apkFechar, APK_VALIDADE);
+      return apkEstado();
+    }
+  }
+  return { erro: 'As portas 47820 a 47822 estão ocupadas.' };
+}
+
+function parar() { apkFechar(); aovivo.fecharTodas(); nuvem.desligar(); if (servidor) fecharServidor(); }
 
 module.exports = { iniciar, parar, _teste: { estado: () => estado(), porta: () => porta, qrConteudo: () => (qr ? qr.conteudo : null) } };
