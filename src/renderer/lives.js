@@ -66,7 +66,7 @@ function sanitizeLives(l) {
 // Opções gerais das lives (valem para todas as contas; ficam em cfg.settings.livesOpc).
 const LIVES_OPC = [
   { id: 'farm', nome: 'Farmar pontos', desc: 'Assiste as lives das contas com lives ligadas e junta os pontos' },
-  { id: 'bau', nome: 'Pegar baú sozinho', desc: 'Clica no baú de pontos da Twitch quando ele aparece' },
+  { id: 'bau', nome: 'Pegar baú sozinho', desc: 'Clica no baú de pontos da Twitch quando ele aparece e resgata o baú diário da Kick' },
   { id: 'leve', nome: 'Lives em modo leve', desc: 'Assiste sem vídeo (mais leve que 160p); sempre ligado', fixo: true },
   { id: 'simult', nome: 'Lives ao mesmo tempo', desc: 'Desligado: só 1 live por site em cada conta' },
   { id: 'bonus', nome: 'Resgatar bônus do jogo', desc: 'Troca os pontos pelo prêmio escolhido em cada conta' },
@@ -576,7 +576,8 @@ async function act(lv) {
   const L = lv.p.lives;
   const chest = lv.site === 'twitch' && L.chest && livesOpc().bau && !!lv.claimId;
   const redeem = await redeemDue(lv);
-  if (!chest && !redeem) return;
+  const daily = dailyDue(lv);
+  if (!chest && !redeem && !daily) return;
   lv.busy = true;
   try {
     await withPage(lv, async () => {
@@ -584,6 +585,7 @@ async function act(lv) {
         if (!(await waitTwitchPoints(lv))) throw new Error('os pontos não apareceram no chat');
         if (chest) await claimChest(lv);
       }
+      if (daily) await claimKickDaily(lv);
       if (redeem) await doRedeem(lv);
     });
   } catch (err) {
@@ -620,6 +622,59 @@ async function claimChest(lv) {
   } else {
     lv.note = 'cliquei no baú mas ele continua lá; tento de novo no próximo minuto';
   }
+}
+
+// Baú diário da Kick (Daily Rewards): 1h assistindo qualquer live no dia (UTC) libera
+// um prêmio. Lê o desafio do dia e, se estiver liberado, resgata, com o login da conta.
+const KICK_DAILY = `(async () => {
+  const ck = (n) => { const c = document.cookie.split('; ').find((x) => x.startsWith(n + '=')); return c ? decodeURIComponent(c.slice(n.length + 1)) : null; };
+  const end = Date.now() + 30000; let token = ck('session_token');
+  while (!token && Date.now() < end) { await new Promise((r) => setTimeout(r, 500)); token = ck('session_token'); }
+  if (!token) return { ok: false, reason: 'sem o login na página' };
+  const H = { Accept: 'application/json', 'Content-Type': 'application/json', 'x-app-platform': 'web', Authorization: 'Bearer ' + token };
+  const base = 'https://web.kick.com/api/v1/gamification';
+  const r = await fetch(base + '/challenges', { headers: H, credentials: 'include' });
+  if (r.status === 401) return { ok: false, reason: 'sem login na Kick' };
+  const b = await r.json().catch(() => null);
+  const lista = b && b.data ? (Array.isArray(b.data) ? b.data : (b.data.challenges || [b.data])) : [];
+  const d = lista.find((c) => c && c.recurrence !== 'one_off' && c.condition && c.condition.type === 'watch_time_minutes') || lista[0];
+  if (!d) return { ok: false, reason: 'desafio do dia não encontrado' };
+  const prog = d.condition ? { min: d.condition.progress, alvo: d.condition.threshold } : {};
+  if (d.status === 'claimed') return { ok: true, status: 'claimed', ...prog };
+  if (d.status !== 'claimable') return { ok: true, status: d.status || '?', ...prog };
+  const c = await fetch(base + '/challenges/' + d.id + '/claim', { method: 'POST', headers: H, credentials: 'include', body: '{}' });
+  const cb = await c.json().catch(() => null);
+  if (!c.ok) return { ok: false, reason: 'resgate recusado (' + c.status + ')' };
+  const w = cb && cb.data && cb.data.winner;
+  return { ok: true, status: 'resgatado', raridade: w ? w.rarity : '', ...prog };
+})()`;
+const kickDaily = new Map(); // conta -> { dia, feito, proxima }
+const diaUtc = () => new Date().toISOString().slice(0, 10);
+function dailyDue(lv) {
+  if (lv.site !== 'kick' || !lv.p.lives.chest || !livesOpc().bau) return false;
+  const k = kickDaily.get(lv.p.id);
+  if (!k || k.dia !== diaUtc()) return true;
+  return !k.feito && Date.now() >= k.proxima;
+}
+async function claimKickDaily(lv) {
+  const dia = diaUtc();
+  const r = await runIn(lv, KICK_DAILY, 45000).catch((err) => ({ ok: false, reason: err.message }));
+  const k = { dia, feito: false, proxima: Date.now() + 15 * 60000 };
+  if (r && r.ok && (r.status === 'claimed' || r.status === 'resgatado')) {
+    k.feito = true;
+    lv.kickDaily = r.status === 'resgatado' ? 'baú diário resgatado' : 'baú diário já pego hoje';
+    if (r.status === 'resgatado') {
+      if (typeof objetivoEvento === 'function') objetivoEvento('bau');
+      log(`${lv.p.name}: pegou o baú diário da Kick${r.raridade ? ` (${r.raridade})` : ''}`);
+    }
+  } else if (r && r.ok) {
+    lv.kickDaily = r.alvo ? `baú diário: ${Math.min(r.min || 0, r.alvo)}/${r.alvo} min` : 'baú diário ainda não liberado';
+  } else {
+    k.proxima = Date.now() + 60 * 60000;
+    lv.kickDaily = `baú diário: ${(r && r.reason) || 'não deu'}`;
+  }
+  kickDaily.set(lv.p.id, k);
+  for (const o of liveViews.values()) if (o.p.id === lv.p.id && o.site === 'kick') { o.kickDaily = lv.kickDaily; renderLive(o); }
 }
 
 // Precisa resgatar agora? Confere tudo sem abrir página.
@@ -719,6 +774,7 @@ function renderLive(lv) {
   const parts = [];
   if (lv.balanceText) parts.push(`${lv.balanceText} pontos`);
   if (lv.lastChest) parts.push(`baú às ${new Date(lv.lastChest).toLocaleTimeString('pt-BR').slice(0, 5)}`);
+  if (lv.kickDaily) parts.push(lv.kickDaily);
   if (lv.lastRedeemMsg) parts.push(lv.lastRedeemMsg);
   if (lv.note) parts.push(lv.note);
   const info = $('.info', lv.el);

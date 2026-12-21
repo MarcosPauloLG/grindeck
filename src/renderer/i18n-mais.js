@@ -31,6 +31,8 @@ const I18N_MAIS = [
   ['Mostrar lives desta conta', 'Show this account\'s streams', 'Mostrar directos de esta cuenta'],
   ['Lives e bônus', 'Streams and bonuses', 'Directos y bonos'],
   ['📺 Lives e bônus', '📺 Streams and bonuses', '📺 Directos y bonos'],
+  ['Coletar o baú de bônus da Twitch e o baú diário da Kick sozinho', 'Collect the Twitch bonus chest and the Kick daily chest automatically', 'Recoger solo el cofre de bono de Twitch y el cofre diario de Kick'],
+  ['Clica no baú de pontos da Twitch quando ele aparece e resgata o baú diário da Kick', 'Clicks the Twitch points chest when it shows up and claims the Kick daily chest', 'Hace clic en el cofre de puntos de Twitch cuando aparece y canjea el cofre diario de Kick'],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],
