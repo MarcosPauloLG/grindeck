@@ -60,7 +60,7 @@ module.exports = async function ({ win, quit }) {
   const lista = [...tudo].map(([k, o]) => o + '\t' + k).join('\n');
   fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, 'falta.tsv'), lista);
   // Sobram só nomes dados pelo usuário, endereços, itens do jogo e falsos positivos.
-  const reais = [...tudo.keys()].filter((k) => !/Conta \d|https?:|Pokébola|Português|Mirror|E\.g\.|Poké XP/.test(k));
+  const reais = [...tudo.keys()].filter((k) => !/Conta \d|https?:|Pokébola|Português|^Bônus|Mirror|E\.g\.|Poké XP/.test(k));
   console.log((reais.length === 0 ? 'PASS' : 'FAIL') + '  Todas as janelas abertas em inglês, sem texto em português' + (reais.length ? '  (' + reais.join(' | ') + ')' : ''));
   console.log('RESULTADO: ' + (reais.length === 0 ? 1 : 0) + '/1 passaram');
   quit();

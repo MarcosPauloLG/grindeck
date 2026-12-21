@@ -226,10 +226,9 @@ const I18N_MAIS = [
 ];
 
 // Textos com números ou nomes no meio: [regex, inglês, espanhol]
+// Nomes dos bônus ("Bônus +15% XP…") NÃO são traduzidos: vêm da própria live e ficam como o canal escreve.
 const I18N_MAIS_PADROES = [
   [/^Lives de (.+)$/, (m) => `${m[1]} streams`, (m) => `Directos de ${m[1]}`],
-  [/^Bônus \+(\d+)% (.+?)( ★)?$/, (m) => `+${m[1]}% ${m[2]} bonus${m[3] || ''}`, (m) => `Bono +${m[1]}% ${m[2]}${m[3] || ''}`],
-  [/^Bônus de \+(\d+)% (.+)$/, (m) => `+${m[1]}% ${m[2]} bonus`, (m) => `Bono de +${m[1]}% ${m[2]}`],
   [/^Igual a (.+)$/, (m) => `Same as ${m[1]}`, (m) => `Igual a ${m[1]}`],
   [/^Compra automática · (.+)$/, (m) => `Auto purchase · ${m[1]}`, (m) => `Compra automática · ${m[1]}`],
   [/^(.+) \(([\d.,]+) de ouro\)$/, (m) => `${m[1]} (${m[2]} gold)`, (m) => `${m[1]} (${m[2]} de oro)`],
