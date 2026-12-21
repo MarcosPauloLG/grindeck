@@ -59,7 +59,7 @@ const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
 // Links da aba Apoiar. Cartão (Mercado Pago): vazio = o cartão não aparece.
 const APOIO_LINKS = {
-  cartao: '',
+  cartao: 'https://link.mercadopago.com.br/grindeck',
   github: 'https://github.com/MarcosPauloLG/grindeck',
 };
 

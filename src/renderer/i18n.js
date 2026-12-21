@@ -457,7 +457,8 @@ function i18nNo(n) {
   const en = i18nAchar(k);
   if (en == null) { i18nTexto.delete(n); return; }
   i18nTexto.set(n, base);
-  const novo = base.replace(k, en);
+  // Com espaços duplos no meio, a chave (normalizada) não aparece igual no texto: troca tudo, mantendo as pontas.
+  const novo = base.includes(k) ? base.replace(k, en) : base.match(/^\s*/)[0] + en + base.match(/\s*$/)[0];
   if (n.textContent !== novo) n.textContent = novo;
 }
 

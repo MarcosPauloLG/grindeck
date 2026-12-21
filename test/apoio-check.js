@@ -17,10 +17,9 @@ module.exports = async function ({ win, quit }) {
     await sleep(600);
     check('Abre as Configurações na aba Apoiar', await ui(`document.getElementById('dlg-settings').open && document.querySelector('#dlg-settings .cfg-sec.on').dataset.sec === 'apoiar'`));
     check('PIX com QR code', await ui(`document.querySelector('.apoio-card.pix .doar-qr').naturalWidth > 0`));
-    check('Sem link do cartão, o cartão fica escondido', await ui(`document.getElementById('apoio-cartao').hidden && getComputedStyle(document.getElementById('apoio-cartao')).display === 'none'`));
-    check('Link do cartão vazio não abre', await ui(`api.apoioAbrir('cartao')`) === false);
+    check('Com o link, o cartão do Mercado Pago aparece', await ui(`!document.getElementById('apoio-cartao').hidden && getComputedStyle(document.getElementById('apoio-cartao')).display !== 'none'`));
     check('Link de fora não abre', await ui(`api.apoioAbrir('https://exemplo.invalid')`) === false && await ui(`api.apoioAbrir('__proto__')`) === false);
-    check('Só o GitHub está liberado', JSON.stringify(await ui(`api.apoioLinks()`)) === '["github"]');
+    check('Cartão e GitHub liberados', JSON.stringify(await ui(`api.apoioLinks()`)) === '["cartao","github"]');
     await shot('apoiar.png');
     await ui(`document.getElementById('dlg-settings').close(); true`); await sleep(300); await shot('apoiar-barra.png');
     await ui(`document.getElementById('btn-apoiar').click(); true`); await sleep(400);
