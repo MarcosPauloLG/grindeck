@@ -1518,3 +1518,6 @@ mark.cfg-achou { background: rgba(250, 204, 21, .35); color: inherit; border-rad
 .apoio-outra b { font-size: 13px; }
 .apoio-outra small { color: var(--muted); font-size: 11px; line-height: 1.35; }
 dialog.cfg .cfg-sec[data-sec="apoiar"] > header { display: none; }
+.btn.apoiar-top { background: #7c3aed; border-color: #8b5cf6; color: #fff; font-weight: 600; }
+.btn.apoiar-top:hover { background: #8b5cf6; border-color: #a78bfa; }
+.btn.apoiar-top .coracao { color: #fff; font-size: 14px; }

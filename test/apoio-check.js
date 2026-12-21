@@ -12,7 +12,8 @@ module.exports = async function ({ win, quit }) {
   try {
     await sleep(4000);
     check('Botão Apoiar na barra lateral', await ui(`!!document.getElementById('btn-apoiar') && document.getElementById('btn-apoiar').offsetHeight > 0`));
-    await ui(`document.getElementById('btn-apoiar').click(); true`);
+    check('Botão roxo Apoiar na barra de cima', await ui(`(() => { const b = document.getElementById('btn-apoiar-top'); return !!b && b.offsetHeight > 0 && /Apoiar/.test(b.textContent) && getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'; })()`));
+    await ui(`document.getElementById('btn-apoiar-top').click(); true`);
     await sleep(600);
     check('Abre as Configurações na aba Apoiar', await ui(`document.getElementById('dlg-settings').open && document.querySelector('#dlg-settings .cfg-sec.on').dataset.sec === 'apoiar'`));
     check('PIX com QR code', await ui(`document.querySelector('.apoio-card.pix .doar-qr').naturalWidth > 0`));
@@ -21,6 +22,8 @@ module.exports = async function ({ win, quit }) {
     check('Link de fora não abre', await ui(`api.apoioAbrir('https://exemplo.invalid')`) === false && await ui(`api.apoioAbrir('__proto__')`) === false);
     check('Só o GitHub está liberado', JSON.stringify(await ui(`api.apoioLinks()`)) === '["github"]');
     await shot('apoiar.png');
+    await ui(`document.getElementById('dlg-settings').close(); true`); await sleep(300); await shot('apoiar-barra.png');
+    await ui(`document.getElementById('btn-apoiar').click(); true`); await sleep(400);
     await clipboard.writeText('');
     await ui(`document.querySelector('[data-apoio-copiar]').click(); true`);
     await sleep(500);

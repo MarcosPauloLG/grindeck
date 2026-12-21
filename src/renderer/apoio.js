@@ -26,6 +26,7 @@ api.apoioLinks().then((links) => {
 }).catch(() => {});
 
 $('#btn-apoiar').addEventListener('click', apoioAbrirAba);
+$('#btn-apoiar-top').addEventListener('click', apoioAbrirAba);
 
 document.querySelector('#dlg-settings .cfg-sec[data-sec="apoiar"]').addEventListener('click', async (e) => {
   const abrir = e.target.closest('[data-apoio]');
