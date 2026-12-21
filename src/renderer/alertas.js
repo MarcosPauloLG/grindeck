@@ -167,6 +167,14 @@ function initAlertas() {
     alertaUltimoSom = 0;
     alertaSom(Number($('#alerta-volume').value));
     if (api.notificar) api.notificar('Grindeck · Teste', 'Assim chega um alerta do Grindeck.');
+    if (api.celPush) {
+      const n = $('#alerta-cel-nota');
+      api.celPush('Grindeck · Teste', 'Assim chega um aviso do Grindeck no celular.').then((r) => {
+        if (!n) return;
+        const ERR = { 'sem-celular': 'nenhum celular permitiu as notificações ainda', 'sem-ponte': 'o PC não está conectado à ponte da internet', limite: 'limite de avisos do dia' };
+        n.textContent = r && r.ok ? 'Celular: teste enviado. Chegou?' : `Celular: não deu para enviar (${(r && (ERR[r.erro] || r.erro)) || 'erro'}).`;
+      }).catch(() => {});
+    }
   });
   // Pendências: no sino (a cada 15 s) e no topo da janela de avisos.
   $('#btn-avisos').addEventListener('click', alertasPintarPend);

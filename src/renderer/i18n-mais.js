@@ -66,6 +66,7 @@ const I18N_MAIS = [
   ["A notificação do Windows só aparece quando o Grindeck não está na frente.","The Windows notification only shows when Grindeck is not in front.","La notificación de Windows solo aparece cuando Grindeck no está al frente."],
   ["Celular: os avisos chegam no app Grindeck Celular, mesmo fechado e fora de casa.","Phone: alerts arrive in the Grindeck phone app, even closed and away from home.","Móvil: los avisos llegan a la app Grindeck del móvil, aunque esté cerrada y fuera de casa."],
   ["Celular: conecte o app Grindeck Celular (Configurações > Celular) e permita as notificações nele para receber os avisos.","Phone: connect the Grindeck phone app (Settings > Phone) and allow notifications in it to get the alerts.","Móvil: conecta la app Grindeck del móvil (Ajustes > Móvil) y permite las notificaciones en ella para recibir los avisos."],
+  ['Celular: teste enviado. Chegou?', 'Phone: test sent. Did it arrive?', 'Móvil: prueba enviada. ¿Llegó?'],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],
@@ -263,6 +264,7 @@ const I18N_MAIS = [
 // Textos com números ou nomes no meio: [regex, inglês, espanhol]
 // Nomes dos bônus ("Bônus +15% XP…") NÃO são traduzidos: vêm da própria live e ficam como o canal escreve.
 const I18N_MAIS_PADROES = [
+  [/^Celular: não deu para enviar \((.+)\)\.$/, (m) => `Phone: could not send (${m[1]}).`, (m) => `Móvil: no se pudo enviar (${m[1]}).`],
   [/^· baixado (\d+)x$/, (m) => `· downloaded ${m[1]}x`, (m) => `· descargado ${m[1]}x`],
   [/^(.+) \((.*)\) travou$/, (m) => `${m[1]} (${m[2]}) crashed`, (m) => `${m[1]} (${m[2]}) se colgó`],
   [/^(.+): live da (Twitch|Kick) sem login$/, (m) => `${m[1]}: ${m[2]} stream not logged in`, (m) => `${m[1]}: directo de ${m[2]} sin sesión`],
