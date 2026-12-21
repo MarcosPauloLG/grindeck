@@ -54,12 +54,12 @@ function conectar(m) {
     if (msg.t === 'pong') return;
     if (msg.t === 'sessao.renovada' && msg.token) { m.token = msg.token; return; }
     if (msg.t === 'captcha.pedir') return encerrar(m, 'captcha');
-    if (msg.t === 'welcome') { m.boasVindas = true; m.falhas = 0; m.conectado = true; if (!m.inicioEm) m.inicioEm = Date.now(); avisar(m); }
     if (msg.estado) {
       const { pokemons, pkMud, pkFora, dexMud, dexFora, ...resto } = msg.estado;
       m.atual = msg.estado.cheio || !m.atual || msg.t === 'welcome' ? resto : Object.assign(m.atual, resto);
       if (!m.ini && typeof m.atual.xp === 'number') m.ini = { xp: m.atual.xp, gold: m.atual.gold };
     }
+    if (msg.t === 'welcome') { m.boasVindas = true; m.falhas = 0; m.conectado = true; if (!m.inicioEm) m.inicioEm = Date.now(); avisar(m); }
   };
   ws.onerror = () => {};
   ws.onclose = (e) => {
@@ -89,7 +89,7 @@ function iniciar(opts) {
     if (motores.has(id)) return { ok: true };
     const m = { id, nick: String(d.nick), token: String(d.token), disp: d.disp ? String(d.disp) : null, ua: String(d.ua || ''), falhas: 0, criadoEm: Date.now() };
     motores.set(id, m);
-    m.relogio = setInterval(() => avisar(m), 60000);
+    m.relogio = setInterval(() => avisar(m), 10000);
     conectar(m);
     return { ok: true };
   });
