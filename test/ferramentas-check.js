@@ -15,6 +15,11 @@ module.exports = async function ({ win, quit }) {
   check(/Cerulean Cave[\s\S]*Rota 12/.test(await ui(`document.getElementById('obj-painel').innerText`)), 'Ordem por ouro/h troca a lista');
   await sleep(300);
   const img = await win.webContents.capturePage(); require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'ferramentas-tela.png'), img.toPNG());
+  check(/Presets em 1 clique/i.test(t) && /AFK noite/.test(t), 'Presets aparecem na aba');
+  await ui(`document.querySelector('[data-preset="pausar"]').click(); true`); await sleep(800);
+  check(await ui(`accountsOf(${JSON.stringify(gid)}).every((p) => p.cpu === 'frozen')`) === true, 'Pausar tudo pausa as contas do jogo');
+  await ui(`document.querySelector('[data-preset="jogar"]').click(); true`); await sleep(800);
+  check(await ui(`accountsOf(${JSON.stringify(gid)}).every((p) => p.cpu === 'normal')`) === true, 'Jogar volta ao normal');
   await ui(`document.querySelector('[data-oa-modo="obj"]').click(); true`); await sleep(300);
   check(/Diários/.test(await ui(`document.getElementById('obj-painel').innerText`)), 'Aba Objetivos continua funcionando');
   console.log(`RESULTADO: ${ok}/${n} passaram`); quit();

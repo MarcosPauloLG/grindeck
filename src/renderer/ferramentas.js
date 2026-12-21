@@ -66,6 +66,41 @@ function guiaHtml() {
     <small class="fr-nota">Medido nas suas contas. ● = onde alguma conta está agora.</small></div>`;
 }
 
+// ---------------------------------------------------------------- Presets
+// Um clique muda todas as contas do jogo. No PokeIdle o "AFK" usa o motor sem
+// navegador; nos outros jogos, o modo Eco. "Jogar" volta tudo ao normal.
+const PRESETS = [
+  { id: 'afk', nome: '🌙 AFK noite', desc: 'Todas farmando gastando o mínimo: PokeIdle sem navegador (com passe diário), os outros em Eco e mudos.' },
+  { id: 'jogar', nome: '🎮 Jogar', desc: 'Volta tudo ao normal: abre o jogo das contas sem navegador e tira do Eco/Pausado.' },
+  { id: 'pausar', nome: '⏸️ Pausar tudo', desc: 'Para todas as contas do jogo (quase não usa CPU).' },
+];
+function presetsHtml(g) {
+  return `<div class="oa-sec"><b>Presets em 1 clique</b><div class="fr-presets">${PRESETS.map((p) => `<button type="button" class="fr-item fr-preset" data-fr="preset" data-preset="${p.id}" data-game="${esc(g.id)}" title="${esc(p.desc)}">${p.nome}</button>`).join('')}</div></div>`;
+}
+async function aplicarPreset(gameId, id) {
+  const vs = accountsOf(gameId).map((p) => views.get(p.id)).filter(Boolean);
+  for (const v of vs) {
+    const idle = gameKind(v.p) === 'pokeidle';
+    if (id === 'afk') {
+      if (idle && typeof motorLigar === 'function') {
+        if (!motorPasseLigado(v)) motorPasseAlternar(v);
+        if (!v.semNavegador) await motorLigar(v);
+      }
+      if (!v.semNavegador) { v.p.muted = true; setPanelCpu(v, 'eco'); }
+    } else if (id === 'jogar') {
+      if (v.semNavegador) await motorVerJogo(v);
+      setPanelCpu(v, 'normal');
+    } else if (id === 'pausar') {
+      if (v.semNavegador) await motorVerJogo(v);
+      setPanelCpu(v, 'frozen');
+    }
+  }
+  save();
+  const p = PRESETS.find((x) => x.id === id);
+  toast(`${p ? p.nome : 'Preset'} aplicado em ${vs.length} conta(s).`);
+  setTimeout(renderObjPainel, 400);
+}
+
 // ---------------------------------------------------------------- Ferramentas
 function contaLinha(v) {
   const on = !!v.semNavegador;
@@ -82,7 +117,7 @@ function ferramentasHtml(jogos) {
   return jogos.map((g) => {
     const vs = accountsOf(g.id).map((p) => views.get(p.id)).filter(Boolean);
     const k = vs[0] ? gameKind(vs[0].p) : null;
-    const tit = jogos.length > 1 ? `<div class="oa-jogo-tit">${esc(g.name)}</div>` : '';
+    const tit = (jogos.length > 1 ? `<div class="oa-jogo-tit">${esc(g.name)}</div>` : '') + (vs.length ? presetsHtml(g) : '');
     if (k === 'pokeidle') {
       return `<div class="oa-jogo">${tit}
         <div class="oa-sec"><b>Contas</b><small class="fr-nota">⚡ sem navegador · 🎟️ passe diário sozinho · 🛒 compra automática</small>${vs.map(contaLinha).join('')}</div>
@@ -94,7 +129,7 @@ function ferramentasHtml(jogos) {
         ${k === 'pokemoon' ? `<button type="button" class="fr-item" data-fr="rmt">💰 Dinheiro real (RMT) das contas…</button>` : ''}
       </div></div>`;
     }
-    return `<div class="oa-jogo">${tit}<div class="oa-vazio">Ainda não há ferramentas para ${esc(g.name)}.</div></div>`;
+    return `<div class="oa-jogo">${tit}</div>`;
   }).join('');
 }
 
@@ -111,5 +146,6 @@ function ferramentasClique(t) {
   else if (acao === 'restock' && v) openRestock(v);
   else if (acao === 'hunts') { const p = accountsOf(b.dataset.game)[0]; openHunts(b.dataset.game, p && p.id); }
   else if (acao === 'rmt') openRmt();
+  else if (acao === 'preset') aplicarPreset(b.dataset.game, b.dataset.preset);
   return true;
 }

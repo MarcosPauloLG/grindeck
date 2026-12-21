@@ -1587,3 +1587,6 @@ dialog.guia .link-btn:hover { color: var(--text); }
 .fr-conta .fr-nome { flex: 1 0 100%; font-weight: 600; }
 .fr-conta .fr-btn:not(.mini) { flex: 1; }
 .fr-conta .fr-btn:not(.mini) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fr-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fr-presets .fr-item { margin-top: 0; text-align: center; }
+.fr-presets .fr-item:first-child { grid-column: 1 / -1; }

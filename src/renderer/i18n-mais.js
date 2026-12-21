@@ -101,6 +101,13 @@ const I18N_MAIS = [
   ['Voltar para o navegador', 'Back to the browser', 'Volver al navegador'],
   ['Sem navegador: resgatar o passe diário sozinho', 'No browser: claim the daily pass by itself', 'Sin navegador: reclamar el pase diario solo'],
   ['Compra automática (Pokébola, Potion, Revive)', 'Auto buy (Poké Ball, Potion, Revive)', 'Compra automática (Poké Ball, Potion, Revive)'],
+  ['Presets em 1 clique', '1-click presets', 'Presets en 1 clic'],
+  ['🌙 AFK noite', '🌙 AFK night', '🌙 AFK noche'],
+  ['🎮 Jogar', '🎮 Play', '🎮 Jugar'],
+  ['⏸️ Pausar tudo', '⏸️ Pause all', '⏸️ Pausar todo'],
+  ['Todas farmando gastando o mínimo: PokeIdle sem navegador (com passe diário), os outros em Eco e mudos.', 'All farming using the minimum: PokeIdle without browser (with daily pass), the others in Eco and muted.', 'Todas farmeando gastando lo mínimo: PokeIdle sin navegador (con pase diario), las otras en Eco y silenciadas.'],
+  ['Volta tudo ao normal: abre o jogo das contas sem navegador e tira do Eco/Pausado.', 'Back to normal: opens the game of browserless accounts and leaves Eco/Paused.', 'Vuelve todo a la normalidad: abre el juego de las cuentas sin navegador y quita Eco/Pausa.'],
+  ['Para todas as contas do jogo (quase não usa CPU).', 'Stops all accounts of the game (almost no CPU).', 'Detiene todas las cuentas del juego (casi no usa CPU).'],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],
@@ -298,6 +305,7 @@ const I18N_MAIS = [
 // Textos com números ou nomes no meio: [regex, inglês, espanhol]
 // Nomes dos bônus ("Bônus +15% XP…") NÃO são traduzidos: vêm da própria live e ficam como o canal escreve.
 const I18N_MAIS_PADROES = [
+  [/^(.+) aplicado em (\d+) conta\(s\)\.$/, (m) => `${m[1]} applied to ${m[2]} account(s).`, (m) => `${m[1]} aplicado en ${m[2]} cuenta(s).`],
   [/^Ainda não há ferramentas para (.+)\.$/, (m) => `No tools for ${m[1]} yet.`, (m) => `Aún no hay herramientas para ${m[1]}.`],
   [/^([\d.,]+ (?:mil|mi|bi)?) ?ouro\/h$/, (m) => `${m[1]} gold/h`, (m) => `${m[1]} oro/h`],
   [/^Sem navegador: resgatar o passe diário sozinho(.*)$/, (m) => `No browser: claim the daily pass by itself${m[1]}`, (m) => `Sin navegador: reclamar el pase diario solo${m[1]}`],
