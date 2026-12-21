@@ -1,0 +1,55 @@
+'use strict';
+const fs = require('fs'); const path = require('path');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports = async function ({ win, quit }) {
+  const ui = (js) => win.webContents.executeJavaScript(js, true).catch((e) => 'ERR ' + e.message);
+  const shot = async (n) => fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, n), (await win.capturePage()).toPNG());
+  let ok = 0, n = 0; const check = (c, nome) => { n++; if (c) ok++; console.log((c ? 'PASS' : 'FAIL') + '  ' + nome); };
+  await sleep(5000);
+  const a = await ui(`(async () => {
+    openSettings(); cfgSecao('alertas'); await new Promise((r) => setTimeout(r, 300));
+    const linhas = document.querySelectorAll('#alertas-cfg .alerta-linha:not(.alerta-cab)').length;
+    const i = document.querySelector('[data-al="lives"][data-q="som"]'); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true }));
+    const v = document.getElementById('alerta-volume'); v.value = 40; v.dispatchEvent(new Event('input', { bubbles: true })); v.dispatchEvent(new Event('change', { bubbles: true }));
+    const salvo = cfg.settings.alertas;
+    return { linhas, livesSom: salvo.cat.lives.som, vol: salvo.volume, volTxt: document.getElementById('alerta-volume-n').textContent, busca: (() => { const b = document.getElementById('cfg-busca'); b.value = 'notificação'; b.dispatchEvent(new Event('input')); const vis = [...document.querySelectorAll('.cfg-sec')].filter((s) => s.offsetParent).map((s) => s.dataset.sec); b.value = ''; b.dispatchEvent(new Event('input')); return vis; })() };
+  })()`);
+  console.log(JSON.stringify(a));
+  check(a.linhas === 4, 'Configurações: 4 categorias de alerta');
+  check(a.livesSom === true, 'Ligar o som das lives fica salvo');
+  check(a.vol === 40 && a.volTxt === '40%', 'Volume fica salvo');
+  check(Array.isArray(a.busca) && a.busca.includes('alertas'), 'Busca "notificação" acha a seção Alertas');
+  await ui(`cfgSecao('alertas'); true`); await sleep(300); await shot('alertas-config.png');
+  const b = await ui(`(async () => {
+    document.getElementById('dlg-settings').close();
+    alertaUltimoSom = 0; alertaHist.length = 0;
+    aviso('net', 'A internet caiu. Os jogos podem parar até voltar.', true);
+    const net = alertaHist[0];
+    aviso('lives', 'Conta 1: começou a assistir canal (Twitch, modo leve)');
+    const semAlerta = alertaHist.length === 1;
+    alertaUltimoSom = 0;
+    aviso('lives', 'Conta 1: RESGATOU "Bônus XP" (500 pontos) em canal (Twitch)', false, true);
+    const resg = alertaHist[0];
+    const c = alertaCfg(); c.cat.net.som = false; c.cat.net.win = false; alertaSalvar(c);
+    aviso('net', 'teste desligado', true);
+    const desl = alertaHist[0];
+    // pendências
+    const v = views.get(cfg.panels[0].id); v.overlay = 'crash';
+    liveViews.set('kk', { key: 'kk', p: cfg.panels[1], site: 'kick', channel: 'x', loggedIn: false, el: document.createElement('div') });
+    alertasSinoPend();
+    const dot = document.querySelector('#btn-avisos .pend-n');
+    abrirAvisos(); alertasPintarPend(); await new Promise((r) => setTimeout(r, 300));
+    const pend = [...document.querySelectorAll('#avisos-pend .pend')].map((x) => x.textContent);
+    return { net, semAlerta, resg, desl, dot: dot && dot.textContent, pend };
+  })()`);
+  console.log(JSON.stringify(b));
+  check(b.net && b.net.som && b.net.win, 'Internet caiu: toca som e manda para o Windows');
+  check(b.semAlerta, 'Aviso comum das lives não toca alerta');
+  check(b.resg && b.resg.tipo === 'lives' && b.resg.som && !b.resg.win, 'Bônus resgatado: som ligado, Windows desligado (como configurado)');
+  check(b.desl && !b.desl.som && !b.desl.win, 'Categoria desligada: nada toca');
+  check(Number(b.dot) >= 2, 'Sino mostra o número de pendências');
+  check(b.pend.some((t) => /travou/.test(t)) && b.pend.some((t) => /sem login/.test(t)), 'Janela de avisos lista conta travada e live sem login');
+  check(b.pend.some((t) => /Votar hoje/.test(t)), 'Lembra o voto do dia não marcado');
+  await shot('alertas-pendencias.png');
+  console.log(`RESULTADO: ${ok}/${n} passaram`); quit();
+};

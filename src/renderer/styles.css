@@ -1541,3 +1541,24 @@ dialog.guia .link-btn:hover { color: var(--text); }
 .ini-lives-conta { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
 .ini-lives-conta .ini-sec-tit small { color: var(--muted); font-weight: 400; margin-left: 4px; }
 .ini-lives-nada { font-size: 11px; color: var(--muted); }
+
+/* Alertas (Configurações) */
+.alerta-tab { display: flex; flex-direction: column; gap: 2px; }
+.alerta-linha { display: grid; grid-template-columns: 1fr 70px 70px; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.alerta-linha > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.alerta-linha small { font-size: 11px; }
+.alerta-linha .switch { justify-self: center; }
+.alerta-cab { padding-top: 0; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.alerta-cab b { text-align: center; font-weight: 600; }
+.alerta-vol { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.alerta-vol input[type="range"] { flex: 1; max-width: 260px; }
+.alerta-vol b { width: 40px; font-variant-numeric: tabular-nums; }
+.alerta-nota { font-size: 11px; margin-top: 10px; }
+
+/* Pendências (sino) */
+#btn-avisos { position: relative; }
+#btn-avisos .pend-n { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger, #e5484d); color: #fff; font: 700 10px/16px inherit; font-style: normal; text-align: center; }
+.avisos-pend { margin: 0 0 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--danger, #e5484d) 45%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--danger, #e5484d) 10%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.avisos-pend .pend-tit { font-weight: 700; font-size: 12px; }
+.avisos-pend .pend-tit small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.avisos-pend .pend { display: flex; gap: 8px; font-size: 13px; }

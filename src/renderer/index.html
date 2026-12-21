@@ -225,6 +225,7 @@
       <button type="button" class="btn" id="avisos-limpar">Limpar</button>
       <button type="button" class="btn" data-close>Fechar</button>
     </div>
+    <div class="avisos-pend" id="avisos-pend" hidden></div>
     <nav class="hunt-tabs" id="avisos-filtros"></nav>
     <ul class="avisos-lista" id="avisos-lista"></ul>
   </dialog>
@@ -355,6 +356,7 @@
         <div class="cfg-nav-grupo">Geral</div>
         <button type="button" class="cfg-tab on" data-sec="aparencia"><span>🎨</span>Aparência</button>
         <button type="button" class="cfg-tab" data-sec="janela"><span>🪟</span>Janela e bandeja</button>
+        <button type="button" class="cfg-tab" data-sec="alertas"><span>🔔</span>Alertas</button>
         <button type="button" class="cfg-tab" data-sec="desempenho"><span>⚡</span>Desempenho</button>
         <div class="cfg-nav-grupo">Contas e conexões</div>
         <button type="button" class="cfg-tab" data-sec="celular"><span>📱</span>Celular</button>
@@ -447,6 +449,11 @@
             <label class="check"><input type="checkbox" name="startInTray"> <span><b>Iniciar escondido na bandeja</b> <span class="muted">O app abre direto na bandeja, sem mostrar a janela.</span></span></label>
             <label class="check"><input type="checkbox" name="launchAtStartup"> <span><b>Abrir junto com o Windows</b> <span class="muted">Só na versão instalada.</span></span></label>
           </div>
+        </section>
+
+        <section class="cfg-sec" data-sec="alertas" data-busca="som notificação notificações barulho volume aviso avisos sino windows alerta">
+          <header><h2>Alertas</h2><p>O que tocar ou mostrar quando acontece algo importante.</p></header>
+          <div class="cfg-grupo" id="alertas-cfg"></div>
         </section>
 
         <section class="cfg-sec" data-sec="atualizacoes" data-busca="versão update atualizar baixar">
@@ -648,6 +655,7 @@
   <script src="cfgbusca.js"></script>
   <script src="apoio.js"></script>
   <script src="guia.js"></script>
+  <script src="alertas.js"></script>
   <script src="i18n-es.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n-mais.js"></script>

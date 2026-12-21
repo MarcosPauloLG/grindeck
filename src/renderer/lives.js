@@ -153,7 +153,7 @@ function log(line) {
   recentLog.unshift(`${stamp}  ${line}`);
   recentLog.length = Math.min(recentLog.length, 300);
   api.livesLog(line);
-  if (typeof aviso === 'function') aviso('lives', line);
+  if (typeof aviso === 'function') aviso('lives', line, false, /RESGATOU|pegou o baú/.test(line));
 }
 
 function parsePoints(text) {

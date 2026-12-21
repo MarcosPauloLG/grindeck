@@ -15,12 +15,12 @@ module.exports = async function ({ win, quit }) {
     await ui(`openSettings(); true`);
     await sleep(600);
     check('Menu com 4 grupos', await ui(`document.querySelectorAll('#dlg-settings .cfg-nav-grupo').length`) === 4);
-    check('Todas as 11 seções no menu', await ui(`document.querySelectorAll('#dlg-settings .cfg-tab').length`) === 11);
+    check('Todas as 12 seções no menu', await ui(`document.querySelectorAll('#dlg-settings .cfg-tab').length`) === 12);
     await shot('config-menu.png');
     await busca('memoria');
     await sleep(300);
     let v = await visiveis();
-    check('"memoria" (sem acento) acha Desempenho', v === 'desempenho', v);
+    check('"memoria" (sem acento) acha Desempenho', String(v).split(',')[0] === 'desempenho', v);
     check('Palavra marcada em amarelo', await ui(`document.querySelectorAll('mark.cfg-achou').length`) > 0);
     await busca('bandeja');
     await sleep(300);

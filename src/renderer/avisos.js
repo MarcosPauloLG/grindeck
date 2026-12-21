@@ -24,12 +24,14 @@ function avisosGravar(a) {
 }
 
 // Registra um aviso. grave = também mostra na hora (toast).
-function aviso(tipo, texto, grave = false) {
+// importante = toca o alerta (som/Windows) sem mostrar o toast.
+function aviso(tipo, texto, grave = false, importante = false) {
   const a = avisosLer();
   a.lista.unshift({ t: Date.now(), tipo: AVISO_TIPOS[tipo] ? tipo : 'app', texto: String(texto).slice(0, 300), grave: !!grave });
   if (a.lista.length > AVISOS_MAX) a.lista.length = AVISOS_MAX;
   avisosGravar(a);
   if (grave && typeof toast === 'function') toast(texto);
+  if ((grave || importante) && typeof alertaDisparar === 'function') alertaDisparar(AVISO_TIPOS[tipo] ? tipo : 'app', String(texto));
   avisosBadge();
   if ($('#dlg-avisos').open) avisosPintar();
 }

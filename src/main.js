@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog, clipboard,
+  app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, webContents, session, screen, net, shell, dialog, clipboard, Notification,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -876,6 +876,15 @@ function registerIpc() {
     const height = Math.round(wa.height * 0.85);
     const bounds = { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };
     return votelogin.open(app.getPath('userData'), name, url, legacy, bounds);
+  });
+
+  // Alertas: notificação do Windows (só texto; clique abre a janela).
+  ipcMain.on('alerta:notificar', (e, titulo, texto) => {
+    if (!fromMainWindow(e) || !Notification.isSupported()) return;
+    if (win && win.isVisible() && win.isFocused()) return; // com o app na frente, basta o aviso na tela
+    const n = new Notification({ title: String(titulo || 'Grindeck').slice(0, 80), body: String(texto || '').slice(0, 250), silent: true });
+    n.on('click', () => showWindow());
+    n.show();
   });
 
   ipcMain.on('app:idioma', (e, lang) => {
