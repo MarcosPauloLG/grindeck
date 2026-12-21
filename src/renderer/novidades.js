@@ -4,30 +4,21 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
-    versao: "0.8.0-tudo.10",
+    versao: '1.0.0',
     itens: [
-      "🎮 **O cartão espera o jogo entrar:** no Huntera só depois do Play e no PokeAFK/PokeIdle só com o jogo carregado. Antes disso o jogo fica à mostra e o modo econômico não é ligado.",
-      "⚡ **Cartão sempre com o jogo econômico por baixo:** contas que não estão na tela (Início, Painel + Jogo, Só Painel, rolagem) põem o jogo no modo econômico dele (bateria no PokeAFK, Ultra no PokeIdle, 1 quadro/s no Huntera).",
-      "📊 **PokeAFK e Huntera com números desde o começo:** o app lê o analisador de caça de cada jogo também no modo normal, sem precisar entrar no Eco.",
-      "🧩 **Layouts novos** (Layout › Especiais): **Destaque** (1 conta grande e as outras ao lado; clique no topo de uma pequena para trocar), **Painel + Jogo** (cartões à esquerda, o jogo escolhido à direita) e **Só Painel** (só os cartões; clique para abrir o jogo).",
-      "🌿 **Eco igual em todos os jogos:** no modo Eco, a conta mostra o nosso cartão (minicurvas, números, botões e eventos) no lugar da tela do jogo, no PokeIdle, PokeAFK, Idle Pokemoon, Tibidle e Huntera.",
-      "🗡️ **Huntera com resumo:** lê o Hunt Analyzer do jogo (EXP/h, saldo/h, ouro/h, abates, gasto) e mostra no Início e no Eco.",
-    ],
-  },
-  {
-    versao: "0.8.0-tudo.3",
-    itens: [
-      "🎛️ **Cartões do Início com botões:** Pausar, Eco, Mostrar jogo e ↻ direto no cartão, mais os **eventos recentes** da conta (shiny, capturas, pausou, travou).",
-      "🎨 **Temas por elemento:** Fogo, Água, Planta, Elétrico, Gelo e Aço, com cantos redondos, barras transparentes e as cores do elemento. Em Configurações › Aparência, **Imagem deste tema** põe uma imagem atrás das contas, escurecida na cor do tema.",
-      "📈 **Início com minicurvas:** cada conta mostra XP/h, lucro/h e capturas (ou abates) com a curva dos últimos 30 minutos e quanto subiu ou caiu.",
-    ],
-  },
-  {
-    versao: "0.8.0-tudo.1",
-    itens: [
-      "📱 **Grindeck Celular:** em Configurações › Celular, defina um PIN e toque em **Conectar celular** para parear o app pelo QR. Veja as contas, recarregue, mute e abra a tela do jogo **ao vivo** no celular, em casa ou fora dela.",
-      "🔒 **Segurança:** cada conta só abre o site do jogo e as páginas de login. Outro site mostra o aviso \"Site bloqueado\" com o botão **Permitir este site**.",
-      "🟢 **PokeAFK** abre direto no jogo e clica sozinho em \"Continuar como\".",
+      '📱 **Grindeck Celular (Android):** em Configurações › Celular, baixe o app pelo QR e conecte com um PIN. Veja as contas, pause, ponha em Eco, resgate e abra o jogo **ao vivo**, em casa ou fora. Ele também avisa quando uma conta trava.',
+      '🌿 **Eco igual em todos os jogos:** a conta mostra um cartão com XP/h, ouro, capturas e gráficos no lugar do jogo, e o jogo continua caçando gastando bem menos.',
+      '⚡ **PokeIdle sem navegador:** a conta caça direto no servidor, sem abrir a página do jogo, e resgata o passe diário sozinha.',
+      '🧰 **Aba Ferramentas em cada jogo**, com **presets em 1 clique**: AFK noite, Jogar e Pausar tudo. No PokeIdle tem também o Guia de hunt, que mede qual caçada rende mais nas suas contas.',
+      '🏠 **Início novo:** curvas de cada conta, botões direto no cartão, eventos recentes e as lives assistidas agora.',
+      '🎨 **Temas por elemento** (Fogo, Água, Planta, Elétrico, Gelo e Aço), com a sua imagem de fundo se quiser.',
+      '🧩 **Layouts novos** (Destaque, Painel + Jogo e Só Painel) e o **Mini-HUD**, uma janelinha sempre por cima com o resumo das contas.',
+      '🗡️ **Huntera com resumo:** EXP/h, saldo/h, abates e gasto no Início e no Eco.',
+      '🌎 **Português, inglês e espanhol.**',
+      '🔔 **Alertas:** escolha som, aviso do Windows e aviso no celular para cada tipo. O app também pode impedir o PC de suspender enquanto farma.',
+      '🎁 **Baú diário da Kick** resgatado sozinho.',
+      '🔒 **Mais segurança:** cada conta só abre o site do jogo e as páginas de login, e o app só instala atualização assinada.',
+      '📊 **Medidor de CPU corrigido:** o Início e o Consumo mostravam menos CPU do que o real. O número agora parece maior, mas o app não ficou mais pesado.',
     ],
   },
   {

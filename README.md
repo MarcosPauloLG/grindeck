@@ -40,10 +40,11 @@ Já vem pronto para:
 | Jogo | |
 |---|---|
 | 🟢 **PokeAFK** | modo bateria sem recarregar, caçadas |
-| 🔴 **PokeIdle** | compra automática de itens, modo Ultra, **Precificar** |
+| 🔴 **PokeIdle** | roda **sem navegador**, passe diário e compra automática, **Precificar** |
 | 🟣 **Idle Pokemoon** | resumo de XP/h e ouro, caçadas, RMT por hora |
 | 🟠 **Tibidle** | resumo do personagem no modo econômico |
 | 🔵 **Grand Line IdleVerse** | modo light automático |
+| 🗡️ **Huntera** | resumo da caçada (EXP/h, saldo/h, abates) |
 
 E qualquer outro jogo de navegador: é só clicar em **+ Adicionar jogo** e colar o endereço.
 
@@ -76,7 +77,12 @@ O Grindeck foi feito para deixar várias contas e lives rodando o dia todo **gas
 - 🎯 **Caçadas**: as melhores áreas para o seu nível (PokeAFK e Idle Pokemoon).
 - ♻️ **Contas salvas**: remover uma conta não apaga o login; dá para colocar de volta quando quiser.
 - 🗂️ **Layouts em grade** de 1×1 até 4×4, separados por jogo, arrastar para trocar contas de lugar, zoom por conta.
-- 🎨 **Temas** e papel de parede seu.
+- 📱 **Grindeck Celular (Android)**: veja e comande as contas pelo celular, abra o jogo ao vivo e receba avisos, em casa ou fora. O app do celular é baixado pelo QR em ⚙️ **Configurações → Celular**.
+- 🧰 **Ferramentas por jogo**: presets em 1 clique (AFK noite, Jogar, Pausar tudo) e, no PokeIdle, o Guia de hunt, que mede qual caçada rende mais nas suas contas.
+- 🖥️ **Mini-HUD**: janelinha sempre por cima com o resumo das contas.
+- 🔔 **Alertas** com som, aviso do Windows e no celular, escolhidos por tipo.
+- 🎨 **Temas por elemento** e papel de parede seu.
+- 🌎 **Português, inglês e espanhol**.
 - 🪟 **Bandeja**: fechou a janela, os jogos continuam rodando perto do relógio.
 
 ---
@@ -120,19 +126,19 @@ Sim, e você pode conferir:
 
 - **Código aberto**: tudo o que o Grindeck faz está aqui neste repositório, para qualquer pessoa ler.
 - **Suas senhas não passam pelo Grindeck**: você entra na conta pela própria página do jogo, como no navegador. O app não pede, não guarda à parte e não envia sua senha para lugar nenhum.
-- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Nada disso é enviado para um servidor do Grindeck.
+- **Seus dados ficam no seu PC**: contas, configurações e logins ficam na pasta `dados`, ao lado do programa. Seus logins nunca são enviados para um servidor do Grindeck.
 - **Contagem anônima, só se você aceitar**: o app pergunta uma vez se pode contar o seu uso. Se aceitar, ele envia 1 vez por dia um código aleatório e a versão do app, só para saber quantas pessoas usam. Os registros são apagados depois de cerca de um mês. Dá para desligar em Configurações > Janela e bandeja.
 - **Grindeck Celular fora de casa**: se você usar, os recados passam criptografados por uma ponte na Cloudflare. Os avisos no celular passam por essa ponte e pelo Firebase, do Google, com o texto do aviso.
 - **Cada conta separada**: cada conta tem a sua própria sessão, isolada das outras. Páginas de fora (como o precificador) abrem numa área à parte, sem acesso às suas contas.
-- **Atualizações daqui do GitHub**: o app só baixa versões novas publicadas nesta página.
+- **Atualizações daqui do GitHub**: o app só baixa versões novas publicadas nesta página e, a partir da 1.0, só instala se tiverem a nossa assinatura digital.
 
 > ⚠️ A pasta `dados` guarda os seus logins, como um navegador faz. Não mande essa pasta para ninguém.
 
 ---
 
-## 🖥️ Um aplicativo 100% local
+## 🖥️ Um aplicativo que roda no seu PC
 
-O Grindeck é um programa que roda **no seu computador**, como um navegador feito só para jogos idle. Não tem conta no Grindeck, não tem cadastro e não tem servidor nosso no meio: ele abre os sites dos jogos direto, igual você abriria no Chrome. A internet só é usada para falar com os próprios jogos, com a Twitch e a Kick (lives), com o precificador e com o GitHub (atualizações).
+O Grindeck é um programa que roda **no seu computador**, como um navegador feito só para jogos idle. Não tem conta no Grindeck nem cadastro: ele abre os sites dos jogos direto, igual você abriria no Chrome. A internet só é usada para falar com os próprios jogos, com a Twitch e a Kick (lives), com o precificador e com o GitHub (atualizações). O único servidor nosso é a ponte do celular, usada só se você conectar um celular ou aceitar a contagem anônima.
 
 ## 📁 A pasta `dados`
 
