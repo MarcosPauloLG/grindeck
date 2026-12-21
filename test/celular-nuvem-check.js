@@ -101,6 +101,17 @@ module.exports = async function ({ win, quit }) {
     await c(`history.back(); true`);
     await sleep(2500);
     ok(await ui(`!views.get('t-pokeafk').noCelular`), 'Fechou e a conta voltou para o PC');
+    // Push: o celular manda o token ao PC; o PC pede à ponte (Firebase falso) para avisar.
+    const pt = await c(`pedir({ t: 'push-token', token: 'token-falso-do-celular-0123456789' })`);
+    ok(pt && pt.ok, 'Celular registra o token de aviso no PC', JSON.stringify(pt));
+    ok(await ui(`api.celEstado().then((e) => e.pushPronto)`), 'PC sabe que pode avisar no celular');
+    const ps = await ui(`api.celPush('Grindeck · Contas', 'Conta 2 travou')`);
+    ok(ps && ps.ok && ps.falso && ps.enviados === 1, 'PC manda o aviso pela ponte', JSON.stringify(ps));
+    await c(`pedir({ t: 'push-token', token: 'invalido-token-velho-0123456789' })`);
+    const pi = await ui(`api.celPush('Grindeck · Contas', 'teste')`);
+    ok(pi && pi.invalidos && pi.invalidos.length === 1 && !(await ui(`api.celEstado().then((e) => e.pushPronto)`)), 'Token recusado pelo Google é esquecido', JSON.stringify(pi));
+    await c(`pedir({ t: 'push-token', token: 'token-falso-do-celular-0123456789' })`);
+    ok(await ui(`(async () => { const c = alertaCfg(); c.cat.conta.cel = true; alertaSalvar(c); alertaHist.length = 0; aviso('conta', 'Conta 1 travou', true); return alertaHist[0] && alertaHist[0].cel; })()`), 'Alerta com Celular ligado vai para o celular');
     ok(!errosCel.length, 'Sem erro de script no celular', errosCel.slice(0, 3).join(' / '));
   } catch (e) {
     ok(false, 'Erro no teste', e.stack);

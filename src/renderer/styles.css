@@ -1562,3 +1562,4 @@ dialog.guia .link-btn:hover { color: var(--text); }
 .avisos-pend .pend-tit { font-weight: 700; font-size: 12px; }
 .avisos-pend .pend-tit small { color: var(--muted); font-weight: 400; margin-left: 4px; }
 .avisos-pend .pend { display: flex; gap: 8px; font-size: 13px; }
+.alerta-linha { grid-template-columns: 1fr 64px 64px 64px; }

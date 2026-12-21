@@ -20,6 +20,44 @@ async function sha256(txt) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 const mes = () => new Date().toISOString().slice(0, 7);
+
+// ------------------------------------------------------------------ push (Firebase)
+// Só o PC dono da sala pede push, com os tokens que os celulares pareados mandaram a ele.
+// A chave da conta de serviço fica no segredo FCM_CONTA (nunca no repositório nem no app).
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64urlTxt = (t) => b64url(new TextEncoder().encode(t));
+let fcmCache = null; // { token, ate, projeto }
+async function fcmAcesso(env) {
+  if (fcmCache && fcmCache.ate > Date.now() + 60000) return fcmCache;
+  const conta = JSON.parse(env.FCM_CONTA);
+  const pem = conta.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const chave = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const agora = Math.floor(Date.now() / 1000);
+  const cab = b64urlTxt(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const corpo = b64urlTxt(JSON.stringify({ iss: conta.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: agora, exp: agora + 3600 }));
+  const assin = b64url(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', chave, new TextEncoder().encode(`${cab}.${corpo}`)));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${cab}.${corpo}.${assin}` });
+  const d = await r.json();
+  if (!d.access_token) throw new Error('token-google');
+  fcmCache = { token: d.access_token, ate: Date.now() + (d.expires_in || 3600) * 1000, projeto: conta.project_id };
+  return fcmCache;
+}
+async function fcmEnviar(env, tokens, titulo, texto) {
+  if (env.FCM_FALSO === '1') return { ok: true, enviados: tokens.length, invalidos: tokens.filter((t) => t.startsWith('invalido')), falso: true };
+  if (!env.FCM_CONTA) return { ok: false, erro: 'sem-fcm' };
+  const a = await fcmAcesso(env);
+  let enviados = 0; const invalidos = [];
+  for (const token of tokens) {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.projeto}/messages:send`, {
+      method: 'POST', headers: { Authorization: `Bearer ${a.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token, notification: { title: titulo, body: texto }, android: { priority: 'high', notification: { channel_id: 'alertas' } } } }),
+    });
+    if (r.ok) enviados += 1;
+    else if (r.status === 404 || r.status === 400) invalidos.push(token); // app desinstalado ou token velho
+  }
+  return { ok: enviados > 0 || !tokens.length, enviados, invalidos };
+}
 const dia = () => new Date().toISOString().slice(0, 10);
 
 export default {
@@ -85,6 +123,7 @@ export class Sala extends DurableObject {
     }
     if (eu.papel === 'pc') {
       if (typeof m.uso === 'number' && m.uso > 0 && m.uso < 50e9) { await this.contar('bytes', Math.round(m.uso)); return; }
+      if (m.rota === 'push') { ws.send(JSON.stringify({ id: m.id, push: await this.push(m) })); return; }
       if (typeof m.para !== 'string') return;
       const cel = this.ctx.getWebSockets(m.para)[0];
       if (cel) cel.send(JSON.stringify({ id: m.id, status: m.status, corpo: m.corpo }));
@@ -96,6 +135,19 @@ export class Sala extends DurableObject {
   }
 
   async webSocketError() { /* a outra ponta reconecta sozinha */ }
+
+  // Push: no máximo 10 celulares e LIMITE_PUSH_SALA_DIA avisos por dia por sala.
+  async push(m) {
+    const tokens = Array.isArray(m.tokens) ? m.tokens.filter((t) => typeof t === 'string' && t.length > 20 && t.length < 400).slice(0, 10) : [];
+    const titulo = String(m.titulo || 'Grindeck').slice(0, 80);
+    const texto = String(m.texto || '').slice(0, 300);
+    if (!tokens.length || !texto) return { ok: false, erro: 'vazio' };
+    const kd = `push:${dia()}`;
+    const hoje = ((await this.ctx.storage.get(kd)) || 0) + 1;
+    await this.ctx.storage.put(kd, hoje);
+    if (hoje > Number(this.env.LIMITE_PUSH_SALA_DIA || 300)) return { ok: false, erro: 'limite' };
+    try { return await fcmEnviar(this.env, tokens, titulo, texto); } catch (e) { return { ok: false, erro: e.message }; }
+  }
 
   // Contador mensal único para todos os PCs (uma sala especial guarda).
   async contar(campo, n) {

@@ -277,6 +277,12 @@ async function tratar(s, sid, m) {
     return (await pedirTela('cmd', { conta: m.conta, acao: m.acao })) || { erro: 'tela' };
   }
   if (m.t === 'ping') return { ok: true };
+  // Token do Firebase deste celular, para os avisos fora de casa.
+  if (m.t === 'push-token') {
+    if (m.token !== null && (typeof m.token !== 'string' || m.token.length < 20 || m.token.length > 400)) return { erro: 'token' };
+    if (d.pushToken !== m.token) { d.pushToken = m.token || undefined; salvar(); }
+    return { ok: true, nuvem: nuvem.ativa() };
+  }
   // Controle ao vivo (etapa 2). Abrir pede o PIN de novo (o PC confere) ou a digital do celular.
   if (typeof m.t === 'string' && m.t.startsWith('aovivo-')) {
     if (typeof m.conta !== 'string' || m.conta.length > 80) return { erro: 'conta' };
@@ -326,7 +332,8 @@ async function estado() {
     nuvem: nuvem.ativa() ? (nuvem.conectado() ? 'on' : 'off') : null,
     porta,
     bloqueadoAte: bloqueado() ? dados.bloqueadoAte : 0,
-    dispositivos: dados.dispositivos.map(({ id, nome, criado, visto }) => ({ id, nome, criado, visto })),
+    dispositivos: dados.dispositivos.map(({ id, nome, criado, visto, pushToken }) => ({ id, nome, criado, visto, push: !!pushToken })),
+    pushPronto: nuvem.ativa() && dados.dispositivos.some((x) => x.pushToken),
     qr: qr ? { ate: qr.ate, img: qr.img, enderecos: qr.enderecos, codigo: qr.conteudo } : null,
   };
 }
@@ -360,6 +367,18 @@ function iniciar(opcoes) {
   carregar();
   aovivo.iniciar({ pedirTela, getConfig: opcoes.getConfig || (() => ({ panels: [] })), navtrava: opcoes.navtrava || null });
   ipcMain.handle('celular:estado', (e) => (ehJanela(e) ? estado() : null));
+  ipcMain.handle('celular:push', async (e, titulo, texto) => {
+    if (!ehJanela(e) || !dados) return { ok: false };
+    const tokens = dados.dispositivos.map((x) => x.pushToken).filter(Boolean);
+    if (!tokens.length) return { ok: false, erro: 'sem-celular' };
+    const r = await nuvem.push(tokens, String(titulo || '').slice(0, 80), String(texto || '').slice(0, 300));
+    // Token que o Google recusou (app desinstalado): esquece.
+    if (r && Array.isArray(r.invalidos) && r.invalidos.length) {
+      for (const x of dados.dispositivos) if (r.invalidos.includes(x.pushToken)) delete x.pushToken;
+      salvar();
+    }
+    return r;
+  });
   ipcMain.handle('celular:apk-abrir', (e) => (ehJanela(e) ? apkAbrir() : null));
   ipcMain.handle('celular:apk-estado', (e) => (ehJanela(e) ? apkEstado() : null));
   ipcMain.handle('celular:apk-fechar', (e) => { if (ehJanela(e)) apkFechar(); return ehJanela(e) ? apkEstado() : null; });

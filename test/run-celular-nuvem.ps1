@@ -14,7 +14,7 @@ $nuvem = Join-Path $root 'nuvem'
 subst W: /D 2>$null | Out-Null
 subst W: $nuvem
 $st = Join-Path $Out 'wrst'; New-Item -ItemType Directory -Force $st | Out-Null
-$wr = Start-Process cmd.exe -ArgumentList '/c',"npx.cmd wrangler dev --port 47996 --ip 127.0.0.1 --persist-to `"$st`"" -WorkingDirectory 'W:\' -RedirectStandardOutput (Join-Path $Out 'wr.txt') -RedirectStandardError (Join-Path $Out 'wr-err.txt') -PassThru -WindowStyle Hidden
+$wr = Start-Process cmd.exe -ArgumentList '/c',"npx.cmd wrangler dev --var FCM_FALSO:1 --port 47996 --ip 127.0.0.1 --persist-to `"$st`"" -WorkingDirectory 'W:\' -RedirectStandardOutput (Join-Path $Out 'wr.txt') -RedirectStandardError (Join-Path $Out 'wr-err.txt') -PassThru -WindowStyle Hidden
 $pronta = $false
 for ($i = 0; $i -lt 40 -and -not $pronta; $i++) { Start-Sleep -Milliseconds 700; try { $pronta = (Invoke-WebRequest http://127.0.0.1:47996/ -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch {} }
 if (-not $pronta) { 'FAIL  ponte local nao subiu' }

@@ -9,3 +9,4 @@ android/app/release/
 assinatura.properties
 www/proto.js
 www/capacitor.js
+android/app/google-services.json

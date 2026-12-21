@@ -298,6 +298,7 @@ async function atualizar() {
     if (r.erro) throw Object.assign(new Error(r.erro), { codigo: r.erro });
     lista = r;
     aplicarTema(r.tema);
+    ativarPush();
     // O PC conta a sala da nuvem (celulares pareados antes dela também passam a ter).
     if (typeof r.sala === 'string' && /^[A-Za-z0-9_-]{22}$/.test(r.sala) && pc.sala !== r.sala) { pc.sala = r.sala; gravar('pc', pc).catch(() => {}); }
     $('aviso-rede').hidden = true;
@@ -332,6 +333,26 @@ function aplicarTema(t) {
   try { localStorage.setItem('grindeck-tema', chave); } catch { /* sem espaço */ }
 }
 try { const t = JSON.parse(localStorage.getItem('grindeck-tema') || 'null'); if (t) aplicarTema(t); } catch { /* sem tema guardado */ }
+
+// Avisos fora de casa: pede permissão de notificação e manda ao PC o token do Firebase
+// deste celular. O PC repassa os alertas pela ponte, e o Android mostra mesmo com o app fechado.
+let pushFeito = false;
+async function ativarPush() {
+  if (pushFeito) return;
+  pushFeito = true;
+  const cap = window.capacitorExports;
+  if (!cap || !cap.Capacitor || !cap.Capacitor.isNativePlatform()) return;
+  try {
+    const push = cap.registerPlugin('PushNotifications');
+    let p = await push.checkPermissions();
+    if (p.receive === 'prompt' || p.receive === 'prompt-with-rationale') p = await push.requestPermissions();
+    if (p.receive !== 'granted') { pedir({ t: 'push-token', token: null }).catch(() => {}); return; }
+    await push.createChannel({ id: 'alertas', name: 'Alertas do Grindeck', description: 'Conta travada, internet, bônus resgatado', importance: 4, visibility: 1 }).catch(() => {});
+    await push.addListener('registration', (t) => { if (t && t.value) pedir({ t: 'push-token', token: t.value }).catch(() => {}); });
+    await push.addListener('registrationError', () => { /* sem Firebase neste APK: segue sem avisos */ });
+    await push.register();
+  } catch { /* plugin ausente: segue sem avisos */ }
+}
 
 let abaJogos = 'jogos';
 const CPU_TXT = { normal: 'Normal', eco: 'Eco', frozen: 'Pausada' };

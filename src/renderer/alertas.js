@@ -9,10 +9,10 @@
 const ALERTA_PADRAO = {
   volume: 60,
   cat: {
-    net: { som: true, win: true },
-    conta: { som: true, win: true },
-    lives: { som: false, win: false },
-    app: { som: false, win: true },
+    net: { som: true, win: true, cel: true },
+    conta: { som: true, win: true, cel: true },
+    lives: { som: false, win: false, cel: false },
+    app: { som: false, win: true, cel: false },
   },
 };
 const ALERTA_DESC = {
@@ -58,6 +58,7 @@ function alertaDisparar(tipo, texto) {
   const feito = { tipo, som: false, win: false };
   if (c.som) feito.som = alertaSom();
   if (c.win && api.notificar) { api.notificar(`Grindeck · ${(AVISO_TIPOS[tipo] || {}).nome || 'Aviso'}`, texto); feito.win = true; }
+  if (c.cel && api.celPush) { api.celPush(`Grindeck · ${(AVISO_TIPOS[tipo] || {}).nome || 'Aviso'}`, texto).catch(() => {}); feito.cel = true; }
   alertaHist.unshift(feito); alertaHist.length = Math.min(alertaHist.length, 20);
   return feito;
 }
@@ -68,12 +69,13 @@ function alertasPintarCfg() {
   const c = alertaCfg();
   box.innerHTML = `
     <div class="alerta-tab">
-      <div class="alerta-linha alerta-cab"><span></span><b>Som</b><b>Windows</b></div>
+      <div class="alerta-linha alerta-cab"><span></span><b>Som</b><b>Windows</b><b>Celular</b></div>
       ${Object.entries(AVISO_TIPOS).map(([k, v]) => `
         <div class="alerta-linha">
           <span><b>${v.ico} ${esc(v.nome)}</b><small class="muted">${esc(ALERTA_DESC[k] || '')}</small></span>
           <label class="switch" title="Tocar som"><input type="checkbox" data-al="${k}" data-q="som"${c.cat[k].som ? ' checked' : ''}><i></i></label>
           <label class="switch" title="Notificação do Windows"><input type="checkbox" data-al="${k}" data-q="win"${c.cat[k].win ? ' checked' : ''}><i></i></label>
+          <label class="switch" title="Aviso no app Grindeck Celular"><input type="checkbox" data-al="${k}" data-q="cel"${c.cat[k].cel ? ' checked' : ''}><i></i></label>
         </div>`).join('')}
     </div>
     <div class="alerta-vol">
@@ -82,7 +84,14 @@ function alertasPintarCfg() {
       <b id="alerta-volume-n">${c.volume}%</b>
       <button type="button" class="btn" id="alerta-testar">Testar</button>
     </div>
-    <p class="muted alerta-nota">A notificação do Windows só aparece quando o Grindeck não está na frente. Avisos no celular chegam com o bloco do celular.</p>`;
+    <p class="muted alerta-nota">A notificação do Windows só aparece quando o Grindeck não está na frente.</p>
+    <p class="muted alerta-nota" id="alerta-cel-nota"></p>`;
+  if (api.celEstado) api.celEstado().then((e) => {
+    const n = $('#alerta-cel-nota'); if (!n || !e) return;
+    n.textContent = e.pushPronto
+      ? 'Celular: os avisos chegam no app Grindeck Celular, mesmo fechado e fora de casa.'
+      : 'Celular: conecte o app Grindeck Celular (Configurações > Celular) e permita as notificações nele para receber os avisos.';
+  }).catch(() => {});
 }
 
 // Pendências: o que pede atenção agora.

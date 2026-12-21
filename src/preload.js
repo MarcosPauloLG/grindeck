@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('api', {
   apoioAbrir: (nome) => ipcRenderer.invoke('apoio:abrir', nome),
   idioma: (lang) => ipcRenderer.send('app:idioma', lang),
   notificar: (titulo, texto) => ipcRenderer.send('alerta:notificar', titulo, texto),
+  celPush: (titulo, texto) => ipcRenderer.invoke('celular:push', titulo, texto),
   onTrayCommand: (cb) => ipcRenderer.on('tray:command', (_e, data) => cb(data)),
   onVisibility: (cb) => ipcRenderer.on('app:visibility', (_e, data) => cb(data)),
   // Trava de navegação dos painéis
