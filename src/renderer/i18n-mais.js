@@ -69,6 +69,16 @@ const I18N_MAIS = [
   ['Celular: teste enviado. Chegou?', 'Phone: test sent. Did it arrive?', 'Móvil: prueba enviada. ¿Llegó?'],
   ['Não deixar o PC suspender enquanto farma', 'Keep the PC from sleeping while farming', 'No dejar que el PC se suspenda mientras farmea'],
   ['Com alguma conta rodando, o Windows não entra em suspensão. A tela ainda pode apagar.', 'With any account running, Windows does not go to sleep. The screen can still turn off.', 'Con alguna cuenta funcionando, Windows no entra en suspensión. La pantalla aún puede apagarse.'],
+  ['Rodando sem navegador', 'Running without browser', 'Funcionando sin navegador'],
+  ['⚡ Rodando sem navegador', '⚡ Running without browser', '⚡ Funcionando sin navegador'],
+  ['Sem navegador', 'No browser', 'Sin navegador'],
+  ['Ver jogo', 'View game', 'Ver juego'],
+  ['Ver jogo (voltar para o navegador)', 'View game (back to the browser)', 'Ver juego (volver al navegador)'],
+  ['⚡ Rodar sem navegador (gasta bem menos memória)', '⚡ Run without browser (uses much less memory)', '⚡ Funcionar sin navegador (usa mucha menos memoria)'],
+  ['Conectando ao servidor do jogo…', 'Connecting to the game server…', 'Conectando al servidor del juego…'],
+  ['Espere a conta carregar para rodar sem navegador.', 'Wait for the account to load to run without browser.', 'Espera a que la cuenta cargue para funcionar sin navegador.'],
+  ['Entre na conta do PokeIdle primeiro: o motor usa o login salvo do painel.', 'Log in to PokeIdle first: the engine uses the panel saved login.', 'Inicia sesión en PokeIdle primero: el motor usa el login guardado del panel.'],
+  ['Não deu para ligar o motor.', 'Could not start the engine.', 'No se pudo iniciar el motor.'],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],
@@ -266,6 +276,9 @@ const I18N_MAIS = [
 // Textos com números ou nomes no meio: [regex, inglês, espanhol]
 // Nomes dos bônus ("Bônus +15% XP…") NÃO são traduzidos: vêm da própria live e ficam como o canal escreve.
 const I18N_MAIS_PADROES = [
+  [/^Conectado ao servidor\. (.+)$/, (m) => `Connected to the server. ${m[1].replace(/ouro/g, 'gold')}`, (m) => `Conectado al servidor. ${m[1].replace(/ouro/g, 'oro')}`],
+  [/^(.+) rodando sem navegador\.$/, (m) => `${m[1]} running without browser.`, (m) => `${m[1]} funcionando sin navegador.`],
+  [/^(.+) voltou para o navegador: (.+)\.$/, (m) => `${m[1]} went back to the browser: ${m[2]}.`, (m) => `${m[1]} volvió al navegador: ${m[2]}.`],
   [/^Celular: não deu para enviar \((.+)\)\.$/, (m) => `Phone: could not send (${m[1]}).`, (m) => `Móvil: no se pudo enviar (${m[1]}).`],
   [/^· baixado (\d+)x$/, (m) => `· downloaded ${m[1]}x`, (m) => `· descargado ${m[1]}x`],
   [/^(.+) \((.*)\) travou$/, (m) => `${m[1]} (${m[2]}) crashed`, (m) => `${m[1]} (${m[2]}) se colgó`],

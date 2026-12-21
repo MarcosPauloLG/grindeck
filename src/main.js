@@ -53,6 +53,7 @@ const huntdata = require('./huntdata');
 const dataio = require('./dataio');
 const updater = require('./updater');
 const celular = require('./celular');
+const motor = require('./motor');
 const hud = require('./hud');
 const navtrava = require('./navtrava');
 portable.setup(app);
@@ -968,6 +969,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     navtrava.iniciar({ getConfig: () => config, janela: () => win, ehJanela: fromMainWindow });
     celular.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, navtrava });
+    motor.iniciar({ janela: () => win, ehJanela: fromMainWindow });
     createTray();
     createWindow();
     hud.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, save: saveConfigSoon, icon: () => appIcon, mostrarJanela: showWindow, mudou: refreshTrayMenu });
@@ -983,6 +985,7 @@ if (!app.requestSingleInstanceLock()) {
     hud.parar();
     lite.stopAll();
     celular.parar();
+    motor.parar();
     isQuitting = true;
     rememberBounds();
     saveConfigNow();

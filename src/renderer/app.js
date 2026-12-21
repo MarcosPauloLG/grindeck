@@ -255,6 +255,7 @@ function gameRow(g, { catalog = false } = {}) {
 
 function statusOf(v) {
   if (v.noCelular) return ['eco', 'No celular'];
+  if (v.semNavegador) return ['eco', 'Sem navegador'];
   if (v.overlay === 'crash') return ['crash', 'Travou'];
   if (v.p.cpu === 'frozen') return ['frozen', 'Pausado'];
   if (v.unloaded) return ['frozen', 'Fechada (LITE)'];
@@ -577,6 +578,7 @@ function setOverlay(v, kind) {
     crash: ['O painel travou', 'A página parou de responder ou ficou sem memória.', 'Recarregar'],
     error: ['Falha ao carregar', '', 'Tentar de novo'],
     celular: ['📱 Aberta no celular', 'Esta conta está sendo usada pelo celular agora. Ela volta para cá sozinha quando fechar lá.', 'Trazer de volta'],
+    motor: ['⚡ Rodando sem navegador', 'Conectando ao servidor do jogo…', 'Ver jogo'],
   };
   const [title, msg, action] = texts[kind];
   $('.title', ov).textContent = title;
@@ -637,7 +639,7 @@ function recarregar(v) {
 }
 
 async function applyCpu(v) {
-  if (v.noCelular) return; // conta aberta no celular: fica fechada aqui até voltar
+  if (v.noCelular || v.semNavegador) return; // conta no celular ou no motor: fica fechada aqui até voltar
   if (litePaused(v)) { descarregar(v); return; }
   if (v.unloaded) recarregar(v);
   const mode = effectiveMode(v);
@@ -704,7 +706,8 @@ function onPanelAction(v, act, btn) {
     case 'lives': showLivesFor(p.id); break;
     case 'menu': openPanelMenu(v, btn); break;
     case 'overlay':
-      if (v.overlay === 'celular') { if (typeof celTrazerDeVolta === 'function') celTrazerDeVolta(v); } // eslint-disable-line no-undef
+      if (v.overlay === 'motor') { if (typeof motorVerJogo === 'function') motorVerJogo(v); } // eslint-disable-line no-undef
+      else if (v.overlay === 'celular') { if (typeof celTrazerDeVolta === 'function') celTrazerDeVolta(v); } // eslint-disable-line no-undef
       else if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
       else { setOverlay(v, null); wv.reload(); }
       break;
@@ -1316,6 +1319,7 @@ function openPanelMenu(v, anchor) {
     { label: 'Mostrar lives desta conta', run: () => showLivesFor(v.p.id) },
     ...((gameKind(v.p) === 'pokemoon' || gameKind(v.p) === 'pokeafk') ? [{ label: 'Caçadas boas para o meu nível…', run: () => openHunts(v.p.gameId, v.p.id) }] : []),
     ...(gameKind(v.p) === 'pokemoon' ? [{ label: '💰 Dinheiro real (RMT) das contas…', run: () => openRmt() }] : []),
+    ...(gameKind(v.p) === 'pokeidle' ? [v.semNavegador ? { label: 'Ver jogo (voltar para o navegador)', run: () => motorVerJogo(v) } : { label: '⚡ Rodar sem navegador (gasta bem menos memória)', run: () => motorLigar(v) }] : []),
     ...(gameKind(v.p) === 'pokeidle' ? [{ label: `Compra automática (Pokébola, Potion, Revive)…${v.p.restock && v.p.restock.on ? '  ✓' : ''}`, run: () => openRestock(v) }] : []),
     { label: 'Abrir ferramentas do desenvolvedor (F12)', run: () => api.openDevTools(v.wcId) },
     '-',
@@ -1422,7 +1426,7 @@ const SETTINGS_BOOLS = ['semSuspender', 'liteMode', 'litePause', 'gameLite', 'cl
 // o Windows não suspende (a tela ainda pode apagar).
 function avisarAcordado() {
   if (typeof cfg === 'undefined' || !cfg || !cfg.panels || !api.acordado) return;
-  const farmando = [...views.values()].some((v) => !v.unloaded && v.p.cpu !== 'frozen' && !v.noCelular) || (typeof liveViews !== 'undefined' && liveViews.size > 0);
+  const farmando = [...views.values()].some((v) => v.semNavegador || (!v.unloaded && v.p.cpu !== 'frozen' && !v.noCelular)) || (typeof liveViews !== 'undefined' && liveViews.size > 0);
   api.acordado(farmando && cfg.settings.semSuspender !== false);
 }
 setInterval(avisarAcordado, 30000);

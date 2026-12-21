@@ -13,6 +13,7 @@ let celTimer = null;
 function celStatusDe(v) {
   if (!v) return 'fechada';
   if (v.noCelular) return 'celular';
+  if (v.semNavegador) return 'rodando'; // motor sem navegador: segue farmando
   if (v.overlay === 'crash') return 'travou';
   if (v.overlay === 'error' || !navigator.onLine) return 'desconectada';
   if (v.unloaded) return 'fechada';
@@ -111,6 +112,7 @@ function celComando(conta, acao) {
 function celSairParaCelular(conta) {
   const v = views.get(conta);
   if (!v) return { erro: 'conta' };
+  if (v.semNavegador) return { erro: 'sem-navegador' };
   let url = v.lastUrl || v.p.url;
   try { if (v.ready) { const u = v.wv.getURL(); if (/^https:\/\//i.test(u) && hostOf(u) === hostOf(v.p.url)) url = u; } } catch { /* segue */ }
   v.noCelular = true;
