@@ -82,6 +82,7 @@ contextBridge.exposeInMainWorld('api', {
   motorIniciar: (id, d) => ipcRenderer.invoke('motor:iniciar', id, d),
   motorParar: (id) => ipcRenderer.invoke('motor:parar', id),
   motorLista: () => ipcRenderer.invoke('motor:lista'),
+  motorOpcoes: (id, op) => ipcRenderer.invoke('motor:opcoes', id, op),
   onMotorEstado: (cb) => ipcRenderer.on('motor:estado', (_e, data) => cb(data)),
   onCelMudou: (cb) => ipcRenderer.on('celular:mudou', () => cb()),
   onCelNovo: (cb) => ipcRenderer.on('celular:novo', (_e, data) => cb(data)),

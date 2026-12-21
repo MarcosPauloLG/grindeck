@@ -1319,7 +1319,7 @@ function openPanelMenu(v, anchor) {
     { label: 'Mostrar lives desta conta', run: () => showLivesFor(v.p.id) },
     ...((gameKind(v.p) === 'pokemoon' || gameKind(v.p) === 'pokeafk') ? [{ label: 'Caçadas boas para o meu nível…', run: () => openHunts(v.p.gameId, v.p.id) }] : []),
     ...(gameKind(v.p) === 'pokemoon' ? [{ label: '💰 Dinheiro real (RMT) das contas…', run: () => openRmt() }] : []),
-    ...(gameKind(v.p) === 'pokeidle' ? [v.semNavegador ? { label: 'Ver jogo (voltar para o navegador)', run: () => motorVerJogo(v) } : { label: '⚡ Rodar sem navegador (gasta bem menos memória)', run: () => motorLigar(v) }] : []),
+    ...(gameKind(v.p) === 'pokeidle' ? [v.semNavegador ? { label: 'Ver jogo (voltar para o navegador)', run: () => motorVerJogo(v) } : { label: '⚡ Rodar sem navegador (gasta bem menos memória)', run: () => motorLigar(v) }, { label: `Sem navegador: resgatar o passe diário sozinho${motorPasseLigado(v) ? '  ✓' : ''}`, run: () => motorPasseAlternar(v) }] : []),
     ...(gameKind(v.p) === 'pokeidle' ? [{ label: `Compra automática (Pokébola, Potion, Revive)…${v.p.restock && v.p.restock.on ? '  ✓' : ''}`, run: () => openRestock(v) }] : []),
     { label: 'Abrir ferramentas do desenvolvedor (F12)', run: () => api.openDevTools(v.wcId) },
     '-',

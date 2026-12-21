@@ -11,6 +11,15 @@ const MOTOR_MOTIVOS = {
 
 const fmtNum = (n) => (n == null ? '—' : Math.abs(n) >= 1e9 ? `${(n / 1e9).toFixed(2)} bi` : Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)} mi` : Math.abs(n) >= 1e3 ? `${(n / 1e3).toFixed(1)} mil` : String(n));
 
+// Rotina do passe diário: ligada por padrão; desliga no menu da conta.
+const motorPasseLigado = (v) => !(v.p.motor && v.p.motor.passe === false);
+function motorPasseAlternar(v) {
+  v.p.motor = { ...(v.p.motor || {}), passe: !motorPasseLigado(v) };
+  save();
+  if (v.semNavegador) api.motorOpcoes(v.p.id, { passe: motorPasseLigado(v) });
+  toast(motorPasseLigado(v) ? 'Passe diário: o motor resgata sozinho.' : 'Passe diário: resgate automático desligado.');
+}
+
 async function motorLigar(v) {
   if (v.semNavegador) return;
   if (!v.ready) { toast('Espere a conta carregar para rodar sem navegador.'); return; }
@@ -19,6 +28,7 @@ async function motorLigar(v) {
     d = await v.wv.executeJavaScript(`(() => { let s = null; try { s = JSON.parse(localStorage.getItem('sessao') || 'null'); } catch {} return { nick: s && s.nick, token: s && s.token, disp: localStorage.getItem('id-dispositivo'), ua: navigator.userAgent }; })()`);
   } catch { d = null; }
   if (!d || !d.nick || !d.token) { toast('Entre na conta do PokeIdle primeiro: o motor usa o login salvo do painel.'); return; }
+  d.opcoes = { passe: motorPasseLigado(v) };
   const r = await api.motorIniciar(v.p.id, d);
   if (!r || !r.ok) { toast('Não deu para ligar o motor.'); return; }
   v.semNavegador = true;
@@ -64,6 +74,7 @@ function motorPintar(v, e) {
 api.onMotorEstado((e) => {
   const v = views.get(e.id);
   if (!v || !v.semNavegador) return;
+  if (e.rotina === 'passe') aviso('conta', `${v.p.name}: passe diário resgatado.`);
   if (e.fim) {
     motorVoltar(v, e.token);
     if (e.fim !== 'parado') aviso('conta', `${v.p.name} voltou para o navegador: ${MOTOR_MOTIVOS[e.fim] || e.fim}.`, true);

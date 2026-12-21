@@ -79,6 +79,8 @@ const I18N_MAIS = [
   ['Espere a conta carregar para rodar sem navegador.', 'Wait for the account to load to run without browser.', 'Espera a que la cuenta cargue para funcionar sin navegador.'],
   ['Entre na conta do PokeIdle primeiro: o motor usa o login salvo do painel.', 'Log in to PokeIdle first: the engine uses the panel saved login.', 'Inicia sesión en PokeIdle primero: el motor usa el login guardado del panel.'],
   ['Não deu para ligar o motor.', 'Could not start the engine.', 'No se pudo iniciar el motor.'],
+  ['Passe diário: o motor resgata sozinho.', 'Daily pass: the engine claims it by itself.', 'Pase diario: el motor lo reclama solo.'],
+  ['Passe diário: resgate automático desligado.', 'Daily pass: automatic claim off.', 'Pase diario: reclamo automático desactivado.'],
   ['Bônus de live', 'Stream bonus', 'Bono de directo'],
   ['Seus bônus guardados', 'Your saved bonuses', 'Tus bonos guardados'],
   ['Bônus Twitch', 'Twitch bonus', 'Bono Twitch'],
@@ -276,6 +278,8 @@ const I18N_MAIS = [
 // Textos com números ou nomes no meio: [regex, inglês, espanhol]
 // Nomes dos bônus ("Bônus +15% XP…") NÃO são traduzidos: vêm da própria live e ficam como o canal escreve.
 const I18N_MAIS_PADROES = [
+  [/^Sem navegador: resgatar o passe diário sozinho(.*)$/, (m) => `No browser: claim the daily pass by itself${m[1]}`, (m) => `Sin navegador: reclamar el pase diario solo${m[1]}`],
+  [/^(.+): passe diário resgatado\.$/, (m) => `${m[1]}: daily pass claimed.`, (m) => `${m[1]}: pase diario reclamado.`],
   [/^Conectado ao servidor\. (.+)$/, (m) => `Connected to the server. ${m[1].replace(/ouro/g, 'gold')}`, (m) => `Conectado al servidor. ${m[1].replace(/ouro/g, 'oro')}`],
   [/^(.+) rodando sem navegador\.$/, (m) => `${m[1]} running without browser.`, (m) => `${m[1]} funcionando sin navegador.`],
   [/^(.+) voltou para o navegador: (.+)\.$/, (m) => `${m[1]} went back to the browser: ${m[2]}.`, (m) => `${m[1]} volvió al navegador: ${m[2]}.`],

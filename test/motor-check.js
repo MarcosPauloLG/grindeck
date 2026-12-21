@@ -7,8 +7,10 @@ module.exports = async function ({ win, quit }) {
   const id = await ui(`(() => { const v = [...views.values()].find((x) => gameKind(x.p) === 'pokeidle'); return v ? v.p.id : null; })()`);
   check(!!id, 'Existe painel do PokeIdle', id);
   check(await ui(`typeof motorLigar === 'function' && typeof api.motorIniciar === 'function'`) === true, 'Motor carregado');
-  const menu = await ui(`(() => { const v = views.get(${JSON.stringify(id)}); openPanelMenu(v, v.el.querySelector('[data-act=menu]')); const t = document.body.innerText; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return /Rodar sem navegador/.test(t); })()`);
+  const menu = await ui(`(() => { const v = views.get(${JSON.stringify(id)}); openPanelMenu(v, v.el.querySelector('[data-act=menu]')); const t = document.body.innerText; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return /Rodar sem navegador/.test(t) && /resgatar o passe diário sozinho/.test(t); })()`);
   check(menu === true, 'Menu da conta tem "Rodar sem navegador"');
+  const pas = await ui(`(() => { const v = views.get(${JSON.stringify(id)}); const a = motorPasseLigado(v); motorPasseAlternar(v); const b = motorPasseLigado(v); motorPasseAlternar(v); return [a, b, motorPasseLigado(v)]; })()`);
+  check(JSON.stringify(pas) === '[true,false,true]', 'Passe diário liga e desliga (vem ligado)', JSON.stringify(pas));
   const sem = await ui(`api.motorIniciar('teste', { nick: '', token: '' })`);
   check(sem && sem.erro === 'sem-login', 'Sem login o motor não liga', JSON.stringify(sem));
   // Tela do motor e volta ao jogo (sem conectar de verdade)
