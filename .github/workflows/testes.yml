@@ -14,12 +14,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - name: Instalar
         run: npm ci
+      # O npm pode pular o download do Electron (scripts de instalação); baixa aqui.
+      - name: Baixar o Electron
+        run: node node_modules/electron/install.js
       - name: Rodar os testes
         run: npm run test:ci
