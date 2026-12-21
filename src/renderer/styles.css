@@ -1521,3 +1521,17 @@ dialog.cfg .cfg-sec[data-sec="apoiar"] > header { display: none; }
 .btn.apoiar-top { background: #7c3aed; border-color: #8b5cf6; color: #fff; font-weight: 600; }
 .btn.apoiar-top:hover { background: #8b5cf6; border-color: #a78bfa; }
 .btn.apoiar-top .coracao { color: #fff; font-size: 14px; }
+
+/* Guia inicial */
+dialog.guia { width: min(520px, calc(100vw - 40px)); text-align: center; padding: 28px 30px 18px; }
+.guia-ico { font-size: 46px; width: 84px; height: 84px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, rgba(124, 91, 242, .28), rgba(236, 72, 153, .18)); border: 1px solid rgba(124, 91, 242, .4); }
+dialog.guia h2 { margin: 6px 0 10px; font-size: 21px; }
+.guia-txt { margin: 0 auto 16px; max-width: 420px; font-size: 14px; line-height: 1.6; color: var(--text); min-height: 68px; }
+.guia-acao { margin-bottom: 14px; }
+.guia-pontos { display: flex; justify-content: center; gap: 7px; margin: 4px 0 6px; }
+.guia-pontos button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--line); cursor: pointer; transition: width .2s, background .2s; }
+.guia-pontos button.on { width: 22px; background: var(--accent); }
+dialog.guia .actions { align-items: center; }
+dialog.guia .link-btn { background: none; border-color: transparent; color: var(--muted); }
+dialog.guia .link-btn:hover { color: var(--text); }
+@media (max-width: 1400px) { .btn.apoiar-top .txt { display: none; } .btn.apoiar-top { padding-left: 11px; padding-right: 11px; } }

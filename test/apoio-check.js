@@ -12,7 +12,7 @@ module.exports = async function ({ win, quit }) {
   try {
     await sleep(4000);
     check('Botão Apoiar na barra lateral', await ui(`!!document.getElementById('btn-apoiar') && document.getElementById('btn-apoiar').offsetHeight > 0`));
-    check('Botão roxo Apoiar na barra de cima', await ui(`(() => { const b = document.getElementById('btn-apoiar-top'); return !!b && b.offsetHeight > 0 && /Apoiar/.test(b.textContent) && getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'; })()`));
+    check('Botão roxo Apoiar na barra de cima', await ui(`(() => { const b = document.getElementById('btn-apoiar-top'); return !!b && b.offsetHeight > 0 && /Apoiar/.test(b.title) && getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'; })()`));
     await ui(`document.getElementById('btn-apoiar-top').click(); true`);
     await sleep(600);
     check('Abre as Configurações na aba Apoiar', await ui(`document.getElementById('dlg-settings').open && document.querySelector('#dlg-settings .cfg-sec.on').dataset.sec === 'apoiar'`));

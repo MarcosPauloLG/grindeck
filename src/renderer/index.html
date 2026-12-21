@@ -78,7 +78,7 @@
       </div>
       <div class="spacer"></div>
       <button id="btn-obj" class="btn obj" title="Mostrar ou esconder a aba de objetivos deste jogo">📋</button>
-      <button id="btn-apoiar-top" class="btn apoiar-top" title="Apoiar o Grindeck (PIX ou cartão)"><span class="coracao" aria-hidden="true">♥</span> Apoiar</button>
+      <button id="btn-apoiar-top" class="btn apoiar-top" title="Apoiar o Grindeck (PIX ou cartão)"><span class="coracao" aria-hidden="true">♥</span><span class="txt"> Apoiar</span></button>
       <button id="btn-avisos" class="btn avisos" title="Avisos"></button>
       <button id="btn-update" class="btn update" hidden></button>
       <span id="metrics-total" class="metrics" title="Uso total do Grindeck"></span>
@@ -227,6 +227,21 @@
     </div>
     <nav class="hunt-tabs" id="avisos-filtros"></nav>
     <ul class="avisos-lista" id="avisos-lista"></ul>
+  </dialog>
+
+  <dialog id="dlg-guia" class="guia">
+    <div class="guia-ico" id="guia-ico" aria-hidden="true"></div>
+    <div class="hunt-kicker" id="guia-passo"></div>
+    <h2 id="guia-tit"></h2>
+    <p class="guia-txt" id="guia-txt"></p>
+    <button type="button" class="btn guia-acao" id="guia-acao" hidden></button>
+    <div class="guia-pontos" id="guia-pontos"></div>
+    <div class="actions">
+      <button type="button" class="btn link-btn" id="guia-pular">Pular guia</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="guia-voltar">← Voltar</button>
+      <button type="button" class="btn primary" id="guia-prox"></button>
+    </div>
   </dialog>
 
   <dialog id="dlg-novidades" class="novidades">
@@ -570,6 +585,10 @@
             <p class="cfg-texto">Precificador de Pokémon (PokeIdle): feito pelo <b>Briaoale</b> (briaoale.github.io).</p>
           </div>
           <div class="cfg-grupo">
+            <div class="cfg-rot">Guia rápido</div>
+            <p class="cfg-texto">Os passos básicos: jogos, contas, lives, Eco, Mini-HUD e celular. <button type="button" class="btn" id="btn-guia-rever">👋 Ver o guia de novo</button></p>
+          </div>
+          <div class="cfg-grupo">
             <div class="cfg-rot">Código aberto</div>
             <p class="cfg-texto">Licença MIT. Todo o código está em <b>github.com/MarcosPauloLG/grindeck</b>.</p>
           </div>
@@ -620,6 +639,7 @@
   <script src="consumo.js"></script>
   <script src="cfgbusca.js"></script>
   <script src="apoio.js"></script>
+  <script src="guia.js"></script>
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
   <script src="celular.js"></script>
