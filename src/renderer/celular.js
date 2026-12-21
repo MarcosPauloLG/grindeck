@@ -1,7 +1,7 @@
 'use strict';
-/* global cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, descarregar, hostOf, urlEntrada, applyMute, save, toast, aviso, scheduleSidebar */
+/* global hudDados, lerResumoJogo, liveViews, refreshLives, cfg, views, gameById, accountsOf, setOverlay, setPanelCpu, reloadView, recarregar, descarregar, hostOf, urlEntrada, applyMute, save, toast, aviso, scheduleSidebar */
 // Controle pelo celular: a seção "Celular" das Configurações e quem cumpre os
-// pedidos que chegam do celular (lista de contas e os 3 comandos permitidos).
+// pedidos que chegam do celular (lista de contas, resumo e os comandos permitidos).
 // Todos os nomes aqui começam com "cel" (os scripts da tela dividem o mesmo escopo).
 
 const CEL_STATUS = {
@@ -21,17 +21,46 @@ function celStatusDe(v) {
   return 'rodando';
 }
 
+// Números de cada conta para a aba Resumo (os mesmos do Mini-HUD).
+function celHud() {
+  try { return new Map(hudDados().contas.map((c) => [c.id, c])); } catch { return new Map(); }
+}
+let celLendo = false;
+function celLerJogos() {
+  // Lê os jogos em segundo plano; a próxima atualização do celular já vem com os números.
+  if (celLendo || typeof lerResumoJogo !== 'function') return;
+  celLendo = true;
+  Promise.all([...views.values()].map((v) => lerResumoJogo(v).catch(() => null))).finally(() => { celLendo = false; });
+}
+
 function celLista() {
+  celLerJogos();
+  const hud = celHud();
   const jogos = cfg.games.filter((g) => accountsOf(g.id).length > 0).map((g) => ({ id: g.id, nome: g.name }));
   const contas = cfg.panels.map((p) => {
     const v = views.get(p.id);
     const st = celStatusDe(v);
-    return { id: p.id, jogo: p.gameId, nome: p.name, status: st, rotulo: CEL_STATUS[st], mutado: !!(p.muted || cfg.globalMuted) };
+    const h = hud.get(p.id);
+    const lv = typeof liveViews !== 'undefined' ? [...liveViews.values()].filter((x) => x.p.id === p.id) : [];
+    return {
+      id: p.id, jogo: p.gameId, nome: p.name, status: st, rotulo: CEL_STATUS[st], mutado: !!(p.muted || cfg.globalMuted),
+      cpu: p.cpu || 'normal',
+      nums: h ? h.nums : [], msg: h && !h.nums.length ? h.msg : '',
+      lives: { on: !!(p.lives && p.lives.on), n: lv.length, pts: lv.reduce((s, x) => s + (x.balance || 0), 0), semLogin: lv.some((x) => x.loggedIn === false) },
+    };
   });
-  return { jogos, contas, tudoMutado: !!cfg.globalMuted };
+  return { jogos, contas, tudoMutado: !!cfg.globalMuted, v: 2 };
 }
 
 function celComando(conta, acao) {
+  if (conta === '*') {
+    const todas = [...views.values()].filter((x) => !x.noCelular);
+    if (acao === 'pausar-tudo') { for (const x of todas) if (x.p.cpu !== 'frozen') setPanelCpu(x, 'frozen'); return { ok: true, n: todas.length }; }
+    if (acao === 'retomar-tudo') { for (const x of todas) if (x.p.cpu !== 'normal') setPanelCpu(x, 'normal'); return { ok: true, n: todas.length }; }
+    if (acao === 'eco-tudo') { for (const x of todas) if (x.p.cpu !== 'eco') setPanelCpu(x, 'eco'); return { ok: true, n: todas.length }; }
+    if (acao === 'resgatar') { if (typeof refreshLives === 'function') refreshLives(); return { ok: true }; }
+    return { erro: 'comando' };
+  }
   const v = views.get(conta);
   if (!v) return { erro: 'conta' };
   if (v.noCelular) return { erro: 'no-celular' };
@@ -48,6 +77,15 @@ function celComando(conta, acao) {
     save();
     return { ok: true, mutado: v.p.muted };
   }
+  if (acao === 'pausar') { setPanelCpu(v, v.p.cpu === 'frozen' ? 'normal' : 'frozen'); return { ok: true, cpu: v.p.cpu }; }
+  if (acao === 'eco') { setPanelCpu(v, v.p.cpu === 'eco' ? 'normal' : 'eco'); return { ok: true, cpu: v.p.cpu }; }
+  if (acao === 'lives') {
+    v.p.lives = { ...(v.p.lives || {}), on: !(v.p.lives && v.p.lives.on) };
+    save();
+    if (typeof refreshLives === 'function') refreshLives();
+    return { ok: true, lives: v.p.lives.on };
+  }
+  if (acao === 'resgatar') { if (typeof refreshLives === 'function') refreshLives(); return { ok: true }; }
   if (acao === 'reabrir') {
     if (v.unloaded) { recarregar(v); return { ok: true }; }
     if (quebrada) setOverlay(v, null);
@@ -175,6 +213,12 @@ function celIniciarTela() {
     celPintar(r);
   });
   celEl('cel-qr-fechar').addEventListener('click', async () => celPintar(await api.celCancelar()));
+  celEl('cel-qr-copiar').addEventListener('click', async () => {
+    const i = await api.celEstado();
+    if (!i || !i.qr || !i.qr.codigo) return;
+    await navigator.clipboard.writeText(i.qr.codigo);
+    toast('Código copiado. Na janela do celular, abra "A câmera não funcionou?" e cole. Vale só para este pareamento.');
+  });
   const aba = document.querySelector('.cfg-tab[data-sec="celular"]');
   if (aba) aba.addEventListener('click', () => celPintar());
   const btn = document.getElementById('btn-settings');

@@ -88,3 +88,19 @@ textarea { font: 12px/1.4 monospace; }
 #av-teclado { position: absolute; left: -2000px; bottom: 0; width: 10px; height: 10px; opacity: 0; margin: 0; padding: 0; }
 
 .ponto.nuvem { background: #4aa3ff; box-shadow: 0 0 8px #4aa3ff; }
+
+/* Abas Jogos/Resumo, ações em todas e números da conta */
+.abas { display: flex; gap: 6px; margin-bottom: 10px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.aba { flex: 1; padding: 9px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-weight: 600; }
+.aba.on { background: var(--surface-2); color: var(--accent); }
+.tudo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.tudo .btn { padding: 9px 8px; font-size: 13px; text-align: center; color: var(--text); }
+.nums { display: flex; gap: 6px; margin-top: 8px; }
+.num { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); }
+.num small { display: block; color: var(--muted); font-size: 11px; }
+.num b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.lives-linha { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.lives-linha.perigo { color: var(--danger); }
+.conta.resumo .mudo { display: block; margin-top: 2px; }
+
+.lista[hidden] { display: none !important; }

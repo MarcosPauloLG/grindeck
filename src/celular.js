@@ -23,7 +23,9 @@ const BLOQUEIO = 5 * 60 * 1000;
 const SESSAO_OCIOSA = 15 * 60 * 1000;
 const MAX_SESSOES = 40;
 const MAX_CORPO = 32 * 1024;
-const ACOES = new Set(['recarregar', 'mutar', 'reabrir']);
+const ACOES = new Set(['recarregar', 'mutar', 'reabrir', 'pausar', 'eco', 'lives', 'resgatar']);
+// Comandos para todas as contas de uma vez (conta = '*').
+const ACOES_TUDO = new Set(['pausar-tudo', 'retomar-tudo', 'eco-tudo', 'resgatar']);
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 // Nos testes automáticos a porta fica só neste PC (sem o aviso do firewall do Windows).
 const HOST = process.env.MULTIIDLE_SELFTEST ? '127.0.0.1' : '0.0.0.0';
@@ -270,7 +272,8 @@ async function tratar(s, sid, m) {
     return l ? { ...l, sala: nuvem.ativa() ? dados.sala : null } : { erro: 'tela' };
   }
   if (m.t === 'cmd') {
-    if (!ACOES.has(m.acao) || typeof m.conta !== 'string' || m.conta.length > 80) return { erro: 'comando' };
+    if (typeof m.conta !== 'string' || m.conta.length > 80) return { erro: 'comando' };
+    if (m.conta === '*' ? !ACOES_TUDO.has(m.acao) : !ACOES.has(m.acao)) return { erro: 'comando' };
     return (await pedirTela('cmd', { conta: m.conta, acao: m.acao })) || { erro: 'tela' };
   }
   if (m.t === 'ping') return { ok: true };
@@ -324,7 +327,7 @@ async function estado() {
     porta,
     bloqueadoAte: bloqueado() ? dados.bloqueadoAte : 0,
     dispositivos: dados.dispositivos.map(({ id, nome, criado, visto }) => ({ id, nome, criado, visto })),
-    qr: qr ? { ate: qr.ate, img: qr.img, enderecos: qr.enderecos } : null,
+    qr: qr ? { ate: qr.ate, img: qr.img, enderecos: qr.enderecos, codigo: qr.conteudo } : null,
   };
 }
 

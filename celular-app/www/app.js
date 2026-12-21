@@ -312,9 +312,35 @@ async function atualizar() {
   }
 }
 
+let abaJogos = 'jogos';
+const CPU_TXT = { normal: 'Normal', eco: 'Eco', frozen: 'Pausada' };
+function contaNums(c) {
+  const nums = (c.nums || []).map(([r, v]) => `<span class="num"><small>${esc(r)}</small><b>${esc(v)}</b></span>`).join('');
+  return nums ? `<div class="nums">${nums}</div>` : (c.msg ? `<div class="mudo">${esc(c.msg)}</div>` : '');
+}
+function contaLives(c) {
+  const l = c.lives;
+  if (!l || !l.on) return '';
+  const pts = l.pts ? ` · ${l.pts.toLocaleString('pt-BR')} pts` : '';
+  return `<div class="lives-linha${l.semLogin ? ' perigo' : ''}">📺 ${l.n ? `${l.n} live${l.n === 1 ? '' : 's'} assistindo${pts}` : 'nenhuma live no ar'}${l.semLogin ? ' · sem login' : ''}</div>`;
+}
+
 function pintar() {
   if (!lista) return;
   if (tela === 'jogos') {
+    for (const b of document.querySelectorAll('#abas-jogos .aba')) b.classList.toggle('on', b.dataset.aba === abaJogos);
+    $('lista-jogos').hidden = abaJogos !== 'jogos';
+    $('lista-resumo').hidden = abaJogos !== 'resumo';
+    const ur = $('lista-resumo');
+    ur.innerHTML = lista.contas.length ? '' : '<li class="mudo">Nenhuma conta aberta no Grindeck.</li>';
+    for (const c of lista.contas) {
+      const j = lista.jogos.find((x) => x.id === c.jogo);
+      const li = document.createElement('li');
+      li.className = 'conta resumo';
+      li.innerHTML = `<div class="linha"><b>${esc(c.nome)}</b><span class="chip ${esc(c.status)}">${esc(c.rotulo || c.status)}</span></div>
+        <small class="mudo">${esc(j ? j.nome : '')}</small>${contaNums(c)}${contaLives(c)}`;
+      ur.appendChild(li);
+    }
     const ul = $('lista-jogos');
     ul.innerHTML = '';
     if (!lista.jogos.length) ul.innerHTML = '<li class="mudo">Nenhuma conta aberta no Grindeck.</li>';
@@ -334,8 +360,14 @@ function pintar() {
     for (const c of lista.contas.filter((x) => x.jogo === jogoAtual.id)) {
       const li = document.createElement('li');
       li.className = 'conta';
+      const novo = lista.v >= 2;
       li.innerHTML = `<div class="linha"><b>${esc(c.nome)}</b><span class="chip ${esc(c.status)}">${esc(c.rotulo || c.status)}</span></div>
+        ${novo ? contaNums(c) + contaLives(c) : ''}
         <div class="acoes">
+          ${novo ? `<button class="btn" data-acao="pausar">${c.cpu === 'frozen' ? '▶ Retomar' : '⏸ Pausar'}</button>
+          <button class="btn" data-acao="eco">${c.cpu === 'eco' ? '⚡ Normal' : '🌿 Eco'}</button>
+          <button class="btn" data-acao="lives">${c.lives && c.lives.on ? '📺 Desligar lives' : '📺 Ligar lives'}</button>
+          ${c.lives && c.lives.on ? '<button class="btn" data-acao="resgatar">🎁 Resgatar</button>' : ''}` : ''}
           <button class="btn" data-acao="recarregar">↻ Recarregar</button>
           <button class="btn" data-acao="mutar" ${lista.tudoMutado ? 'disabled' : ''}>${c.mutado ? '🔊 Desmutar' : '🔇 Mutar'}</button>
           <button class="btn" data-acao="reabrir">⟲ Reabrir</button>
@@ -352,7 +384,8 @@ async function comando(c, acao, botao) {
   botao.disabled = true;
   try {
     const r = await pedir({ t: 'cmd', conta: c.id, acao });
-    if (r.ok) aviso(acao === 'mutar' ? (r.mutado ? `${c.nome} mutada` : `${c.nome} com som`) : acao === 'recarregar' ? `Recarregando ${c.nome}…` : `Reabrindo ${c.nome}…`);
+    const TXT = { recarregar: `Recarregando ${c.nome}…`, reabrir: `Reabrindo ${c.nome}…`, resgatar: 'Conferindo as lives para resgatar…' };
+    if (r.ok) aviso(acao === 'mutar' ? (r.mutado ? `${c.nome} mutada` : `${c.nome} com som`) : acao === 'pausar' || acao === 'eco' ? `${c.nome}: ${CPU_TXT[r.cpu] || 'ok'}` : acao === 'lives' ? `${c.nome}: lives ${r.lives ? 'ligadas' : 'desligadas'}` : TXT[acao]);
     else aviso(r.erro === 'tudo-mutado' ? 'Tudo está mutado no PC (botão de som no topo).' : r.erro === 'conta' ? 'Essa conta não existe mais no PC.' : 'Não deu certo.');
   } catch (e) { aviso(textoErro(e)); }
   botao.disabled = false;
@@ -360,6 +393,21 @@ async function comando(c, acao, botao) {
 }
 
 $('btn-tentar').addEventListener('click', () => { sessao = null; atualizar(); });
+for (const b of document.querySelectorAll('#abas-jogos .aba')) b.addEventListener('click', () => { abaJogos = b.dataset.aba; pintar(); });
+const TUDO_TXT = { 'pausar-tudo': 'Pausar todas as contas?', 'retomar-tudo': 'Retomar todas as contas?', 'eco-tudo': 'Pôr todas as contas em Eco?' };
+for (const b of document.querySelectorAll('#acoes-tudo [data-tudo]')) {
+  b.addEventListener('click', async () => {
+    const acao = b.dataset.tudo;
+    if (TUDO_TXT[acao] && !confirm(TUDO_TXT[acao])) return;
+    b.disabled = true;
+    try {
+      const r = await pedir({ t: 'cmd', conta: '*', acao });
+      aviso(r.ok ? (acao === 'resgatar' ? 'Conferindo as lives para resgatar…' : 'Pronto.') : r.erro === 'comando' ? 'Atualize o Grindeck do PC para usar isso.' : 'Não deu certo.');
+    } catch (e) { aviso(textoErro(e)); }
+    b.disabled = false;
+    setTimeout(atualizar, 800);
+  });
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (tela === 'jogos' || tela === 'contas')) atualizar(); });
 
 async function esquecer() {

@@ -88,6 +88,34 @@ module.exports = async function ({ win, quit }) {
     await sleep(1500);
     const depois = await ui(`cfg.panels.find((p) => p.id === 't-pokeafk').muted`);
     ok(antes !== depois, 'Botão Mutar do celular muda o painel no PC', `${antes} -> ${depois}`);
+
+    // Comandos novos: pausar e Eco da conta, e ações em todas.
+    await c(`document.querySelector('#lista-contas [data-acao="pausar"]').click(); true`);
+    await sleep(1500);
+    ok(await ui(`cfg.panels.find((p) => p.id === 't-pokeafk').cpu`) === 'frozen', 'Pausar pelo celular pausa a conta no PC');
+    await c(`document.querySelector('#lista-contas [data-acao="eco"]').click(); true`);
+    await sleep(1500);
+    ok(await ui(`cfg.panels.find((p) => p.id === 't-pokeafk').cpu`) === 'eco', 'Eco pelo celular põe a conta em Eco');
+    await c(`document.querySelector('#lista-contas [data-acao="lives"]').click(); true`);
+    await sleep(1500);
+    ok(await ui(`!!(cfg.panels.find((p) => p.id === 't-pokeafk').lives || {}).on`), 'Ligar lives pelo celular liga as lives da conta');
+    await foto('cel-6-comandos.png');
+    await c(`document.getElementById('voltar').click(); true`);
+    await sleep(800);
+    await c(`window.confirm = () => true; document.querySelector('[data-tudo="pausar-tudo"]').click(); true`);
+    await sleep(1800);
+    const cpus = await ui(`cfg.panels.map((p) => p.cpu).join(',')`);
+    ok(cpus.split(',').every((x) => x === 'frozen'), 'Pausar tudo pausa todas as contas', cpus);
+    await c(`document.querySelector('[data-tudo="retomar-tudo"]').click(); true`);
+    await sleep(1800);
+    ok((await ui(`cfg.panels.map((p) => p.cpu).join(',')`)).split(',').every((x) => x === 'normal'), 'Retomar tudo volta todas ao normal');
+    await c(`document.querySelector('[data-aba="resumo"]').click(); true`);
+    await sleep(500);
+    const res = await c(`[...document.querySelectorAll('#lista-resumo .conta')].map((li) => li.innerText.replace(/\\s+/g, ' '))`);
+    ok(res.length >= 2 && res.some((t) => /Teste pokeafk/.test(t) && /lives? |live no ar/.test(t)), 'Aba Resumo lista todas as contas, com as lives', res.join(' | '));
+    await foto('cel-7-resumo.png');
+    await c(`document.querySelector('[data-aba="jogos"]').click(); true`);
+    await sleep(300); await c(`[...document.querySelectorAll('#lista-jogos .jogo')].find((li) => /PokeAFK/.test(li.textContent)).click(); true`); await sleep(800);
     await sleep(1200);
     ok(/Mutar|Desmutar/.test(await c(`document.querySelector('#lista-contas [data-acao="mutar"]').textContent`)), 'Botão de som atualiza');
     await c(`document.querySelector('#lista-contas [data-acao="recarregar"]').click(); true`);
