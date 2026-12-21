@@ -1563,3 +1563,27 @@ dialog.guia .link-btn:hover { color: var(--text); }
 .avisos-pend .pend-tit small { color: var(--muted); font-weight: 400; margin-left: 4px; }
 .avisos-pend .pend { display: flex; gap: 8px; font-size: 13px; }
 .alerta-linha { grid-template-columns: 1fr 64px 64px 64px; }
+
+/* Ferramentas do jogo (aba lateral) */
+.oa-modos { margin-bottom: 2px; }
+.fr-conta { display: flex; align-items: center; gap: 5px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.05); }
+.fr-conta .fr-nome { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-btn { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: var(--muted); border-radius: 8px; padding: 4px 7px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.fr-btn.mini { padding: 4px 6px; }
+.fr-btn.on { background: rgba(124,91,242,.25); border-color: rgba(124,91,242,.6); color: #fff; }
+.fr-btn:hover { border-color: rgba(124,91,242,.6); }
+.fr-item { display: block; width: 100%; text-align: left; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: inherit; border-radius: 9px; padding: 8px 10px; margin-top: 6px; cursor: pointer; font-size: 12px; }
+.fr-item:hover { border-color: rgba(124,91,242,.6); }
+.fr-nota { display: block; color: var(--muted); font-size: 10.5px; margin: 3px 0 2px; }
+.fr-ordem { display: flex; gap: 4px; margin: 6px 0; }
+.fr-ordem button { flex: 1; border: 1px solid rgba(255,255,255,.08); background: transparent; color: var(--muted); border-radius: 7px; padding: 3px; font-size: 11px; cursor: pointer; }
+.fr-ordem button.on { background: rgba(124,91,242,.25); color: #fff; }
+.fr-hunt { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 12px; }
+.fr-hunt .fr-pos { width: 16px; color: var(--muted); font-size: 11px; text-align: right; }
+.fr-hunt .fr-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-hunt small { color: #c4b5fd; font-size: 11px; white-space: nowrap; }
+.fr-hunt.agora .fr-nome::after { content: " ●"; color: #34d399; }
+.fr-conta { flex-wrap: wrap; }
+.fr-conta .fr-nome { flex: 1 0 100%; font-weight: 600; }
+.fr-conta .fr-btn:not(.mini) { flex: 1; }
+.fr-conta .fr-btn:not(.mini) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

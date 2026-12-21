@@ -24,7 +24,7 @@ function estadoDe(m) {
   const dif = (k) => (m.ini && m.atual && typeof m.atual[k] === 'number' && typeof m.ini[k] === 'number' ? m.atual[k] - m.ini[k] : 0);
   return {
     id: m.id, conectado: m.conectado, desde: m.criadoEm,
-    xp: m.atual ? m.atual.xp : null, ouro: m.atual ? m.atual.gold : null,
+    xp: m.atual ? m.atual.xp : null, ouro: m.atual ? m.atual.gold : null, hunt: m.atual ? m.atual.huntSlug : null,
     xpH: horas > 0.02 ? Math.round(dif('xp') / horas) : null,
     ouroH: horas > 0.02 ? Math.round(dif('gold') / horas) : null,
   };

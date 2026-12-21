@@ -1,0 +1,21 @@
+'use strict';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports = async function ({ win, quit }) {
+  const ui = (js) => win.webContents.executeJavaScript(js, true).catch((e) => 'ERR ' + e.message);
+  let ok = 0, n = 0; const check = (c, nome, d = '') => { n++; if (c) ok++; console.log((c ? 'PASS' : 'FAIL') + '  ' + nome + (d ? `  (${d})` : '')); };
+  await sleep(6000);
+  const gid = await ui(`(() => { const v = [...views.values()].find((x) => gameKind(x.p) === 'pokeidle'); return v ? v.p.gameId : null; })()`);
+  await ui(`selectGame(${JSON.stringify(gid)}); localStorage.setItem('grindeck-guia-hunt', JSON.stringify({ 'rota-12': { xp: 9e8, ouro: 3e7, ms: 3600000, contas: ['a'] }, 'cerulean-cave': { xp: 6e8, ouro: 6e7, ms: 3600000, contas: ['a','b'] }, 'safari-zone': { xp: 1e6, ouro: 1e5, ms: 60000, contas: ['a'] } })); if (!objAbaLigada()) objAbaAlternar(); true`);
+  await sleep(800);
+  const t = await ui(`document.getElementById('obj-painel').innerText`);
+  check(/Ferramentas/.test(t) && /Objetivos/.test(t), 'Aba lateral abre em Ferramentas, com a aba Objetivos');
+  check(/Sem navegador/i.test(t) && /Guia de hunt/i.test(t), 'PokeIdle: contas com motor e Guia de hunt');
+  check(/^[\s\S]*Rota 12[\s\S]*Cerulean Cave/.test(t) && !/Safari Zone/.test(t), 'Guia ordena por XP/h e esconde caçada com pouco tempo medido');
+  await ui(`document.querySelector('[data-fr-ordem="ouro"]').click(); true`); await sleep(300);
+  check(/Cerulean Cave[\s\S]*Rota 12/.test(await ui(`document.getElementById('obj-painel').innerText`)), 'Ordem por ouro/h troca a lista');
+  await sleep(300);
+  const img = await win.webContents.capturePage(); require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'ferramentas-tela.png'), img.toPNG());
+  await ui(`document.querySelector('[data-oa-modo="obj"]').click(); true`); await sleep(300);
+  check(/Diários/.test(await ui(`document.getElementById('obj-painel').innerText`)), 'Aba Objetivos continua funcionando');
+  console.log(`RESULTADO: ${ok}/${n} passaram`); quit();
+};

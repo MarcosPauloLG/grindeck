@@ -10,6 +10,7 @@
 
 const TAREFAS_KEY = 'multiidle-tarefas';
 let objAba = 'dia';
+let objModo = 'ferr'; // 'ferr' = Ferramentas do jogo; 'obj' = Objetivos
 
 function tarefasLer() {
   let st;
@@ -86,8 +87,15 @@ function renderObjPainel() {
   const btn = $('#btn-obj');
   if (btn) { btn.classList.toggle('on', on); btn.hidden = !!cfg.inicio; }
   if (!on) return;
-  const st = tarefasLer();
   const jogos = jogosDaAba();
+  const modos = `<div class="oa-abas oa-modos"><button type="button" class="${objModo === 'ferr' ? 'on' : ''}" data-oa-modo="ferr">🧰 Ferramentas</button><button type="button" class="${objModo === 'obj' ? 'on' : ''}" data-oa-modo="obj">📋 Objetivos</button></div>`;
+  const topo = (ico, nome) => `<div class="oa-top"><span class="oa-ico">${ico}</span><div><b>${nome}</b><small>${jogos.length === 1 ? esc(jogos[0].name) : 'Todos os jogos abertos'}</small></div>
+      <button type="button" class="oa-mini" data-oa-fechar title="Esconder a aba">×</button></div>`;
+  if (objModo === 'ferr' && typeof ferramentasHtml === 'function') {
+    box.innerHTML = `${topo('🧰', 'Ferramentas')}${modos}<div class="oa-lista">${ferramentasHtml(jogos)}</div>`;
+    return;
+  }
+  const st = tarefasLer();
   const per = periodo(objAba);
   const feitos = st.feitos[per] || {};
   let total = 0; let ok = 0;
@@ -106,8 +114,7 @@ function renderObjPainel() {
   }).join('');
   const sel = jogos.length > 1 ? `<select class="oa-sel">${jogos.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select>` : '';
   box.innerHTML = `
-    <div class="oa-top"><span class="oa-ico">📋</span><div><b>Objetivos</b><small>${jogos.length === 1 ? esc(jogos[0].name) : 'Todos os jogos abertos'}</small></div>
-      <button type="button" class="oa-mini" data-oa-fechar title="Esconder a aba">×</button></div>
+    ${topo('📋', 'Objetivos')}${modos}
     <div class="oa-abas">
       <button type="button" class="${objAba === 'dia' ? 'on' : ''}" data-oa-aba="dia">Diários</button>
       <button type="button" class="${objAba === 'semana' ? 'on' : ''}" data-oa-aba="semana">Semanais</button>
@@ -136,6 +143,9 @@ function initObjPainel() {
   box.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-oa-fechar]')) { objAbaAlternar(); return; }
+    const modo = t.closest('[data-oa-modo]');
+    if (modo) { objModo = modo.dataset.oaModo; renderObjPainel(); return; }
+    if (objModo === 'ferr' && typeof ferramentasClique === 'function' && ferramentasClique(t)) return;
     const aba = t.closest('[data-oa-aba]');
     if (aba) { objAba = aba.dataset.oaAba; renderObjPainel(); return; }
     const tg = t.closest('[data-oa-tg]');
