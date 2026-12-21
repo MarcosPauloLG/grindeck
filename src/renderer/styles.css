@@ -1536,3 +1536,8 @@ dialog.guia .link-btn { background: none; border-color: transparent; color: var(
 dialog.guia .link-btn:hover { color: var(--text); }
 @media (max-width: 1400px) { .btn.apoiar-top .txt { display: none; } .btn.apoiar-top { padding-left: 11px; padding-right: 11px; } }
 .idioma-select { min-width: 240px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; }
+
+/* Lives assistidas agora, no cartão da conta (Início) */
+.ini-lives-conta { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.ini-lives-conta .ini-sec-tit small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.ini-lives-nada { font-size: 11px; color: var(--muted); }

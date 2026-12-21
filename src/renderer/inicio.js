@@ -381,6 +381,18 @@ function ecoCartaoHtml(v) {
     </div>`;
 }
 
+// Lives que esta conta está assistindo agora (só aparece com as lives ligadas na conta).
+function livesDaContaHtml(p) {
+  if (typeof liveViews === 'undefined' || !p.lives || !p.lives.on) return '';
+  const mine = [...liveViews.values()].filter((lv) => lv.p.id === p.id);
+  const linhas = mine.map((lv) => {
+    const ganho = pontosHoje(lv);
+    const extra = lv.loggedIn === false ? '<small class="erro">sem login</small>' : ganho ? `<small>+${fmt(ganho)}</small>` : '';
+    return `<div class="farm-live${lv.loggedIn === false ? ' warn' : ''}">${siteIco(lv.site)}<span class="ch" title="${esc(lv.channel)}">${esc(lv.channel)}</span>${extra}<b>${lv.balance != null ? short(lv.balance) : '…'}</b></div>`;
+  }).join('');
+  return `<div class="ini-lives-conta"><div class="ini-sec-tit">📺 Lives assistidas agora <small>${mine.length}</small></div>${linhas || '<small class="ini-lives-nada">Nenhum canal da lista está ao vivo agora.</small>'}</div>`;
+}
+
 function contaHtml(p) {
   const v = views.get(p.id);
   const g = gameById(p.gameId);
@@ -397,6 +409,7 @@ function contaHtml(p) {
       ${quadrosHtml(p, v || {})}
       ${numerosDoJogo(v || {})}
       ${botoesHtml(p, v)}
+      ${livesDaContaHtml(p)}
       ${eventosHtml(p.id)}
       <div class="ini-conta-pe">${m ? `CPU ${m.cpu.toFixed(1)}% · ${memTxt(m.memMB)}` : 'sem uso medido'}</div>
     </div>`;
