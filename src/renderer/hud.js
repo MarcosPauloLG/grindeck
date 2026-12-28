@@ -1,6 +1,6 @@
 'use strict';
 
-/* global t, cfg, views, $, api, gameById, statusOf, short, lerResumoJogo, medidasDoJogo, inicioAtivo, abrirContaDoInicio */
+/* global t, cfg, views, $, api, gameById, statusOf, short, lerResumoJogo, medidasDoJogo, usoDaConta, memTxt, inicioAtivo, abrirContaDoInicio */
 
 // ---------------------------------------------------------------------------
 // Mini-HUD: monta o resumo das contas e manda para a janelinha que fica por
@@ -16,7 +16,7 @@ function hudMsg(v) {
   const onde = v.resumo && v.resumo.d && v.resumo.d.where;
   const tr = typeof t === 'function' ? t : (x) => x;
   if (!v.ready) return tr('Abrindo o jogo…');
-  if (onde === 'login') return tr('Faça o login');
+  if (onde === 'login' || onde === 'entrada') return tr('Faça o login');
   if (onde === 'antes-play') return tr('Clique em Play no jogo');
   if (onde === 'sem-sessao') return tr('Comece uma caçada');
   if (onde === 'normal') return tr('Ponha em Eco para ver os números');
@@ -36,10 +36,13 @@ function hudDados() {
     const md = v && typeof medidasDoJogo === 'function' ? medidasDoJogo(v) : null;
     const nums = [];
     if (md) {
-      if (md.xp != null) nums.push(['XP/h', short(md.xp)]);
+      if (md.xp != null) nums.push([tr(md.xpRot || 'XP/h'), short(md.xp)]);
       if (md.gold != null) nums.push([tr(md.goldRot || 'Lucro/h'), short(md.gold)]);
       if (md.terc != null && md.tercRot) nums.push([tr(md.tercRot.replace('Capturas por abate', 'Capt./abate')), md.pct ? `${md.terc.toFixed(1).replace(".", ",")}%` : short(md.terc)]);
     }
+    // Jogo sem leitura de números: mostra o uso do PC da conta.
+    const uso = v && v.resumo && v.resumo.d && v.resumo.d.generico && v.resumo.d.ok && typeof usoDaConta === 'function' ? usoDaConta(v) : null;
+    if (uso) nums.push(['CPU', `${uso.cpu.toFixed(1).replace('.', ',')}%`], [tr('Memória'), memTxt(uso.memMB)]);
     return { id: p.id, nome: p.name || 'Conta', jogo: g ? g.name : '', st, stTxt: tr(stTxt), nums: nums.slice(0, 3), msg: v ? hudMsg(v) : '' };
   });
   const titulo = tr(travadas ? `${travadas} travada(s) · ${rodando} rodando` : `${rodando} de ${contas.length} rodando`);

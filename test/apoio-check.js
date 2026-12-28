@@ -11,7 +11,8 @@ module.exports = async function ({ win, quit }) {
   const shot = async (n) => fs.writeFileSync(path.join(process.env.MULTIIDLE_SHOTS, n), (await win.capturePage()).toPNG());
   try {
     await sleep(4000);
-    check('Botão Apoiar na barra lateral', await ui(`!!document.getElementById('btn-apoiar') && document.getElementById('btn-apoiar').offsetHeight > 0`));
+    await ui('setCollapsed(false); true'); await sleep(400); // a barra começa só com os ícones
+    check('Botão Apoiar na barra lateral aberta', await ui(`!!document.getElementById('btn-apoiar') && document.getElementById('btn-apoiar').offsetHeight > 0`));
     check('Botão roxo Apoiar na barra de cima', await ui(`(() => { const b = document.getElementById('btn-apoiar-top'); return !!b && b.offsetHeight > 0 && /Apoiar/.test(b.title) && getComputedStyle(b).backgroundColor === 'rgb(124, 58, 237)'; })()`));
     await ui(`document.getElementById('btn-apoiar-top').click(); true`);
     await sleep(600);
@@ -23,6 +24,9 @@ module.exports = async function ({ win, quit }) {
     await shot('apoiar.png');
     await ui(`document.getElementById('dlg-settings').close(); true`); await sleep(300); await shot('apoiar-barra.png');
     await ui(`document.getElementById('btn-apoiar').click(); true`); await sleep(400);
+    // O Chromium só copia com a página em foco; no teste a janela pode abrir atrás de outra.
+    win.webContents.debugger.attach('1.3');
+    await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await clipboard.writeText('');
     await ui(`document.querySelector('[data-apoio-copiar]').click(); true`);
     await sleep(500);

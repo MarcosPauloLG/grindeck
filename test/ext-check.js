@@ -1,7 +1,7 @@
 'use strict';
 
 // Extensão do Chrome a partir de uma pasta (EXT_DIR), nas contas reais do PokeIdle:
-// instala, recarrega um PokeIdle e confere que a extensão e a compra automática
+// instala, recarrega um PokeIdle e confere que a extensão e a leitura do jogo
 // funcionam juntas. Depois desliga e remove. Nada é comprado.
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +26,7 @@ module.exports = async function extCheck({ win, quit }) {
     await R(`(() => { for (const v of views.values()) if (gameKind(v.p) === 'pokeidle' && v.ready) v.wv.reload(); return true; })()`);
     await sleep(40000);
     const st = await R(`Promise.all([...views.values()].filter((v) => gameKind(v.p) === 'pokeidle' && v.ready).map((v) => v.wv.executeJavaScript(
-      "({ hunt: typeof window.__pokeidleHunt, painel: !!document.querySelector('.pih-painel, #pih-apoio, [class^=pih-]'), compra: !!(window.__multiidlePoke && window.__multiidlePoke.eu), ouro: window.__multiidlePoke && window.__multiidlePoke.eu && window.__multiidlePoke.eu.gold })"
+      "({ hunt: typeof window.__pokeidleHunt, painel: !!document.querySelector('.pih-painel, #pih-apoio, [class^=pih-]'), leitura: !!(window.__multiidlePoke && window.__multiidlePoke.eu), ouro: window.__multiidlePoke && window.__multiidlePoke.eu && window.__multiidlePoke.eu.gold })"
     ).then((r) => v.p.name + ' ' + JSON.stringify(r)).catch((e) => v.p.name + ' erro ' + e.message)))`);
     for (const l of st || []) say(l);
     // Abre as Configurações para ver a lista

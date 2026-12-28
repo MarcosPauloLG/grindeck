@@ -16,6 +16,8 @@ const SEMPRE = [
   'apple.com', 'microsoftonline.com', 'live.com', 'microsoft.com',
   'steamcommunity.com', 'steampowered.com',
 ];
+// Endereço de login próprio de um jogo do catálogo (só vale para ele).
+const DO_CATALOGO = { valoridle: ['valor-idle.firebaseapp.com'] };
 const SLD = new Set(['com', 'net', 'org', 'gov', 'edu', 'co', 'app', 'art', 'blog', 'dev', 'eco', 'jus', 'tv', 'io']);
 
 let permitidos = {}; // gameId -> [domínios]
@@ -57,11 +59,18 @@ function painelDe(contents) {
   return null;
 }
 
+function sitesDoJogo(p) {
+  const g = (getConfig().games || []).find((x) => x.id === p.gameId);
+  return [p.url, g && g.url].map(hostDe).map(dominioBase).filter(Boolean);
+}
+// O endereço é do próprio jogo?
+function doJogo(p, url) {
+  const host = hostDe(url);
+  return !!host && sitesDoJogo(p).some((d) => dentro(host, d));
+}
+
 function dominiosDo(p) {
-  const cfg = getConfig();
-  const g = (cfg.games || []).find((x) => x.id === p.gameId);
-  const doJogo = [p.url, g && g.url].map(hostDe).map(dominioBase).filter(Boolean);
-  return [...doJogo, ...SEMPRE, ...(permitidos[p.gameId] || [])];
+  return [...sitesDoJogo(p), ...SEMPRE, ...(DO_CATALOGO[p.gameId] || []), ...(permitidos[p.gameId] || [])];
 }
 
 function permitido(p, url) {
@@ -90,9 +99,12 @@ function avisar(contents, p, url, janelaNova) {
 }
 
 // Vigia um painel (webview) e as janelas que ele abrir.
+let sair = () => false; // linkfora.js: link clicado que sairia do jogo vai para o navegador
 function vigiar(contents, painelFixo) {
   const checar = (e, url) => {
+    if (e.defaultPrevented) return; // linkfora.js já mandou para o navegador
     const p = painelFixo || painelDe(contents);
+    if (p && !painelFixo && sair(contents, p, url)) { e.preventDefault(); return; }
     if (!p || permitido(p, url)) return;
     e.preventDefault();
     avisar(contents, p, url);
@@ -136,6 +148,14 @@ function iniciar(opcoes) {
     return true;
   });
   ipcMain.handle('nav:liberados', (e) => (ehJanela(e) ? JSON.parse(JSON.stringify(permitidos)) : null));
+  // O jogo adicionado à mão passou a ser o do catálogo: os sites liberados vão junto.
+  ipcMain.handle('nav:trocar-jogo', (e, { velho, novo } = {}) => {
+    if (!ehJanela(e) || typeof novo !== 'string' || !Array.isArray(permitidos[velho])) return false;
+    permitidos[novo] = [...new Set([...(permitidos[novo] || []), ...permitidos[velho]])];
+    delete permitidos[velho];
+    salvar();
+    return true;
+  });
   ipcMain.handle('nav:remover', (e, { gameId, dominio } = {}) => {
     if (!ehJanela(e) || !permitidos[gameId]) return false;
     permitidos[gameId] = permitidos[gameId].filter((d) => d !== dominio);
@@ -145,4 +165,4 @@ function iniciar(opcoes) {
   });
 }
 
-module.exports = { iniciar, vigiar, podeAbrir, _teste: { permitido, dominioBase, painelDe } };
+module.exports = { aoSair: (f) => { sair = f; }, iniciar, vigiar, podeAbrir, painelDe, doJogo, _teste: { permitido, dominioBase, painelDe } };

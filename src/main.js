@@ -38,6 +38,7 @@ const DEFAULT_CONFIG = {
     hardwareAcceleration: true,
     liteMode: false,
     litePause: true,
+    ramAuto: true,
   },
   window: { width: 1400, height: 900, maximized: false },
 };
@@ -48,15 +49,20 @@ const portable = require('./portable');
 const icone = require('./icone');
 const lite = require('./lite');
 const extensions = require('./extensions');
+const ronin = require('./ronin');
 const votelogin = require('./votelogin');
+const loginfora = require('./loginfora');
+const linkfora = require('./linkfora');
+const ramauto = require('./ramauto');
+const icones = require('./icones');
 const huntdata = require('./huntdata');
 const dataio = require('./dataio');
 const updater = require('./updater');
 const celular = require('./celular');
-const motor = require('./motor');
 const uso = require('./uso');
 const hud = require('./hud');
 const navtrava = require('./navtrava');
+const desenho = require('./desenho');
 portable.setup(app);
 const DEBUG = !!process.env.MULTIIDLE_DEBUG;
 
@@ -325,9 +331,15 @@ function applyBackgroundThrottling() {
   for (const wc of guestContents()) wc.setBackgroundThrottling(allow);
 }
 
+// Alguns jogos (PokeHunt, Huntera) pedem para manter a tela ligada enquanto caçam, e aí os monitores
+// não desligam de noite. Esse pedido é recusado em todas as contas; os outros seguem aceitos, como antes.
+app.on('session-created', (s) => {
+  s.setPermissionRequestHandler((_wc, permissao, responder) => responder(permissao !== 'screen-wake-lock'));
+});
+
 app.on('web-contents-created', (_e, contents) => {
   contents.on('will-attach-webview', (event, webPreferences, params) => {
-    // Só o nosso script de início (escuta o PokeIdle para a compra automática);
+    // Só o nosso script de início (escuta o PokeIdle para o Guia de hunt);
     // qualquer outro preload pedido pela página é descartado.
     webPreferences.preload = path.join(__dirname, 'game-preload.js');
     webPreferences.nodeIntegration = false;
@@ -348,18 +360,24 @@ app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return;
 
   // Trava de navegação: o painel só abre o site do jogo, logins conhecidos e o que o dono liberou.
+  linkfora.vigiar(contents); // antes da trava: a janela vazia de um link vai para o navegador
   navtrava.vigiar(contents);
+  loginfora.vigiar(contents);
 
   // Pop-ups (login com Google, Discord etc.) abrem numa janela própria que
   // herda a sessão do painel, então o login fica nessa conta.
-  contents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url, disposition }) => {
+    const janela = { width: 1000, height: 760, autoHideMenuBar: true, icon: appIcon, backgroundColor: '#ffffff' };
+    if (linkfora.querVazia(contents, url)) return { action: 'allow', overrideBrowserWindowOptions: { ...janela, show: false } };
     if (!/^https?:\/\//i.test(url)) return { action: 'deny' };
+    // Login com o Google: abre no navegador da pessoa; a janela daqui nem aparece.
+    if (loginfora.quer(contents, url)) return { action: 'allow', overrideBrowserWindowOptions: { show: false, width: 300, height: 200 } };
+    // Link clicado no jogo (votação, Discord, wiki…): navegador da pessoa, no perfil da conta.
+    if (linkfora.quer(contents, url, disposition)) return { action: 'deny' };
     if (!navtrava.podeAbrir(contents, url)) return { action: 'deny' };
     return {
       action: 'allow',
-      overrideBrowserWindowOptions: {
-        width: 1000, height: 760, autoHideMenuBar: true, icon: appIcon, backgroundColor: '#ffffff',
-      },
+      overrideBrowserWindowOptions: janela,
     };
   });
 
@@ -424,15 +442,18 @@ async function applyCpuToTarget(wc, st, sessionId) {
   }
 }
 
-async function setCpuMode(wc, mode, rate) {
+async function setCpuMode(wc, mode, rate, leve) {
   // Eco e Normal não usam a limitação de CPU do DevTools: no Windows ela mesma
   // gasta CPU (pausa e retoma o jogo o tempo todo). Medido com 11 jogos: 69% da
   // máquina com ela, 27% sem. O Eco deixa o Chromium economizar o painel
   // escondido (como numa aba de fundo); o depurador só é usado para Pausar.
+  // "leve" (jogos que o app não conhece): em vez de tratar como aba de fundo, só o
+  // desenho fica lento (um quadro a cada "leve" ms); o resto do jogo segue na velocidade
+  // normal (desenho.js).
   if (mode !== 'frozen') {
-    wc.setBackgroundThrottling(mode === 'eco' || !config.settings.keepRunningInBackground);
+    wc.setBackgroundThrottling((mode === 'eco' && !leve) || !config.settings.keepRunningInBackground);
     const old = cpuState.get(wc.id);
-    if (!old) return { ok: true };
+    if (!old) { desenho.aplicar(wc, leve); return { ok: true }; }
     old.mode = 'normal';
     old.throttle = 1;
     old.queue = (old.queue || Promise.resolve())
@@ -441,6 +462,7 @@ async function setCpuMode(wc, mode, rate) {
     await old.queue;
     cpuState.delete(wc.id);
     try { if (wc.debugger.isAttached()) wc.debugger.detach(); } catch { /* já saiu */ }
+    desenho.aplicar(wc, leve);
     return { ok: true };
   }
   let st;
@@ -464,7 +486,7 @@ async function setCpuMode(wc, mode, rate) {
 // Liberar RAM
 // ---------------------------------------------------------------------------
 
-const somaRamMB = () => Math.round(app.getAppMetrics().reduce((t, m) => t + (m.memory.workingSetSize || 0), 0) / 1024);
+const somaRamMB = () => Math.round(app.getAppMetrics().reduce((t, m) => t + ramauto.memKB(m), 0) / 1024);
 let liberando = null;
 
 async function recolherLixo(wc) {
@@ -506,6 +528,14 @@ function liberarRam() {
 // IPC com a interface
 // ---------------------------------------------------------------------------
 
+// Janela do navegador da pessoa: metade da largura da tela onde está o Grindeck, no centro.
+function meiaTela() {
+  const wa = (win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
+  const width = Math.round(wa.width / 2);
+  const height = Math.round(wa.height * 0.85);
+  return { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };
+}
+
 function fromMainWindow(event) {
   return win && !win.isDestroyed() && event.sender === win.webContents;
 }
@@ -516,6 +546,7 @@ function guestById(id) {
 }
 
 function registerIpc() {
+  ramauto.iniciar({ janela: () => win, ligado: () => config.settings.ramAuto !== false, devolver: devolverPaginas, ocupado: () => !!liberando });
   ipcMain.handle('config:get', (e) => (fromMainWindow(e) ? config : null));
 
   // Extensões do Chrome
@@ -538,6 +569,12 @@ function registerIpc() {
     if (!panelParts().includes(partition)) throw new Error('conta não encontrada');
     await extensions.setOnFor(String(key), partition, !!on);
   }));
+  // Ronin Wallet: instala a oficial da loja e abre a janela da carteira de uma conta.
+  ipcMain.handle('ronin:instalar', (e) => extDo(e, () => extensions.addFromStore(ronin.LOJA)));
+  ipcMain.handle('ronin:abrir', (e, partition) => extDo(e, () => {
+    if (!panelParts().includes(partition)) throw new Error('conta não encontrada');
+    extensions.abrirCarteira(partition);
+  }));
 
   ipcMain.on('config:save', (e, data) => {
     if (!fromMainWindow(e) || !data || typeof data !== 'object') return;
@@ -557,11 +594,11 @@ function registerIpc() {
     refreshTrayMenu();
   });
 
-  ipcMain.handle('panel:cpu', async (e, { wcId, mode, rate }) => {
+  ipcMain.handle('panel:cpu', async (e, { wcId, mode, rate, leve }) => {
     if (!fromMainWindow(e)) return { ok: false };
     const wc = guestById(wcId);
     if (!wc) return { ok: false, error: 'Painel não encontrado' };
-    return setCpuMode(wc, ['eco', 'frozen'].includes(mode) ? mode : 'normal', rate);
+    return setCpuMode(wc, ['eco', 'frozen'].includes(mode) ? mode : 'normal', rate, mode === 'eco' && leve ? Math.min(5000, Math.max(1000, Number(leve) || 1000)) : 0);
   });
 
   // Contas que saíram da lista mas ainda têm o login guardado na pasta (removidas antes
@@ -620,13 +657,13 @@ function registerIpc() {
       if (m) {
         byWc[wc.id] = {
           cpu: m.cpu.percentCPUUsage,
-          memMB: Math.round((m.memory.workingSetSize || 0) / 1024),
+          memMB: Math.round(ramauto.memKB(m) / 1024),
         };
       }
     }
     const total = metrics.reduce((acc, m) => ({
       cpu: acc.cpu + m.cpu.percentCPUUsage,
-      memMB: acc.memMB + (m.memory.workingSetSize || 0) / 1024,
+      memMB: acc.memMB + ramauto.memKB(m) / 1024,
     }), { cpu: 0, memMB: 0 });
     total.memMB = Math.round(total.memMB);
     return { total, byWc, sys: { free: os.freemem(), total: os.totalmem(), cores: os.cpus().length } };
@@ -802,9 +839,9 @@ function registerIpc() {
         for (const c of tw) out.twitch[c] = null;
       }
     }
-    const kk = [...new Set(kick.filter(validChannel))].slice(0, 50);
+    const kk = [...new Set(kick.filter(validChannel))].slice(0, 120);
     const ks = session.fromPartition('persist:lives-check');
-    await Promise.all(kk.map(async (c) => {
+    const conferir = async (c) => {
       try {
         const r = await ks.fetch(`https://kick.com/api/v2/channels/${c}`, { headers: { Accept: 'application/json' } });
         if (!r.ok) { out.kick[c] = r.status === 404 ? false : null; return; }
@@ -814,7 +851,9 @@ function registerIpc() {
         if (DEBUG) console.log('[lives] kick status falhou:', c, err.message);
         out.kick[c] = null;
       }
-    }));
+    };
+    // De 25 em 25: as listas de vários jogos juntas passam de 50 canais.
+    for (let i = 0; i < kk.length; i += 25) await Promise.all(kk.slice(i, i + 25).map(conferir));
     return out;
   });
 
@@ -875,11 +914,7 @@ function registerIpc() {
   });
   ipcMain.handle('vote:open-browser', (e, { url, name, legacy }) => {
     if (!fromMainWindow(e)) return { ok: false, why: 'origem inválida' };
-    const wa = (win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
-    const width = Math.round(wa.width / 2);
-    const height = Math.round(wa.height * 0.85);
-    const bounds = { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };
-    return votelogin.open(app.getPath('userData'), name, url, legacy, bounds);
+    return votelogin.open(app.getPath('userData'), name, url, legacy, meiaTela());
   });
 
   // Alertas: notificação do Windows (só texto; clique abre a janela).
@@ -907,6 +942,9 @@ function registerIpc() {
     refreshTrayMenu();
     hud.idioma(lang);
   });
+
+  // Aviso do espelho: a regra do PokeIdle, no navegador da pessoa.
+  ipcMain.handle('regra:pokeidle', (e) => { if (fromMainWindow(e)) shell.openExternal('https://pokeidle.io/termos#conduta'); });
 
   // Apoiar: só abre no navegador os links fixos daqui (nada vindo da página).
   ipcMain.handle('apoio:links', (e) => (fromMainWindow(e) ? Object.keys(APOIO_LINKS).filter((k) => APOIO_LINKS[k]) : []));
@@ -953,7 +991,9 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow);
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.multiidle.app');
+    // Rodando do código, usa outra identificação: o Electron cria um atalho próprio no Menu Iniciar e,
+    // com a mesma, o Windows mostrava o ícone do Electron na barra de tarefas do Grindeck instalado.
+    app.setAppUserModelId(app.isPackaged ? 'com.multiidle.app' : 'com.multiidle.dev');
     // Alguns sites bloqueiam o "Electron" no user agent; apresenta-se como Chrome.
     app.userAgentFallback = app.userAgentFallback
       .replace(/\sElectron\/\S+/i, '')
@@ -967,11 +1007,14 @@ if (!app.requestSingleInstanceLock()) {
     lite.init((p) => session.fromPartition(p));
     // Extensões do Chrome: carregadas nas contas antes de abrir os painéis.
     extensions.init({ getConfig: () => config, save: saveConfigSoon, fromPartition: (p) => session.fromPartition(p) });
+    ronin.iniciar({ janela: () => win, icone: () => appIcon, nomeDaConta: (part) => ((config.panels || []).find((p) => p.partition === part) || {}).name || '' });
     await extensions.loadAll(panelPartitions()).catch((err) => console.warn('[extensões]', err));
     registerIpc();
     navtrava.iniciar({ getConfig: () => config, janela: () => win, ehJanela: fromMainWindow });
+    icones.iniciar({ ehJanela: fromMainWindow });
+    loginfora.iniciar({ painelDe: navtrava.painelDe, janela: () => win, ehJanela: fromMainWindow, tamanho: meiaTela });
+    linkfora.iniciar({ janela: () => win });
     celular.iniciar({ janela: () => win, ehJanela: fromMainWindow, getConfig: () => config, navtrava });
-    motor.iniciar({ janela: () => win, ehJanela: fromMainWindow });
     uso.iniciar({ ehJanela: fromMainWindow, getConfig: () => config, save: saveConfigSoon });
     createTray();
     createWindow();
@@ -988,7 +1031,6 @@ if (!app.requestSingleInstanceLock()) {
     hud.parar();
     lite.stopAll();
     celular.parar();
-    motor.parar();
     uso.parar();
     isQuitting = true;
     rememberBounds();

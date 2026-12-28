@@ -40,11 +40,15 @@ Já vem pronto para:
 | Jogo | |
 |---|---|
 | 🟢 **PokeAFK** | modo bateria sem recarregar, caçadas |
-| 🔴 **PokeIdle** | roda **sem navegador**, passe diário e compra automática, **Precificar** |
+| 🔴 **PokeIdle** | resumo da caçada (XP/h, ouro/h, capturas), **Precificar** |
 | 🟣 **Idle Pokemoon** | resumo de XP/h e ouro, caçadas, RMT por hora |
 | 🟠 **Tibidle** | resumo do personagem no modo econômico |
 | 🔵 **Grand Line IdleVerse** | modo light automático |
 | 🗡️ **Huntera** | resumo da caçada (EXP/h, saldo/h, abates) |
+| ⚔️ **Valor Idle** | resumo da batalha (XP/h, ouro/h, DPS, baús), entrar com o Google pelo seu navegador |
+| 🎯 **PokeHunt** | resumo da caçada (XP/h, saldo/h, abates, drops) |
+| 🌾 **Farm Ricochet** | recursos por hora, entrar com a Ronin Wallet |
+| 🍥 **Naruto Idle Online** | caça ninjas no automático, no painel |
 
 E qualquer outro jogo de navegador: é só clicar em **+ Adicionar jogo** e colar o endereço.
 
@@ -178,6 +182,9 @@ Se você ainda não joga algum destes jogos, **crie a sua conta pelo meu link de
 | 🟢 **PokeAFK** | [pokeafk.io/r/25c859b85c](https://pokeafk.io/r/25c859b85c) |
 | 🟣 **Idle Pokemoon** | [idlepokemoon.com.br/login?ref=HSBRPXC](https://idlepokemoon.com.br/login?ref=HSBRPXC) |
 | 🔵 **Grand Line IdleVerse** | [grandline.idleverse.online/play?ref=CXRX-PTAQ](https://grandline.idleverse.online/play?ref=CXRX-PTAQ) |
+| 🟡 **Valor Idle** | [valoridle.com.br/?ref=QVQLGEY](https://valoridle.com.br/?ref=QVQLGEY) |
+| 🎯 **PokeHunt** | [pokehunt.com.br/?r=LoboMarz](https://pokehunt.com.br/?r=LoboMarz) |
+| 🍥 **Naruto Idle Online** | [narutoidleonline.com/?ref=lobomarz](https://narutoidleonline.com/?ref=lobomarz) |
 
 No app também tem: em ⚙️ **Configurações → 🎁 Criar conta**, o botão **Criar conta** abre uma conta nova do jogo já no link. Já tem conta? Não precisa fazer nada.
 

@@ -200,7 +200,19 @@ function ecoBotao(sel) {
     ? `Espelhar ligado: cliques, rolagem e teclas numa conta se repetem ${quem}. Clique para desligar.`
     : `Espelhar: o que você fizer numa conta acontece igual ${quem}, com qualquer número de telas.`;
   document.body.classList.toggle('eco-on', !!ecoJogo);
+  ecoAvisoRegra(sel);
   for (const v of views.values()) ecoMarcarConta(v);
+}
+
+// Aviso do PokeIdle (regra de 27/12/2026): a regra nova do jogo não deixa claro se o
+// espelho pode. Aparece com o espelho ligado nas contas do PokeIdle, até a pessoa clicar em Entendi.
+const ESPELHO_REGRA_KEY = 'grindeck-espelho-pokeidle-ok';
+function ecoAvisoRegra(sel) {
+  const el = $('#espelho-aviso');
+  if (!el) return;
+  const visto = (() => { try { return localStorage.getItem(ESPELHO_REGRA_KEY) === '1'; } catch { return false; } })();
+  const naTela = !cfg.inicio && [...views.values()].some((v) => gameKind(v.p) === 'pokeidle' && ecoLigadoPara(v.p.gameId) && (!sel || sel.id === v.p.gameId));
+  el.hidden = visto || !naTela;
 }
 
 // Borda verde e botão 🪞 de cada tela.
@@ -230,6 +242,12 @@ function ecoAlternarConta(v) {
     ? `${v.p.name} voltou para o espelho (${n} ${n === 1 ? 'tela' : 'telas'} espelhando).`
     : `${v.p.name} ficou de fora do espelho (${n} ${n === 1 ? 'tela' : 'telas'} espelhando).`);
 }
+
+$('#espelho-ok').addEventListener('click', () => {
+  try { localStorage.setItem(ESPELHO_REGRA_KEY, '1'); } catch { /* sem espaço */ }
+  $('#espelho-aviso').hidden = true;
+});
+$('#espelho-regra').addEventListener('click', () => api.regraPokeidle());
 
 $('#btn-eco').addEventListener('click', () => {
   const sel = gameById(cfg.selectedGame);

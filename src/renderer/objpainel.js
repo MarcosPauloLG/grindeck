@@ -79,6 +79,7 @@ function metasHtml() {
 }
 
 function renderObjPainel() {
+  if (esperaClique('renderObjPainel', renderObjPainel)) return;
   const box = $('#obj-painel');
   if (!box || !cfg) return;
   const on = objAbaLigada();

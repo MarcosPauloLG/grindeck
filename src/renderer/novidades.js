@@ -4,11 +4,27 @@
 // Para cada versão nova, adicione a lista aqui (a mais nova primeiro).
 const NOVIDADES = [
   {
+    versao: '1.0.2',
+    itens: [
+      '⚠️ **PokeIdle, regra nova:** desde 27/12/2026 o jogo proíbe automação de fora. Por isso saíram do Grindeck a compra de itens, o passe diário e o modo sem navegador. O Eco não aperta mais nada no jogo, e as horas de bônus são contadas pelos resgates. O Espelhar continua, com um aviso sobre a regra.',
+      '🎮 **Jogos novos no catálogo:** Valor Idle, PokeHunt, Farm Ricochet e Naruto Idle Online.',
+      '🌿 **Eco em qualquer jogo**, até nos que você adiciona: cartão com o uso do PC no lugar da tela e desenho a 1 quadro por segundo. PokeHunt, Grand Line, Farm Ricochet e Valor Idle mostram também os números do jogo.',
+      '🎁 **Lives do Naruto e do Farm Ricochet:** o Grindeck lê a lista de streamers do próprio jogo e resgata os bônus. No Farm, você escolhe os boosts.',
+      '🔀 **Divisão das vagas de live:** a Twitch e a Kick só dão pontos em 2 lives por login. Se você usa o mesmo login em vários jogos, o Grindeck divide as vagas sozinho, com o XP do PokeIdle na frente. Veja quem está com cada vaga em Lives.',
+      '⭐ **Bônus do PokeIdle:** o XP fica sempre na frente e, com ele garantido, os outros são ligados junto. Na Kick, uma Captura a cada 8h de XP.',
+      '🌐 **Links no seu navegador:** o que você clica dentro do jogo (votação, Discord, wiki) abre no navegador padrão, no perfil daquela conta. No Valor Idle, o login com o Google também.',
+      '👛 **Ronin Wallet:** instale em Extensões e entre nos jogos com a sua carteira.',
+      '🗂️ **Contas em abas e tema Preto:** a barra da esquerda ficou só com os ícones dos jogos, e as contas ficam em abas em cima.',
+      '🧠 **Menos memória:** as contas fora da tela devolvem ao Windows a memória parada, sem parar o jogo.',
+      '🌙 **A tela volta a apagar de noite:** nenhum jogo segura mais o monitor ligado.',
+      '🖱️ **Cliques que se perdiam** com muitas contas abertas: corrigido.',
+    ],
+  },
+  {
     versao: '1.0.0',
     itens: [
       '📱 **Grindeck Celular (Android):** em Configurações › Celular, baixe o app pelo QR e conecte com um PIN. Veja as contas, pause, ponha em Eco, resgate e abra o jogo **ao vivo**, em casa ou fora. Ele também avisa quando uma conta trava.',
       '🌿 **Eco igual em todos os jogos:** a conta mostra um cartão com XP/h, ouro, capturas e gráficos no lugar do jogo, e o jogo continua caçando gastando bem menos.',
-      '⚡ **PokeIdle sem navegador:** a conta caça direto no servidor, sem abrir a página do jogo, e resgata o passe diário sozinha.',
       '🧰 **Aba Ferramentas em cada jogo**, com **presets em 1 clique**: AFK noite, Jogar e Pausar tudo. No PokeIdle tem também o Guia de hunt, que mede qual caçada rende mais nas suas contas.',
       '🏠 **Início novo:** curvas de cada conta, botões direto no cartão, eventos recentes e as lives assistidas agora.',
       '🎨 **Temas por elemento** (Fogo, Água, Planta, Elétrico, Gelo e Aço), com a sua imagem de fundo se quiser.',

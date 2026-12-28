@@ -29,12 +29,16 @@ const ICONS = {
 
 // Jogos que já vêm no catálogo. Dá para remover; "Restaurar jogos padrão" traz de volta.
 const DEFAULT_GAMES = [
-  { id: 'pokeafk', name: 'PokeAFK', url: 'https://pokeafk.io/', color: '#10b981', voteUrl: 'https://topidle.com/jogo/pokeafk-445391' },
-  { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/app', color: '#ef4444', voteUrl: 'https://topidle.com/jogo/pokeidle-io-5f9969' },
-  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/login?aba=jogar', color: '#8b5cf6', voteUrl: 'https://topidle.com/jogo/idle-pokemoon-43659f' },
-  { id: 'tibidle', name: 'Tibidle', url: 'https://play.tibidle.com/', color: '#f59e0b' },
-  { id: 'grandline', name: 'Grand Line IdleVerse', url: 'https://grandline.idleverse.online/play/', color: '#3b82f6' },
-  { id: 'huntera', name: 'Huntera', url: 'https://huntera.com.br/login', color: '#14b8a6' },
+  { id: 'pokeafk', name: 'PokeAFK', url: 'https://pokeafk.io/', color: '#10b981', icon: 'https://pokeafk.io/assets/ui/items/poke_ball.png', voteUrl: 'https://topidle.com/jogo/pokeafk-445391' },
+  { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/app', color: '#ef4444', icon: 'https://pokeidle.io/favicon.ico', voteUrl: 'https://topidle.com/jogo/pokeidle-io-5f9969' },
+  { id: 'pokemoon', name: 'Idle Pokemoon', url: 'https://idlepokemoon.com.br/login?aba=jogar', color: '#8b5cf6', icon: 'https://idlepokemoon.com.br/favicon-64.png', voteUrl: 'https://topidle.com/jogo/idle-pokemoon-43659f' },
+  { id: 'tibidle', name: 'Tibidle', url: 'https://play.tibidle.com/', color: '#f59e0b', icon: 'https://tibidle.com/favicon.ico' },
+  { id: 'grandline', name: 'Grand Line IdleVerse', url: 'https://grandline.idleverse.online/play/', color: '#3b82f6', icon: 'https://grandline.idleverse.online/favicon.ico' },
+  { id: 'huntera', name: 'Huntera', url: 'https://huntera.com.br/login', color: '#14b8a6', icon: 'https://huntera.com.br/favicon.svg' },
+  { id: 'valoridle', name: 'Valor Idle', url: 'https://valoridle.com.br/', color: '#eab308', icon: 'https://valoridle.com.br/favicon.png' },
+  { id: 'pokehunt', name: 'PokeHunt', url: 'https://pokehunt.com.br/', color: '#ec4899', icon: 'https://pokehunt.com.br/favicon.svg' },
+  { id: 'farmricochet', name: 'Farm Ricochet', url: 'https://farmricochet.com/play/', color: '#84cc16', icon: 'https://farmricochet.com/brand/icone-logo.png' },
+  { id: 'narutoidle', name: 'Naruto Idle Online', url: 'https://narutoidleonline.com/jogar', color: '#f97316', icon: 'https://narutoidleonline.com/apple-touch-icon.png' },
 ];
 // Jogos que já vinham antes da lista de "jogos já oferecidos" (gamesSeeded = true).
 const JOGOS_ORIGINAIS = ['pokeafk', 'pokeidle', 'pokemoon', 'tibidle', 'grandline'];
@@ -128,6 +132,15 @@ function visiblePanels() {
   return cfg.selectedGame === 'all' ? cfg.panels : accountsOf(cfg.selectedGame);
 }
 
+// Imagens que o site só deixa aparecer nele: endereço -> versão pequena guardada pelo app
+// (null = não deu; fica a letra).
+const iconesDoApp = new Map();
+function buscarIcone(url) {
+  if (iconesDoApp.has(url)) return;
+  iconesDoApp.set(url, null);
+  api.iconeBuscar(url).then((d) => { if (d) { iconesDoApp.set(url, d); layout(); } }).catch(() => {});
+}
+
 function gameIcon(g, cls = 'game-icon') {
   const span = document.createElement('span');
   span.className = cls;
@@ -135,11 +148,12 @@ function gameIcon(g, cls = 'game-icon') {
     span.textContent = (g.name || '?').trim().charAt(0).toUpperCase();
     span.style.background = g.color || hashColor(g.name);
   };
-  if (g.icon) {
+  const src = g.icon && (iconesDoApp.has(g.icon) ? iconesDoApp.get(g.icon) : g.icon);
+  if (src) {
     const img = document.createElement('img');
-    img.src = g.icon;
+    img.src = src;
     img.alt = '';
-    img.addEventListener('error', () => { img.remove(); letter(); });
+    img.addEventListener('error', () => { img.remove(); letter(); if (src === g.icon) buscarIcone(g.icon); });
     span.appendChild(img);
   } else {
     letter();
@@ -156,15 +170,20 @@ function nextAccountName(gameId) {
 
 // Limite de contas pela regra de cada jogo (contas a mais podem dar banimento).
 // Grand Line: termos do jogo, "no máximo duas contas" por pessoa e por IP.
-const GAME_LIMITS = { pokeafk: 4, pokeidle: 4, pokemoon: 3, tibidle: 4, grandline: 2 };
+// Valor Idle: termos do jogo, "cada rede (casa) pode ter até 4 contas".
+// PokeHunt: termos do jogo, "apenas 1 conta por IP" (conta que joga junto com outra é banida).
+// Farm Ricochet: as regras do jogo proíbem várias contas da mesma pessoa.
+// Naruto Idle Online: 4 contas (número dado pelo Marcos; o jogo limita por rede, sem dizer quantas).
+const GAME_LIMITS = { pokeafk: 4, pokeidle: 4, pokemoon: 3, tibidle: 4, grandline: 2, valoridle: 4, pokehunt: 1, farmricochet: 1, narutoidle: 4 };
 
 function limiteDoJogo(gameId) {
   const max = GAME_LIMITS[gameId];
   if (!max || accountsOf(gameId).length < max) return true;
   const g = gameById(gameId);
   const nome = g ? g.name : 'este jogo';
-  if (typeof aviso === 'function') aviso('conta', `Na regra do ${nome} só pode ter ${max} contas. Para abrir outra, remova uma conta de ${nome}.`, true);
-  else toast(`Na regra do ${nome} só pode ter ${max} contas.`);
+  const quantas = max === 1 ? '1 conta' : `${max} contas`;
+  if (typeof aviso === 'function') aviso('conta', `Na regra do ${nome} só pode ter ${quantas}. Para abrir outra, remova uma conta de ${nome}.`, true);
+  else toast(`Na regra do ${nome} só pode ter ${quantas}.`);
   return false;
 }
 
@@ -220,6 +239,7 @@ function selectGame(id) {
 // ---------------------------------------------------------------------------
 
 let sidebarQueued = false;
+let barraRetrato = '';
 function scheduleSidebar() {
   if (sidebarQueued) return;
   sidebarQueued = true;
@@ -255,7 +275,6 @@ function gameRow(g, { catalog = false } = {}) {
 
 function statusOf(v) {
   if (v.noCelular) return ['eco', 'No celular'];
-  if (v.semNavegador) return ['eco', 'Sem navegador'];
   if (v.overlay === 'crash') return ['crash', 'Travou'];
   if (v.p.cpu === 'frozen') return ['frozen', 'Pausado'];
   if (v.unloaded) return ['frozen', 'Fechada (LITE)'];
@@ -266,6 +285,8 @@ function statusOf(v) {
 }
 
 function renderSidebar() {
+  if (typeof renderAbas === 'function') renderAbas();
+  if (esperaClique('barra', renderSidebar)) return;
   const open = cfg.games.filter((g) => accountsOf(g.id).length > 0);
   const catalog = cfg.games.filter((g) => accountsOf(g.id).length === 0);
 
@@ -276,15 +297,21 @@ function renderSidebar() {
   if ($('#game-ext')) $('#game-ext').classList.toggle('active', !!cfg.inicio && aba === 'ext');
   $('#count-all').textContent = cfg.panels.length;
 
-  // Cada jogo aberto; o selecionado mostra as contas dele logo abaixo.
-  const openNodes = [];
-  for (const g of open) {
-    openNodes.push(gameRow(g));
-    if (cfg.selectedGame === g.id) openNodes.push(accountsBlock(g));
+  // Só refaz as listas quando algo delas muda (com muitas contas, isto roda o tempo todo).
+  const linha = (g) => [g.id, g.name, g.color, g.icon, !!iconesDoApp.get(g.icon), accountsOf(g.id).length];
+  const retrato = JSON.stringify([cfg.selectedGame, open.map(linha), catalog.map(linha), cfg.settings.idioma]);
+  const mudou = retrato !== barraRetrato;
+  barraRetrato = retrato;
+  // Cada jogo aberto (as contas dele ficam nas abas, acima dos painéis: abas.js).
+  if (mudou) {
+    const openNodes = [];
+    for (const g of open) {
+      openNodes.push(gameRow(g));
+    }
+    $('#open-games').replaceChildren(...openNodes);
+    $('#catalog-games').replaceChildren(...catalog.map((g) => gameRow(g, { catalog: true })));
   }
-  $('#open-games').replaceChildren(...openNodes);
   $('#open-empty').hidden = open.length > 0;
-  $('#catalog-games').replaceChildren(...catalog.map((g) => gameRow(g, { catalog: true })));
 
   const sel = cfg.inicio ? null : gameById(cfg.selectedGame);
 
@@ -316,33 +343,6 @@ function renderSidebar() {
   const rmtBtn = $('#btn-rmt');
   rmtBtn.hidden = !(sel && typeof huntKind === 'function' && huntKind(sel) === 'pokemoon');
   if (!rmtBtn.hidden) rmtBtn.innerHTML = '<span class="hunt-ico">💰</span><span>RMT</span>';
-}
-
-function accountsBlock(g) {
-  const wrap = document.createElement('div');
-  wrap.className = 'nested';
-  accountsOf(g.id).forEach((p, i) => {
-    const v = views.get(p.id);
-    const b = document.createElement('button');
-    b.className = `account-row${currentId === p.id ? ' current' : ''}`;
-    const [st, label] = v ? statusOf(v) : ['normal', ''];
-    b.dataset.st = st;
-    b.dataset.id = p.id;
-    b.innerHTML = '<span class="st"></span><span class="an"></span><span class="as"></span>';
-    $('.an', b).textContent = p.name;
-    $('.as', b).textContent = `Painel ${i + 1} · ${label}`;
-    b.title = 'Clique para ir até o painel. Clique duplo para maximizar. Botão direito para mais opções.';
-    b.addEventListener('click', () => focusPanel(p.id));
-    b.addEventListener('dblclick', () => toggleMaximize(p.id));
-    b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (v) openPanelMenu(v, b); });
-    wrap.appendChild(b);
-  });
-  const add = document.createElement('button');
-  add.className = 'btn add-same';
-  add.textContent = '+ Outra conta deste jogo';
-  add.addEventListener('click', () => quickAdd(g.id));
-  wrap.appendChild(add);
-  return wrap;
 }
 
 // ---------------------------------------------------------------------------
@@ -469,6 +469,8 @@ function createView(p) {
     applyMute(v);
     v.applied = null; // a cada carregamento reaplica o modo de CPU
     v.jogoPronto = false; // página nova: o cartão espera o jogo entrar de novo
+    v.ecoPedido = false;
+    v.abertaEm = Date.now();
     applyCpu(v);
     applyGameLite(v);
     if (typeof ecoPronto === 'function') ecoPronto(v);
@@ -538,6 +540,7 @@ function createView(p) {
 }
 
 function refreshHead(v) {
+  if (esperaClique(`cabeca:${v.p.id}`, () => refreshHead(v))) return;
   const { p, el } = v;
   el.dataset.cpu = p.cpu;
   $('.dot', el).style.background = p.color || COLORS[0];
@@ -578,7 +581,7 @@ function setOverlay(v, kind) {
     crash: ['O painel travou', 'A página parou de responder ou ficou sem memória.', 'Recarregar'],
     error: ['Falha ao carregar', '', 'Tentar de novo'],
     celular: ['📱 Aberta no celular', 'Esta conta está sendo usada pelo celular agora. Ela volta para cá sozinha quando fechar lá.', 'Trazer de volta'],
-    motor: ['⚡ Rodando sem navegador', 'Conectando ao servidor do jogo…', 'Ver jogo'],
+    navegador: ['🌐 Entre pelo navegador', 'Entre com o Google na janela que abriu. Quando terminar, ela fecha sozinha e esta conta aparece logada aqui.', 'Entrar por aqui mesmo'],
   };
   const [title, msg, action] = texts[kind];
   $('.title', ov).textContent = title;
@@ -639,7 +642,7 @@ function recarregar(v) {
 }
 
 async function applyCpu(v) {
-  if (v.noCelular || v.semNavegador) return; // conta no celular ou no motor: fica fechada aqui até voltar
+  if (v.noCelular) return; // conta no celular: fica fechada aqui até voltar
   if (litePaused(v)) { descarregar(v); return; }
   if (v.unloaded) recarregar(v);
   const mode = effectiveMode(v);
@@ -655,11 +658,18 @@ async function applyCpu(v) {
   if (v.p.cpu === 'frozen') setOverlay(v, 'frozen');
   else if (v.overlay === 'frozen') setOverlay(v, null);
 
-  if (!v.ready) return;
-  const key = `${mode}:${ecoRateNow()}`;
+  await enviarCpu(v);
+}
+
+// Manda para o processo principal o modo que vale agora. Nos jogos que o app não conhece
+// o Eco é o "desenho leve" (gamelite.js decide), então depende de o jogo estar coberto.
+async function enviarCpu(v) {
+  if (!v.ready || v.unloaded || v.noCelular) return;
+  const c = cpuDoPainel(v, effectiveMode(v));
+  const key = `${c.mode}:${ecoRateNow()}:${c.leve ? 'leve' : ''}`;
   if (v.applied === key) return;
   v.applied = key;
-  const res = await api.setCpu(v.wcId, mode, ecoRateNow());
+  const res = await api.setCpu(v.wcId, c.mode, ecoRateNow(), c.leve);
   if (!res || !res.ok) {
     v.applied = null;
     if (res && res.error) console.warn(`[${v.p.name}]`, res.error);
@@ -706,8 +716,8 @@ function onPanelAction(v, act, btn) {
     case 'lives': showLivesFor(p.id); break;
     case 'menu': openPanelMenu(v, btn); break;
     case 'overlay':
-      if (v.overlay === 'motor') { if (typeof motorVerJogo === 'function') motorVerJogo(v); } // eslint-disable-line no-undef
-      else if (v.overlay === 'celular') { if (typeof celTrazerDeVolta === 'function') celTrazerDeVolta(v); } // eslint-disable-line no-undef
+      if (v.overlay === 'celular') { if (typeof celTrazerDeVolta === 'function') celTrazerDeVolta(v); } // eslint-disable-line no-undef
+      else if (v.overlay === 'navegador') loginForaPorAqui(v); // eslint-disable-line no-undef
       else if (v.overlay === 'frozen') setPanelCpu(v, 'normal');
       else { setOverlay(v, null); wv.reload(); }
       break;
@@ -717,6 +727,7 @@ function onPanelAction(v, act, btn) {
 
 function setPanelCpu(v, mode) {
   v.p.cpu = mode;
+  v.ecoPedido = mode === 'eco'; // a pessoa pediu o Eco agora, com o jogo já aberto
   applyMute(v);
   applyCpu(v);
   syncGameLite(v);
@@ -1124,6 +1135,9 @@ function openGameDialog(g = null, focusField = 'gname') {
   form.gname.value = g ? g.name : '';
   form.url.value = g ? g.url : '';
   form.voteUrl.value = g && g.voteUrl ? g.voteUrl : '';
+  // Só nos jogos que o app não conhece: os outros têm o modo econômico deles.
+  $('#dlg-game-eco').hidden = !!g && !!gameKind({ gameId: g.id, url: g.url });
+  form.economia.checked = !(g && g.ecoLivre);
   $('#dlg-game-title').textContent = g ? 'Editar jogo' : 'Adicionar jogo';
   $('#dlg-game-ok').textContent = g ? 'Salvar' : 'Adicionar jogo';
   $('#dlg-game-hint').textContent = g
@@ -1151,18 +1165,20 @@ $('#form-game').addEventListener('submit', (e) => {
     return;
   }
   const name = form.gname.value.trim() || hostOf(url);
+  const ecoLivre = !form.economia.checked;
   if (editingGameId) {
     const g = gameById(editingGameId);
     const oldUrl = g.url;
     if (hostOf(oldUrl) !== hostOf(url)) delete g.icon;
     Object.assign(g, { name, url, voteUrl });
     for (const p of accountsOf(g.id)) if (p.url === oldUrl) p.url = url;
+    if (!$('#dlg-game-eco').hidden && !!g.ecoLivre !== ecoLivre) economiaMudar(g.id, !ecoLivre);
   } else {
     const dup = cfg.games.find((g) => normalizeUrl(g.url) === url);
     if (dup) {
       toast(`${dup.name} já está nos seus jogos.`);
     } else {
-      cfg.games.push({ id: uid(), name, url, voteUrl, color: hashColor(name) });
+      cfg.games.push({ id: uid(), name, url, voteUrl, color: hashColor(name), ...(ecoLivre ? { ecoLivre: true } : {}) });
       toast(`${name} adicionado em "Meus jogos". Clique nele para abrir uma conta.`);
     }
   }
@@ -1319,8 +1335,7 @@ function openPanelMenu(v, anchor) {
     { label: 'Mostrar lives desta conta', run: () => showLivesFor(v.p.id) },
     ...((gameKind(v.p) === 'pokemoon' || gameKind(v.p) === 'pokeafk') ? [{ label: 'Caçadas boas para o meu nível…', run: () => openHunts(v.p.gameId, v.p.id) }] : []),
     ...(gameKind(v.p) === 'pokemoon' ? [{ label: '💰 Dinheiro real (RMT) das contas…', run: () => openRmt() }] : []),
-    ...(gameKind(v.p) === 'pokeidle' ? [v.semNavegador ? { label: 'Ver jogo (voltar para o navegador)', run: () => motorVerJogo(v) } : { label: '⚡ Rodar sem navegador (gasta bem menos memória)', run: () => motorLigar(v) }] : []),
-    ...(gameKind(v.p) === 'pokeidle' ? [{ label: `Compra automática (Pokébola, Potion, Revive)…${v.p.restock && v.p.restock.on ? '  ✓' : ''}`, run: () => openRestock(v) }] : []),
+    ...(!gameKind(v.p) ? [{ label: `Economizar no Eco (vale para todas as contas deste jogo)${ecoLivre(v.p) ? '' : '  ✓'}`, run: () => economiaMudar(v.p.gameId, ecoLivre(v.p)) }] : []),
     { label: 'Abrir ferramentas do desenvolvedor (F12)', run: () => api.openDevTools(v.wcId) },
     '-',
     { label: 'Sair da conta (apagar login deste painel)…', danger: true, run: () => logoutPanel(v) },
@@ -1346,6 +1361,7 @@ function setAllCpu(mode, onlySelected = false) {
   for (const v of views.values()) {
     if (g && v.p.gameId !== g.id) continue;
     v.p.cpu = mode;
+    v.ecoPedido = mode === 'eco';
     applyMute(v);
     applyCpu(v);
     syncGameLite(v);
@@ -1420,16 +1436,24 @@ function confirmBox({ title, message, ok = 'OK', danger = false, checkbox = null
   });
 }
 
-const SETTINGS_BOOLS = ['semSuspender', 'liteMode', 'litePause', 'gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'hardwareAcceleration'];
+const SETTINGS_BOOLS = ['semSuspender', 'liteMode', 'litePause', 'gameLite', 'closeToTray', 'startInTray', 'launchAtStartup', 'keepRunningInBackground', 'ecoWhenHidden', 'ecoOffscreen', 'ramAuto', 'hardwareAcceleration'];
 
 // Avisa o app se alguma conta está farmando (rodando ou em Eco): enquanto estiver,
 // o Windows não suspende (a tela ainda pode apagar).
 function avisarAcordado() {
   if (typeof cfg === 'undefined' || !cfg || !cfg.panels || !api.acordado) return;
-  const farmando = [...views.values()].some((v) => v.semNavegador || (!v.unloaded && v.p.cpu !== 'frozen' && !v.noCelular)) || (typeof liveViews !== 'undefined' && liveViews.size > 0);
+  const farmando = [...views.values()].some((v) => !v.unloaded && v.p.cpu !== 'frozen' && !v.noCelular) || (typeof liveViews !== 'undefined' && liveViews.size > 0);
   api.acordado(farmando && cfg.settings.semSuspender !== false);
 }
 setInterval(avisarAcordado, 30000);
+
+// Conta ao app quais contas estão à vista: as outras devolvem a memória parada (ramauto.js).
+function avisarNaTela() {
+  if (typeof cfg === 'undefined' || !cfg || !cfg.panels) return;
+  const vistas = appHidden ? [] : [...views.values()].filter((v) => v.ready && !v.offscreen).map((v) => v.wcId);
+  api.ramNaTela(vistas);
+}
+setInterval(avisarNaTela, 60000);
 setTimeout(avisarAcordado, 5000);
 
 function openSettings() {
@@ -1502,7 +1526,7 @@ $('#btn-update-check').addEventListener('click', async () => {
 
 // Tema: muda na hora e fica salvo.
 const TEMAS_ELEM = ['fogo', 'agua', 'planta', 'eletrico', 'gelo', 'aco'];
-const TEMAS = ['grindeck', 'lua', 'pokedex', 'floresta', ...TEMAS_ELEM];
+const TEMAS = ['grindeck', 'preto', 'lua', 'pokedex', 'floresta', ...TEMAS_ELEM];
 let temaPedido = 0;
 function aplicarTema(t) {
   const tema = TEMAS.includes(t) ? t : 'grindeck';
@@ -1662,6 +1686,7 @@ async function pollMetrics() {
     s.textContent = d ? `${d.cpu.toFixed(1)}% · ${d.memMB} MB` : '';
   }
   const mem = m.total.memMB >= 1024 ? `${(m.total.memMB / 1024).toFixed(1)} GB` : `${m.total.memMB} MB`;
+  if (typeof abasMemoria === 'function') abasMemoria();
   $('#metrics-total').textContent = `CPU ${m.total.cpu.toFixed(1)}% · RAM ${mem}`;
 }
 
@@ -1681,6 +1706,11 @@ function sanitizeGame(g) {
     liveChannels: sanitizeChannels(g.liveChannels),
     livesGap: Number(g.livesGap) > 0 ? Number(g.livesGap) : 10,
     bonusPrio: sanitizePrio(g.bonusPrio, g),
+    // Lista de streamers lida do jogo e boosts escolhidos (livesjogo.js).
+    ...(g.canaisAuto === false ? { canaisAuto: false } : {}),
+    ...(g.livesJogo ? { livesJogo: sanitizeLivesJogo(g.livesJogo) } : {}),
+    ...(Array.isArray(g.bonusEscolha) ? { bonusEscolha: sanitizeEscolha(g.bonusEscolha, g) } : {}),
+    ...(g.ecoLivre === true ? { ecoLivre: true } : {}),
     ...(typeof g.icon === 'string' && /^https:\/\//i.test(g.icon) ? { icon: g.icon } : {}),
   };
 }
@@ -1698,8 +1728,9 @@ function sanitizePanel(p) {
     zoom: Number(p.zoom) > 0 ? Number(p.zoom) : 1,
     cpu: ['normal', 'eco', 'frozen'].includes(p.cpu) ? p.cpu : 'normal',
     lives: sanitizeLives(p.lives),
-    restock: sanitizeRestock(p.restock),
     bonusBank: sanitizeBank(p.bonusBank),
+    ...(p.bonusGiro ? { bonusGiro: sanitizeGiro(p.bonusGiro) } : {}),
+    ...(p.vinculoLive ? { vinculoLive: sanitizeVinculo(p.vinculoLive) } : {}),
   };
 }
 
@@ -1716,6 +1747,24 @@ function attachGame(p) {
   p.gameId = g.id;
 }
 
+// A pessoa já tinha adicionado à mão um jogo que agora vem no catálogo: o dela vira o do
+// catálogo (contas, logins, layout e tarefas continuam), em vez de aparecer repetido.
+function adotarJogo(g, d) {
+  const velho = g.id;
+  g.id = d.id;
+  // Nome escrito de qualquer jeito ("farmricochet") ou o endereço no lugar dele: usa o do catálogo.
+  const liso = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if ([liso(d.name), liso(hostOf(g.url)), ''].includes(liso(g.name))) g.name = d.name;
+  for (const p of [...(cfg.panels || []), ...(cfg.removedPanels || [])]) if (p.gameId === velho) p.gameId = d.id;
+  if (cfg.selectedGame === velho) cfg.selectedGame = d.id;
+  for (const k of ['layouts', 'destaques']) {
+    if (cfg[k] && cfg[k][velho] !== undefined) { cfg[k][d.id] = cfg[k][velho]; delete cfg[k][velho]; }
+  }
+  api.navTrocarJogo(velho, d.id); // sites que a pessoa já tinha liberado para o jogo
+  const st = tarefasLer();
+  if (st.jogos[velho]) { st.jogos[d.id] = st.jogos[velho]; delete st.jogos[velho]; tarefasGravar(st); }
+}
+
 async function init() {
   cfg = await api.getConfig();
   cfg.games = (cfg.games || []).map(sanitizeGame).filter(Boolean);
@@ -1725,7 +1774,9 @@ async function init() {
     : cfg.gamesSeeded ? [...JOGOS_ORIGINAIS] : [];
   for (const d of DEFAULT_GAMES) {
     if (oferecidos.includes(d.id)) continue;
-    if (!gameById(d.id)) cfg.games.push(sanitizeGame({ ...d }));
+    const igual = cfg.games.find((x) => hostOf(x.url) === hostOf(d.url));
+    if (!gameById(d.id) && igual) adotarJogo(igual, d);
+    else if (!gameById(d.id)) cfg.games.push(sanitizeGame({ ...d }));
     oferecidos.push(d.id);
   }
   cfg.gamesSeeded = oferecidos;
@@ -1742,9 +1793,11 @@ async function init() {
   for (const d of DEFAULT_GAMES) {
     const g = gameById(d.id);
     if (g && !g.voteUrl && d.voteUrl) g.voteUrl = d.voteUrl;
+    if (g && !g.icon && d.icon) g.icon = d.icon;
   }
   cfg.panels = cfg.panels.map(sanitizePanel);
   cfg.panels.forEach(attachGame);
+  atualizarOrdemPadrao(); // bônus do PokeIdle: XP > Shiny > Captura (bonusbank.js)
   if (cfg.selectedGame !== 'all' && !gameById(cfg.selectedGame)) cfg.selectedGame = 'all';
   cfg.layout = { auto: cfg.layout.auto !== false, cols: cfg.layout.cols || 2, rows: cfg.layout.rows || 2 };
   if (!LAYOUTS.some(([c, r]) => c === cfg.layout.cols && r === cfg.layout.rows)) Object.assign(cfg.layout, { cols: 2, rows: 2 });
@@ -1813,6 +1866,12 @@ async function init() {
   $('#game-all').addEventListener('click', () => selectGame('all'));
   $('#btn-manage').addEventListener('click', () => { renderManage(); $('#dlg-manage').showModal(); });
   $('#btn-collapse').addEventListener('click', () => { setCollapsed(!cfg.sidebarCollapsed); save(); });
+  $('#btn-mais').addEventListener('click', (e) => openMenu(e.currentTarget, [
+    { label: 'Adicionar conta', run: () => openPanelDialog() },
+    { label: 'Adicionar jogo', run: () => openGameDialog() },
+    '-',
+    { label: 'Gerenciar jogos', run: () => $('#btn-manage').click() },
+  ]));
   $('#btn-settings').addEventListener('click', openSettings);
   $('#btn-tray').addEventListener('click', () => api.hideToTray());
   $('#btn-mute-all').addEventListener('click', () => setGlobalMute(!cfg.globalMuted));
@@ -1834,6 +1893,12 @@ async function init() {
   // 0.7.0 (nome novo): passa uma vez para o tema Grindeck. Dá para voltar ao antigo em Configurações → Aparência.
   if (!cfg.settings.temaGrindeck) {
     cfg.settings = { ...cfg.settings, tema: 'grindeck', temaGrindeck: true };
+    save();
+  }
+  // 1.0.1: as contas viraram abas; a barra passa uma vez para só os ícones dos jogos (» abre).
+  if (!cfg.settings.barraIcones) {
+    cfg.settings = { ...cfg.settings, barraIcones: true };
+    cfg.sidebarCollapsed = true;
     save();
   }
   aplicarTema(cfg.settings.tema);
@@ -1868,7 +1933,6 @@ async function init() {
   setInterval(pollMetrics, 2500);
   pollMetrics();
   startLives();
-  initRestock();
   initHunts();
   initRmt();
   initAvisos();

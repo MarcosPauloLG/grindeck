@@ -82,16 +82,21 @@ module.exports = async function ({ win, quit }) {
     await sleep(800);
     check('Sem abrir: não clica e não lê janela escondida', (await pg('cliques.length')) === 0 && !(await ui('JSON.stringify(window.__r0.lido)')).includes('XP'), JSON.stringify(await pg('cliques')));
 
-    // 2) Leitura abrindo as janelas.
+    // 2) Mesmo na hora de reler, o Grindeck não abre nada no PokeIdle (regra do jogo de 27/12/2026).
+    await ui(`(() => { const v = views.get('b1'); v.bjDesde = 1; v.bjEm = 0; bonusJogoTick(); return true; })()`);
+    await ui(`lerBonusJogo(views.get('b1'), true).then(() => true)`);
+    await sleep(4000);
+    check('PokeIdle: não clica nem abre janela, nem na hora de reler', (await pg('cliques.length')) === 0 && await pg(`document.getElementById('m-tw').hidden && document.getElementById('m-kk').hidden`), JSON.stringify(await pg('cliques')));
+    // A pessoa abre as duas janelas: aí o Grindeck lê.
+    await pg(`document.getElementById('m-tw').hidden = false; document.getElementById('m-kk').hidden = false; true`);
     const r = await ui(`lerBonusJogo(views.get('b1'), true)`);
-    check('Abriu Twitch e Kick', r && r.abriu && r.abriu.join() === 'twitch,kick', JSON.stringify(r));
     const H = 3600000;
     const tw = r && r.lido && r.lido.twitch || {};
     const kk = r && r.lido && r.lido.kick || {};
     check('Twitch: XP 26d 21h, Captura 2h 23m, Shiny parado', tw.XP === (26 * 24 + 21) * H && tw.Captura === 2 * H + 23 * 60000 && tw.Shiny === 0, JSON.stringify(tw));
     check('Kick: os três parados', kk.XP === 0 && kk.Captura === 0 && kk.Shiny === 0, JSON.stringify(kk));
-    check('Só clicou nos botões da barra (nunca nos cartões)', (await pg('cliques.join()')) === 'b-tw,b-kk', await pg('cliques.join()'));
-    check('Fechou as duas janelas', await pg(`document.getElementById('m-tw').hidden && document.getElementById('m-kk').hidden`));
+    check('Leu as duas sem clicar', (await pg('cliques.length')) === 0, await pg('cliques.join()'));
+    await pg(`document.getElementById('m-tw').hidden = true; document.getElementById('m-kk').hidden = true; true`);
 
     // 3) Banco de horas usa as horas do jogo.
     const esc = await ui(`(() => { const p = cfg.panels.find((x) => x.id === 'b1'); const t = chooseBonus(p, 'twitch'), k = chooseBonus(p, 'kick');
@@ -108,6 +113,13 @@ module.exports = async function ({ win, quit }) {
     check('Janela aberta por você: lê sem clicar', r2.lido.kick && r2.lido.kick.XP === 5 * H + 10 * 60000 && (await pg('cliques.length')) === 0, JSON.stringify(r2.lido.kick));
     check('Janela que você abriu continua aberta', await pg(`!document.getElementById('m-kk').hidden`));
     await shot('bonusjogo.png');
+
+    // 4b) Resgate novo: leitura feita logo depois (o jogo ainda sem mostrar) não apaga a hora; leitura maior vale.
+    const soma = await ui(`(() => { const p = cfg.panels.find((x) => x.id === 'b1'); const u = () => Math.round((p.bonusBank.kick.until[0] - Date.now()) / 3600000);
+      const xp = 'Bônus +15% XP PokeIdle'; bonusDoJogo(p, 'kick', { XP: 0 }); const a = u(); creditBonus(p, 'kick', xp, ''); bonusDoJogo(p, 'kick', { XP: 0 }, BJ_ESPERA); const b = u(); bonusDoJogo(p, 'kick', { XP: 9 * 3600000 }); return [a, b, u()].join(); })()`);
+    check('Leitura logo depois do resgate não apaga a hora nova', soma === '0,1,9', soma);
+    const velha = await ui(`textoLeitura(Date.now() - 3 * 3600000) + textoLeitura(Date.now() - 300000)`);
+    check('Sem leitura recente: diz que conta pelos resgates', velha === ' · horas contadas pelos resgates · horas do jogo (lidas há 5 min)', velha);
 
     // 5) Salvo no config.
     await sleep(1500);

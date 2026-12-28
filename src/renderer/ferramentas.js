@@ -1,11 +1,10 @@
 'use strict';
 
-/* global cfg, $, esc, views, gameKind, accountsOf, motorLigar, motorVerJogo, motorPasseLigado, motorPasseAlternar,
-   openRestock, openHunts, openRmt, renderObjPainel */
+/* global cfg, $, esc, views, gameKind, accountsOf,
+   openHunts, openRmt, renderObjPainel */
 
 // Ferramentas do jogo, na aba lateral (no lugar dos Objetivos, que viraram a 2ª aba).
-// Cada jogo mostra as suas: no PokeIdle, motor sem navegador, passe diário,
-// Compra automática e o Guia de hunt; no Idle Pokemoon e no PokeAFK, as Caçadas.
+// Cada jogo mostra as suas: no PokeIdle, o Guia de hunt; no Idle Pokemoon e no PokeAFK, as Caçadas.
 
 // ---------------------------------------------------------------- Guia de hunt
 // O Grindeck mede, nas suas próprias contas do PokeIdle, quanto XP e ouro cada
@@ -36,11 +35,8 @@ function guiaSomar(conta, slug, xp, ouro) {
 
 async function guiaAmostrar() {
   if (typeof views === 'undefined') return;
-  let motores = [];
-  try { motores = (await api.motorLista()) || []; } catch { /* segue */ }
-  for (const m of motores) guiaSomar(m.id, m.hunt, m.xp, m.ouro);
   for (const v of views.values()) {
-    if (gameKind(v.p) !== 'pokeidle' || v.semNavegador || !v.ready || v.unloaded) continue;
+    if (gameKind(v.p) !== 'pokeidle' || !v.ready || v.unloaded) continue;
     try {
       const e = await v.wv.executeJavaScript('(() => { const h = window.__multiidlePoke; const e = h && h.eu; return e ? { s: e.huntSlug, x: e.xp, g: e.gold } : null; })()');
       if (e) guiaSomar(v.p.id, e.s, e.x, e.g);
@@ -67,11 +63,10 @@ function guiaHtml() {
 }
 
 // ---------------------------------------------------------------- Presets
-// Um clique muda todas as contas do jogo. No PokeIdle o "AFK" usa o motor sem
-// navegador; nos outros jogos, o modo Eco. "Jogar" volta tudo ao normal.
+// Um clique muda todas as contas do jogo: "AFK" põe em Eco e muda, "Jogar" volta ao normal.
 const PRESETS = [
-  { id: 'afk', nome: '🌙 AFK noite', desc: 'Todas farmando gastando o mínimo: PokeIdle sem navegador (com passe diário), os outros em Eco e mudos.' },
-  { id: 'jogar', nome: '🎮 Jogar', desc: 'Volta tudo ao normal: abre o jogo das contas sem navegador e tira do Eco/Pausado.' },
+  { id: 'afk', nome: '🌙 AFK noite', desc: 'Todas as contas do jogo em Eco e mudas: seguem farmando e gastam bem menos.' },
+  { id: 'jogar', nome: '🎮 Jogar', desc: 'Volta tudo ao normal: tira do Eco e do Pausado.' },
   { id: 'pausar', nome: '⏸️ Pausar tudo', desc: 'Para todas as contas do jogo (quase não usa CPU).' },
 ];
 function presetsHtml(g) {
@@ -80,20 +75,9 @@ function presetsHtml(g) {
 async function aplicarPreset(gameId, id) {
   const vs = accountsOf(gameId).map((p) => views.get(p.id)).filter(Boolean);
   for (const v of vs) {
-    const idle = gameKind(v.p) === 'pokeidle';
-    if (id === 'afk') {
-      if (idle && typeof motorLigar === 'function') {
-        if (!motorPasseLigado(v)) motorPasseAlternar(v);
-        if (!v.semNavegador) await motorLigar(v);
-      }
-      if (!v.semNavegador) { v.p.muted = true; setPanelCpu(v, 'eco'); }
-    } else if (id === 'jogar') {
-      if (v.semNavegador) await motorVerJogo(v);
-      setPanelCpu(v, 'normal');
-    } else if (id === 'pausar') {
-      if (v.semNavegador) await motorVerJogo(v);
-      setPanelCpu(v, 'frozen');
-    }
+    if (id === 'afk') { v.p.muted = true; setPanelCpu(v, 'eco'); }
+    else if (id === 'jogar') setPanelCpu(v, 'normal');
+    else if (id === 'pausar') setPanelCpu(v, 'frozen');
   }
   save();
   const p = PRESETS.find((x) => x.id === id);
@@ -102,16 +86,6 @@ async function aplicarPreset(gameId, id) {
 }
 
 // ---------------------------------------------------------------- Ferramentas
-function contaLinha(v) {
-  const on = !!v.semNavegador;
-  return `<div class="fr-conta">
-    <span class="fr-nome">${esc(v.p.name)}</span>
-    <button type="button" class="fr-btn${on ? ' on' : ''}" data-fr="motor" data-id="${esc(v.p.id)}" title="${on ? 'Voltar para o navegador' : 'Rodar sem navegador (gasta bem menos memória)'}">⚡ Sem navegador${on ? ' ✓' : ''}</button>
-    <button type="button" class="fr-btn mini${motorPasseLigado(v) ? ' on' : ''}" data-fr="passe" data-id="${esc(v.p.id)}" title="Sem navegador: resgatar o passe diário sozinho">🎟️</button>
-    <button type="button" class="fr-btn mini${v.p.restock && v.p.restock.on ? ' on' : ''}" data-fr="restock" data-id="${esc(v.p.id)}" title="Compra automática (Pokébola, Potion, Revive)">🛒</button>
-  </div>`;
-}
-
 function ferramentasHtml(jogos) {
   if (!jogos.length) return '<div class="oa-vazio">Abra uma conta para ver as ferramentas do jogo.</div>';
   return jogos.map((g) => {
@@ -119,9 +93,7 @@ function ferramentasHtml(jogos) {
     const k = vs[0] ? gameKind(vs[0].p) : null;
     const tit = (jogos.length > 1 ? `<div class="oa-jogo-tit">${esc(g.name)}</div>` : '') + (vs.length ? presetsHtml(g) : '');
     if (k === 'pokeidle') {
-      return `<div class="oa-jogo">${tit}
-        <div class="oa-sec"><b>Contas</b><small class="fr-nota">⚡ sem navegador · 🎟️ passe diário sozinho · 🛒 compra automática</small>${vs.map(contaLinha).join('')}</div>
-        ${guiaHtml()}</div>`;
+      return `<div class="oa-jogo">${tit}${guiaHtml()}</div>`;
     }
     if (k === 'pokemoon' || k === 'pokeafk') {
       return `<div class="oa-jogo">${tit}<div class="oa-sec">
@@ -138,13 +110,8 @@ function ferramentasClique(t) {
   if (o) { guiaOrdem = o.dataset.frOrdem; renderObjPainel(); return true; }
   const b = t.closest('[data-fr]');
   if (!b) return false;
-  const v = b.dataset.id ? views.get(b.dataset.id) : null;
   const acao = b.dataset.fr;
-  const depois = () => setTimeout(renderObjPainel, 300);
-  if (acao === 'motor' && v) { (v.semNavegador ? motorVerJogo(v) : motorLigar(v)).then(depois); }
-  else if (acao === 'passe' && v) { motorPasseAlternar(v); depois(); }
-  else if (acao === 'restock' && v) openRestock(v);
-  else if (acao === 'hunts') { const p = accountsOf(b.dataset.game)[0]; openHunts(b.dataset.game, p && p.id); }
+  if (acao === 'hunts') { const p = accountsOf(b.dataset.game)[0]; openHunts(b.dataset.game, p && p.id); }
   else if (acao === 'rmt') openRmt();
   else if (acao === 'preset') aplicarPreset(b.dataset.game, b.dataset.preset);
   return true;

@@ -63,17 +63,26 @@ function defaultBrowser() {
   return null;
 }
 
-let found;
-function findBrowser() {
-  if (found !== undefined) return found;
-  const padrao = defaultBrowser();
-  if (padrao) return (found = padrao);
+function procurar() {
   const roots = [process.env.LOCALAPPDATA, process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
   for (const b of FALLBACK) {
     const p = appPath(b.exe) || roots.flatMap((r) => b.dirs.map((d) => path.join(r, d, b.exe))).find((x) => fs.existsSync(x));
-    if (p) return (found = known(p));
+    if (p) return known(p);
   }
-  return (found = null);
+  return null;
+}
+
+let found;
+function findBrowser() {
+  if (found === undefined) found = defaultBrowser() || procurar();
+  return found;
+}
+
+// Entrar com o Google (loginfora.js) só funciona nos navegadores da família do Chrome. Se o
+// padrão for o Firefox, usa o Brave, o Chrome ou o Edge do computador.
+function findChromium() {
+  const b = findBrowser();
+  return b && b.chromium ? b : procurar();
 }
 
 // Perfil pelo NOME da conta: "Conta 1" de todos os jogos usa o mesmo login
@@ -98,17 +107,18 @@ function forgetPlacement(dir) {
   } catch { /* perfil novo ou navegador aberto: segue */ }
 }
 
-// Abre o link numa janela do navegador com o perfil da conta. "legacy" é o
-// perfil antigo (um por conta de cada jogo): se o perfil pelo nome ainda não
-// existe, aproveita o antigo para não perder o login já feito.
-// bounds: { x, y, width, height } da janela (metade da tela, centralizada).
-function open(userData, name, url, legacy, bounds) {
-  let u;
-  try { u = new URL(String(url)); } catch { return { ok: false, why: 'link inválido' }; }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, why: 'link inválido' };
+// O Brave reabre as abas da última vez: os links de ontem voltariam junto com o de hoje. Com o
+// navegador da conta fechado, esquece essas abas (só delas; o login fica).
+function esquecerAbas(dir) {
+  if (fs.existsSync(path.join(dir, 'lockfile'))) return; // aberto: o link vira mais uma aba
+  try { fs.rmSync(path.join(dir, 'Default', 'Sessions'), { recursive: true, force: true }); } catch { /* segue */ }
+}
+
+// Pasta do perfil da conta nesse navegador. "legacy" é o perfil antigo (um por
+// conta de cada jogo): se o perfil pelo nome ainda não existe, aproveita o
+// antigo para não perder o login já feito.
+function perfilDaConta(userData, name, legacy, b) {
   const key = profileKey(name) || 'votacao';
-  const b = findBrowser();
-  if (!b) return { ok: false, why: 'não achei o navegador padrão, o Brave, o Chrome nem o Edge neste computador' };
   // Perfis do Brave ficam onde sempre ficaram; cada outro navegador tem os seus
   // (um navegador não consegue abrir o login guardado pelo outro).
   const base = b.id === 'brave' ? path.join(userData, 'navegador') : path.join(userData, 'navegador', `_${b.id}`);
@@ -117,9 +127,25 @@ function open(userData, name, url, legacy, bounds) {
     try { fs.renameSync(path.join(base, legacy), dir); } catch { dir = path.join(base, legacy); } // em uso: usa o antigo desta vez
   }
   fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+// Abre o link numa janela do navegador com o perfil da conta.
+// bounds: { x, y, width, height } da janela (metade da tela, centralizada).
+// abas: janela comum do navegador, com abas e endereço (o tamanho é o que a pessoa deixou).
+function open(userData, name, url, legacy, bounds, { abas = false } = {}) {
+  let u;
+  try { u = new URL(String(url)); } catch { return { ok: false, why: 'link inválido' }; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, why: 'link inválido' };
+  const b = findBrowser();
+  if (!b) return { ok: false, why: 'não achei o navegador padrão, o Brave, o Chrome nem o Edge neste computador' };
+  const dir = perfilDaConta(userData, name, legacy, b);
   const r = bounds && [bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite) ? bounds : null;
   let args;
-  if (b.chromium) {
+  if (b.chromium && abas) {
+    esquecerAbas(dir);
+    args = [`--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-default-apps', u.href];
+  } else if (b.chromium) {
     forgetPlacement(dir);
     args = [`--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check'];
     if (r) args.push(`--window-size=${r.width},${r.height}`, `--window-position=${r.x},${r.y}`);
@@ -140,4 +166,4 @@ function open(userData, name, url, legacy, bounds) {
   return { ok: true, browser: b.name };
 }
 
-module.exports = { findBrowser, defaultBrowser, open, profileKey };
+module.exports = { findBrowser, findChromium, defaultBrowser, open, profileKey, perfilDaConta, forgetPlacement };

@@ -43,7 +43,7 @@ module.exports = async function ({ win, quit }) {
     check('PokeAFK: relatório da sessão', /12,5 mil/.test(afk) && /Rota 3/.test(afk) && /RATTATA/.test(afk), afk.replace(/\s+/g, ' ').slice(0, 160));
     check('Nada sai do cartão (largura)', await ui(`[...document.querySelectorAll('.ini-conta')].every((c) => c.scrollWidth <= c.clientWidth + 1)`));
     check('Farming separado por jogo e conta', await ui(`document.querySelectorAll('.farm-jogo').length === 2 && document.querySelectorAll('.farm-conta').length === 2`));
-    check('Opções das lives embaixo do Farming', await ui(`document.querySelectorAll('.ini-opc [data-lopc]').length === 5 && !!document.querySelector('.ini-farm + .ini-opc')`));
+    check('Opções das lives embaixo do Farming', await ui(`document.querySelectorAll('.ini-opc [data-lopc]').length === 6 && !!document.querySelector('.ini-farm + .ini-opc')`));
     await shot('inicio.png');
     // Opções: desligar e conferir que vale de verdade.
     await ui(`document.querySelector('[data-lopc="bonus"]').click(); true`);

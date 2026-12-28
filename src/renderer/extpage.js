@@ -8,6 +8,10 @@
 
 const EXT_CATALOGO = []; // só extensões feitas para os nossos jogos entram aqui
 
+// Carteira da Ronin (extensão oficial): fica desligada até a pessoa escolher a conta.
+const RONIN_ID = 'fnjhmkhhmkbjkkabndcnnogagogbneec';
+const extLigada = (x, part) => x.on && (x.so ? x.so.includes(part) : !x.off.includes(part));
+
 let extCache = [];
 let extOcupado = false;
 
@@ -19,12 +23,12 @@ async function extAtualizar() {
 function extInstaladaHtml(x) {
   const contas = cfg.panels.filter((p) => p.partition);
   const chips = contas.map((p) => {
-    const ligada = x.on && !x.off.includes(p.partition);
+    const ligada = extLigada(x, p.partition);
     return `<button type="button" class="ext-chip${ligada ? ' on' : ''}" data-ec="${esc(x.key)}" data-part="${esc(p.partition)}" ${x.on ? '' : 'disabled'} title="${ligada ? 'Ligada' : 'Desligada'} em ${esc(p.name)}">
       <span class="ini-ico" data-game="${esc(p.gameId)}"></span>${esc(p.name)}</button>`;
   }).join('');
   const cat = EXT_CATALOGO.find((c) => c.id === x.key);
-  const nContas = x.on ? contas.filter((p) => !x.off.includes(p.partition)).length : 0;
+  const nContas = x.on ? contas.filter((p) => extLigada(x, p.partition)).length : 0;
   return `<div class="ext-card${x.on ? '' : ' desligada'}">
     <div class="ext-card-top">
       <span class="ext-ico">${cat ? cat.ico : '🧩'}</span>
@@ -37,7 +41,27 @@ function extInstaladaHtml(x) {
   </div>`;
 }
 
+function extRoninHtml() {
+  const x = extCache.find((e) => e.key === RONIN_ID);
+  const contas = cfg.panels.filter((p) => p.partition);
+  const ligadas = x ? contas.filter((p) => extLigada(x, p.partition)) : [];
+  const chips = x ? contas.map((p) => `<button type="button" class="ext-chip${ligadas.includes(p) ? ' on' : ''}" data-ec="${RONIN_ID}" data-part="${esc(p.partition)}"><span class="ini-ico" data-game="${esc(p.gameId)}"></span><span data-sem-traducao>${esc(p.name)}</span></button>`).join('') : '';
+  return `<section>
+    <div class="ini-sec-tit">Ronin Wallet<small>para jogos com "Entrar com Ronin Wallet"</small></div>
+    <div class="ext-grid"><div class="ext-card ronin">
+      <div class="ext-card-top"><span class="ext-ico">👛</span><div class="ext-card-nome"><b>Ronin Wallet</b><small>Extensão oficial da Chrome Web Store</small></div>
+        ${x ? '<span class="ini-st">Instalada</span>' : `<button type="button" class="btn primary" data-ronin-inst ${extOcupado ? 'disabled' : ''}>Instalar</button>`}</div>
+      ${x && x.error ? `<div class="ext-erro">Não carregou: ${esc(x.error)}</div>` : ''}
+      ${x ? `<p class="ext-desc">Clique na conta que vai usar a carteira:</p><div class="ext-chips">${chips}</div>` : ''}
+      ${ligadas.length ? `<div class="ext-chips">${ligadas.map((p) => `<button type="button" class="btn primary" data-ronin-abrir="${esc(p.partition)}">Abrir carteira · <span data-sem-traducao>${esc(p.name)}</span></button>`).join('')}</div>` : ''}
+      <p class="ext-desc">A senha e as 12 palavras você digita só na janela da carteira, nunca na página de um jogo. O Grindeck não lê nem guarda nenhuma das duas. Use uma carteira só para jogar, com pouco saldo.</p>
+      ${x ? `<div class="ext-card-pe"><span></span><button type="button" class="btn-link" data-edel="${RONIN_ID}">Remover</button></div>` : ''}
+    </div></div>
+  </section>`;
+}
+
 function extPaginaHtml() {
+  const outras = extCache.filter((x) => x.key !== RONIN_ID); // a Ronin tem o cartão dela
   const tem = new Set(extCache.map((x) => x.key));
   return `
   <div class="ini-hero ext-hero">
@@ -50,9 +74,10 @@ function extPaginaHtml() {
     </div>
     <p class="ext-aviso">Funcionam as que mexem na página (scripts, bloqueio de anúncio, tema escuro). O botão da barra do Chrome (janelinha) não aparece. Uma extensão consegue ler as páginas das contas: instale só de quem você confia.</p>
   </div>
+  ${extRoninHtml()}
   <section>
-    <div class="ini-sec-tit">Instaladas<small>${extCache.length} extensão(ões)</small></div>
-    ${extCache.length ? `<div class="ext-grid">${extCache.map(extInstaladaHtml).join('')}</div>` : '<div class="ini-vazio">Nenhuma extensão instalada ainda.</div>'}
+    <div class="ini-sec-tit">Instaladas<small>${outras.length} extensão(ões)</small></div>
+    ${outras.length ? `<div class="ext-grid">${outras.map(extInstaladaHtml).join('')}</div>` : '<div class="ini-vazio">Nenhuma extensão instalada ainda.</div>'}
   </section>
   <section>
     <div class="ini-sec-tit">Adicionar extensão</div>
@@ -88,6 +113,12 @@ function extClique(e) {
   const chip = t.closest('[data-ec]');
   if (chip) {
     const ligar = !chip.classList.contains('on');
+    if (chip.dataset.ec === RONIN_ID) {
+      // O jogo só enxerga a carteira depois de recarregar: já recarrega a conta.
+      const v = [...views.values()].find((k) => k.p.partition === chip.dataset.part); // eslint-disable-line no-undef
+      extAcao(() => api.extToggleConta(RONIN_ID, chip.dataset.part, ligar), () => { if (v && v.ready) v.wv.reload(); return ligar ? 'Ronin Wallet ligada nessa conta.' : 'Ronin Wallet desligada nessa conta.'; });
+      return true;
+    }
     extAcao(() => api.extToggleConta(chip.dataset.ec, chip.dataset.part, ligar), () => `${ligar ? 'Ligada' : 'Desligada'} nessa conta. Recarregue o jogo.`);
     return true;
   }
@@ -105,6 +136,13 @@ function extClique(e) {
     extAcao(() => api.extAddStore(link), (r) => `${r.added.name} instalada em todas as contas. Recarregue os jogos.`);
     return true;
   }
+  if (t.closest('[data-ronin-inst]')) {
+    t.closest('[data-ronin-inst]').textContent = 'Baixando…';
+    extAcao(() => api.roninInstalar(), () => 'Ronin Wallet instalada. Agora escolha a conta.');
+    return true;
+  }
+  const carteira = t.closest('[data-ronin-abrir]');
+  if (carteira) { extAcao(() => api.roninAbrir(carteira.dataset.roninAbrir)); return true; }
   if (t.closest('[data-epasta]')) {
     extAcao(() => api.extAddFolder(), (r) => (r.added ? `${r.added.name} instalada em todas as contas. Recarregue os jogos.` : 'Nenhuma pasta escolhida.'));
     return true;

@@ -20,6 +20,7 @@ function ladoAtivo() {
 }
 
 function renderLado() {
+  if (esperaClique('renderLado', renderLado)) return;
   const box = $('#lay-lado');
   if (!box) return;
   const t = ladoAtivo();

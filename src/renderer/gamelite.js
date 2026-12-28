@@ -1,6 +1,6 @@
 'use strict';
 
-/* global cfg, $ */
+/* global cfg, $, views, gameById, appHidden, enviarCpu, save, toast */
 
 // ---------------------------------------------------------------------------
 // Modo leve dos jogos
@@ -8,12 +8,15 @@
 // Usa o modo econômico que cada jogo já tem, em vez de deixar o jogo
 // desenhando a tela toda a 60 quadros por segundo:
 //   PokeAFK       opção "economia de bateria" do próprio jogo
-//   PokeIdle      modo Ultra (tela de resumo do próprio jogo) e economia
+//   PokeIdle      não mexe em nada do jogo (ele proíbe automação de fora): desenho a
+//                 1 quadro por segundo e o cartão com os dados da caçada
 //   Idle Pokemoon modo leve do jogo, mundo coberto (o jogo para de desenhar)
 //                 e um cartão com os dados da caçada no lugar da tela
 //   Tibidle       "Modo economia", 10 jogadores na tela e sem Gráficos HD
 //                 (o jogo aplica na hora, sem recarregar)
 //   Grand Line    "Modo light" do jogo: para de desenhar o mundo e pausa o som
+//   outros        os jogos adicionados pela pessoa: desenho a 1 quadro por segundo
+//                 (src/desenho.js) e um cartão com o uso do PC no lugar da tela
 // O jogo continua rodando normalmente; só a parte visual fica econômica.
 // Liga/desliga no seletor "Modo" (Normal / Eco) da barra de cima ou em
 // Configurações > "Modo leve nos jogos". No Normal o jogo volta como estava.
@@ -30,6 +33,38 @@ function gameKind(p) {
   if (p.gameId === 'grandline' || /grandline\.idleverse\.online/.test(u)) return 'grandline';
   if (p.gameId === 'huntera' || /huntera\.com\.br/.test(u)) return 'huntera';
   return null;
+}
+
+// Para o Eco, todo jogo vale: os que o app não conhece (os adicionados pela pessoa)
+// são "outro" e ganham o cartão com o uso do PC e o desenho a 1 quadro por segundo.
+const ecoKind = (p) => gameKind(p) || 'outro';
+// Jogo com a economia desligada pela pessoa (Editar jogo ou menu da conta): em Eco o
+// cartão aparece, mas o jogo roda atrás dele na velocidade normal.
+const ecoLivre = (p) => { const g = gameKind(p) ? null : gameById(p.gameId); return !!(g && g.ecoLivre); };
+
+// De quanto em quanto tempo o desenho leve pinta um quadro (1 s nos outros jogos). O Valor
+// Idle baixa a própria qualidade gráfica, e grava, quando vê poucos quadros por segundo, mas
+// ignora intervalos acima de 1,5 s. A luta dele roda num relógio à parte e não depende disso.
+const DESENHO_MS = { valoridle: 2000 };
+
+// O modo que o processo principal deve usar nesta conta agora.
+function cpuDoPainel(v, mode) {
+  if (mode !== 'eco' || (gameKind(v.p) && gameKind(v.p) !== 'pokeidle')) return { mode, leve: 0 };
+  if (ecoLivre(v.p)) return { mode: 'normal', leve: 0 };
+  // À mostra (entrando no jogo, ou "Ver jogo" no Modo LITE): tela normal.
+  const escondido = !!v.offscreen || appHidden || v.el.classList.contains('gs-on');
+  return escondido ? { mode: 'eco', leve: DESENHO_MS[numerosDe(v.p)] || 1000 } : { mode: 'normal', leve: 0 };
+}
+
+function economiaMudar(gameId, ligar) {
+  const g = gameById(gameId);
+  if (!g) return;
+  if (ligar) delete g.ecoLivre; else g.ecoLivre = true;
+  for (const v of views.values()) if (v.p.gameId === gameId) { enviarCpu(v); renderMoon(v); }
+  save();
+  toast(ligar
+    ? `Economia do Eco ligada em ${g.name}: em Eco ou fora da tela, ele desenha 1 quadro por segundo.`
+    : `Economia do Eco desligada em ${g.name}: ele roda sempre na velocidade normal.`);
 }
 
 // Modo leve só nas contas em Eco (botão da conta ou seletor "Modo" de cima).
@@ -53,14 +88,6 @@ const OPTS = {
       set: `((v) => { let s = {}; try { s = JSON.parse(localStorage.getItem('pokeafk.ui.settings') || '{}') || {}; } catch { s = {}; }
         if (v == null) delete s.perf; else s.perf = v; localStorage.setItem('pokeafk.ui.settings', JSON.stringify(s)); })`,
     }],
-  },
-  pokeidle: {
-    host: 'pokeidle.io',
-    opts: ['cfg-ultra', 'cfg-economia'].map((k) => ({
-      id: k, want: '1',
-      get: `localStorage.getItem('${k}')`,
-      set: `((v) => { if (v == null) localStorage.removeItem('${k}'); else localStorage.setItem('${k}', v); })`,
-    })),
   },
   pokemoon: {
     host: 'idlepokemoon.com.br',
@@ -163,38 +190,6 @@ const LIVE_APPLY = {
     await espera(500);
     return html.classList.contains('hs-saver-on') === quer;
   })()`,
-  // O jogo marca a página com "modo-economia" e "modo-ultra" e lê as duas opções do
-  // localStorage. Os botões do jogo invertem o que está gravado, então antes de apertar
-  // o app tira a opção gravada (o liteScript acabou de gravar o valor desejado).
-  // Ligar: atalho de economia da caçada e a chave "Ultra" das Configurações.
-  // Desligar: os botões "sair" da tela Ultra e da economia.
-  pokeidle: () => `(async () => { ${ESPERA}
-    const html = document.documentElement;
-    const eco = () => html.classList.contains('modo-economia');
-    const ultra = () => html.classList.contains('modo-ultra');
-    const querEco = localStorage.getItem('cfg-economia') === '1';
-    const querUltra = localStorage.getItem('cfg-ultra') === '1';
-    const esperar = async (fn, ms) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (fn()) return true; await espera(150); } return fn(); };
-    const clicar = (id) => { const b = document.getElementById(id); if (b) b.click(); return !!b; };
-    // Desligar primeiro o que não deve ficar.
-    if (!querUltra && ultra()) { clicar('ultra-sair'); await esperar(() => !ultra(), 2000); }
-    if (!querEco && eco()) { clicar('eco-sair'); await esperar(() => !eco(), 2000); }
-    if (querEco && !eco()) {
-      localStorage.removeItem('cfg-economia');
-      if (!clicar('hunt-eco') && !clicar('arena-eco')) { localStorage.setItem('cfg-economia', '1'); return false; }
-      if (!(await esperar(eco, 2000))) { localStorage.setItem('cfg-economia', '1'); return false; }
-    }
-    if (querUltra && !ultra()) {
-      // A chave do Ultra fica nas Configurações do jogo (botão de engrenagem).
-      if (!clicar('btn-config')) return false;
-      const chave = await esperar(() => document.getElementById('cfg-ultra'), 3000) && document.getElementById('cfg-ultra');
-      if (!chave) return false;
-      localStorage.removeItem('cfg-ultra');
-      chave.click();
-      if (!(await esperar(ultra, 3000))) { localStorage.setItem('cfg-ultra', '1'); return false; }
-    }
-    return eco() === querEco && ultra() === querUltra;
-  })()`,
   // A chave "Modo light" das Configurações do jogo.
   grandline: () => `(async () => { ${ESPERA}
     let quer = false;
@@ -247,6 +242,7 @@ const fmt = (v) => (v == null ? '—' : Math.round(v).toLocaleString('pt-BR'));
 const short = (v) => {
   if (v == null) return '—';
   const a = Math.abs(v);
+  if (a >= 1e12) return `${(v / 1e12).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} tri`;
   if (a >= 1e9) return `${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} bi`;
   if (a >= 1e6) return `${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi`;
   if (a >= 1e4) return `${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
@@ -323,7 +319,7 @@ const HUNT_READ = (cover) => `(() => {
   const t = (sel) => { const e = w.querySelector(sel); const x = e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; return x || null; };
   const v = (k) => t('[data-value="' + k + '"]') || t('[data-mini="' + k + '"]');
   const lock = w.querySelector('.analyzer-locked');
-  if (lock && lock.offsetParent !== null && !v('experience-hour')) return { ok: false, emJogo: true, where: 'premium' };
+  if (w.classList.contains('locked') || (lock && lock.offsetParent !== null && !v('experience-hour'))) return { ok: false, emJogo: true, where: 'premium' };
   return { ok: true, sessao: t('[data-timer="session"]') || t('[data-mini="session"]'), proxNivel: t('[data-timer="next-level"]'),
     abates: v('kills'), xp: v('experience'), xpH: v('experience-hour'), rawH: v('raw-experience-hour'),
     ouro: v('loot'), ouroH: v('loot-hour'), gasto: v('waste'), gastoH: v('waste-hour'), saldo: v('balance'), saldoH: v('balance-hour') };
@@ -407,13 +403,22 @@ function summaryEl(v, html) {
 // Resumo = modo econômico da conta; Ver jogo = Normal. O seletor "Modo" de
 // cima continua ligando/tirando o resumo de todas.
 function resumoBtn(v) {
-  if (!SUMMARY_KINDS.includes(gameKind(v.p)) || (cfg && cfg.settings && cfg.settings.gameLite === false)) return null;
+  if (!SUMMARY_KINDS.includes(ecoKind(v.p)) || (cfg && cfg.settings && cfg.settings.gameLite === false)) return null;
+  // Jogo sem leitura própria ainda à mostra (login ou tela de entrada): dá para pedir o resumo.
+  if (ecoEsperando(v)) return { text: '📋 Resumo', title: 'Cobrir o jogo com o resumo' };
   return liteOn(v) && !v.showGame
     ? { text: '🎮 Ver jogo', title: 'Mostrar o jogo (sai do modo resumo)' }
     : { text: '📋 Resumo', title: 'Modo resumo: cobre o jogo com o resumo e economiza CPU' };
 }
 
+const ecoEsperando = (v) => GENERICOS.includes(ecoKind(v.p)) && liteOn(v) && !v.showGame && !v.el.classList.contains('gs-on');
+
 function toggleResumo(v) {
+  if (ecoEsperando(v)) {
+    v.ecoPedido = true;
+    renderMoon(v).then(() => { if (ecoEsperando(v)) toast('Entre no jogo primeiro. O resumo aparece sozinho depois.'); });
+    return;
+  }
   const lite = typeof liteMode === 'function' && liteMode();
   if (liteOn(v) && !v.showGame) {
     // Saindo do resumo: volta ao Normal (no Modo LITE só mostra o jogo).
@@ -504,12 +509,15 @@ function pintarDropsMoon(box, d) {
 
 // Jogos com cartão no lugar da tela quando estão em Eco: todos os que o app sabe ler.
 // O cartão é o mesmo do Início (minicurvas, números e eventos), só que grande.
-const SUMMARY_KINDS = ['pokemoon', 'tibidle', 'pokeidle', 'pokeafk', 'huntera'];
+const SUMMARY_KINDS = ['pokemoon', 'tibidle', 'pokeidle', 'pokeafk', 'huntera', 'grandline', 'outro'];
+// Entram pela leitura genérica (lerGenerico). Sem os números do jogo, o cartão mostra o
+// uso do PC e o tempo aberto; os de NUMEROS (abaixo) mostram os números quando dá.
+const GENERICOS = ['grandline', 'outro'];
 const LEITOR_COBRE = { pokemoon: MOON_READ, tibidle: TIB_READ, huntera: HUNT_READ };
 // Estes jogos só ganham o cartão (e o modo econômico) depois de entrar de verdade:
 // Huntera depois do Play, PokeAFK e PokeIdle com o jogo carregado. Antes disso o jogo
 // fica à mostra, para a pessoa conseguir entrar.
-const ESPERA_JOGO = ['pokeafk', 'huntera', 'pokeidle'];
+const ESPERA_JOGO = ['pokeafk', 'huntera', 'pokeidle', ...GENERICOS];
 const jogoPronto = (kind, d) => !!d && (d.ok || !!d.emJogo || ((kind === 'pokeidle' || kind === 'pokeafk') && d.where === 'sem-sessao'));
 const podeCobrir = (v, kind) => !ESPERA_JOGO.includes(kind) || !!v.jogoPronto;
 
@@ -528,7 +536,7 @@ function ecoBox(v) {
 }
 
 async function renderMoon(v) {
-  const kind = gameKind(v.p);
+  const kind = ecoKind(v.p);
   const on = liteOn(v) && SUMMARY_KINDS.includes(kind);
   const box = on ? ecoBox(v) : $('.game-summary', v.el);
   const cover = on && !v.showGame && podeCobrir(v, kind);
@@ -536,9 +544,15 @@ async function renderMoon(v) {
   v.el.classList.toggle('gs-game', on && !!v.showGame);
   if (box) box.hidden = !cover;
   if (typeof refreshHead === 'function') refreshHead(v);
+  enviarCpu(v); // cobriu ou descobriu: o desenho leve acompanha
   if (!v.ready) return;
   let lido = null;
-  if (LEITOR_COBRE[kind]) {
+  if (GENERICOS.includes(kind)) {
+    if (v.p.cpu === 'frozen') return;
+    lido = await lerGenerico(v, kind);
+    // Caiu na tela de login (ou de entrada, quando dá para ter certeza): descobre o jogo para a pessoa entrar.
+    if (v.jogoPronto && lido && (lido.where === 'login' || lido.fora)) { v.jogoPronto = false; renderMoon(v); return; }
+  } else if (LEITOR_COBRE[kind]) {
     lido = await v.wv.executeJavaScript(LEITOR_COBRE[kind](cover)).catch(() => null);
     if (lido && (lido.ok || !v.resumo)) v.resumo = { kind, d: lido, t: Date.now() };
   } else {
@@ -547,23 +561,43 @@ async function renderMoon(v) {
     lido = r && r !== ant ? r.d : (r && r.d);
   }
   // Entrou no jogo agora: liga o modo econômico do jogo e cobre com o cartão.
-  if (!v.jogoPronto && jogoPronto(kind, lido)) {
+  if (!v.jogoPronto && (jogoPronto(kind, lido) || v.ecoForcado)) {
     v.jogoPronto = true;
     if (liteOn(v)) { applyGameLite(v); return; }
   }
   if (typeof guardarAmostra === 'function') guardarAmostra(v.p, v);
-  if (box && cover && typeof ecoCartaoHtml === 'function') {
-    const sc = box.scrollTop;
-    box.innerHTML = ecoCartaoHtml(v);
-    if (typeof trocarIcones === 'function') trocarIcones(box);
-    box.scrollTop = sc;
-  }
+  if (box && cover && typeof ecoCartaoHtml === 'function') pintarCartao(v, box);
 }
+
+function pintarCartao(v, box) {
+  if (esperaClique(`cartao:${v.p.id}`, () => pintarCartao(v, box))) return;
+  const sc = box.scrollTop;
+  box.innerHTML = ecoCartaoHtml(v);
+  if (typeof trocarIcones === 'function') trocarIcones(box);
+  box.scrollTop = sc;
+}
+
+// Até a 1.0.0 o Eco ligava o Ultra e a Economia do PokeIdle. Agora não mexe mais neles:
+// uma única vez, devolve as duas opções como a pessoa tinha deixado.
+const IDLE_DEVOLVER = `(() => {
+  if (location.hostname !== 'pokeidle.io') return false;
+  let bk = null;
+  try { bk = JSON.parse(localStorage.getItem(${JSON.stringify(BACKUP_KEY)}) || 'null'); } catch { bk = null; }
+  if (!bk) return false;
+  let mudou = false;
+  for (const k of ['cfg-ultra', 'cfg-economia']) {
+    if (!(k in bk) || localStorage.getItem(k) !== '1' || bk[k] === '1') continue;
+    if (bk[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, bk[k]);
+    mudou = true;
+  }
+  localStorage.removeItem(${JSON.stringify(BACKUP_KEY)});
+  return mudou;
+})()`;
 
 // Chamado a cada carregamento do painel.
 async function applyGameLite(v) {
-  const kind = gameKind(v.p);
-  if (!kind) return;
+  const kind = ecoKind(v.p);
+  if (kind === 'pokeidle' && v.ready && await v.wv.executeJavaScript(IDLE_DEVOLVER).catch(() => false)) { v.wv.reload(); return; }
   clearInterval(v.moonTimer);
   v.moonTimer = null;
   const on = liteOn(v);
@@ -577,7 +611,7 @@ async function applyGameLite(v) {
     v.moonTimer = setInterval(() => renderMoon(v), SUMMARY_EVERY);
     return;
   }
-  const changed = await v.wv.executeJavaScript(liteScript(kind, on)).catch(() => false);
+  const changed = OPTS[kind] ? await v.wv.executeJavaScript(liteScript(kind, on)).catch(() => false) : false;
   // Opção que o jogo só lê ao abrir: tenta trocar na hora pelo próprio jogo; se não der,
   // recarrega uma vez.
   if (changed && !v.liteReloaded) {
@@ -604,11 +638,11 @@ function applyGameLiteAll() {
 // A conta mudou de Normal para Eco (ou o contrário): troca o modo do jogo.
 function syncGameLite(v) {
   // O cartão do Eco segue o modo da conta na hora (aparece ou some), mesmo sem trocar o jogo.
-  if (SUMMARY_KINDS.includes(gameKind(v.p))) {
+  if (SUMMARY_KINDS.includes(ecoKind(v.p))) {
     const cobrir = liteOn(v) && !v.showGame;
     if (v.liteState !== liteOn(v) || v.el.classList.contains('gs-on') !== cobrir) renderMoon(v);
   }
-  if (!gameKind(v.p) || !v.ready || v.p.cpu === 'frozen' || v.liteState === liteOn(v)) return;
+  if (!v.ready || v.p.cpu === 'frozen' || v.liteState === liteOn(v)) return;
   v.liteReloaded = false;
   applyGameLite(v);
 }
@@ -713,11 +747,146 @@ const AFK_READ = `(async () => {
     hunting: !!box.querySelector('.sv-dot.on') || rows.some((x) => x.l === 'Sessão' && /caçando/.test(x.v)) };
 })()`;
 
+// Jogo que o app não conhece: não lê números, só confere se a pessoa já entrou.
+//   login    há um campo de senha na tela
+//   entrada  há um botão de entrar ("Jogar", "Entrar com Google"…)
+// Depois que o jogo entrou (pronto), só o campo de senha conta: um botão "Entrar" ou
+// "Continuar" no meio do jogo não tira o cartão.
+const ENTRADA = '^(jogar( agora| gr[aá]tis)?|play( now| free| game)?|entrar( no jogo| agora)?|log ?in|sign ?in|iniciar (sess[aã]o|jogo)|start (game|playing)|come[cç]ar a jogar|acessar|enter game|conectar carteira|connect wallet|(aperte|pressione|press|presiona|pulsa) .{2,25}|(toque|clique|clica|tap|click|haz clic|toca) (para|to) (jogar|come[cç]ar|entrar|play|start|enter|continue|jugar|empezar)|criar (uma )?conta( gr[aá]tis)?|j[aá] tenho (uma )?conta|cadastr(ar|e)(-se)?|create (an )?account|sign up|register|crear (una )?cuenta( gratis)?|ya tengo (una )?cuenta|reg[ií]strate|jugar( ahora)?|iniciar sesi[oó]n|(entrar|continuar|log ?in|sign in|continue|conectar|connect|iniciar sesi[oó]n) (com|como|with|as|con) .{2,40})$';
+const GEN_READ = (pronto) => `(() => {
+  const g = { ok: false, generico: true, titulo: document.title.trim().slice(0, 80) };
+  const ve = (e) => { if (!e.getClientRects().length) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 3 && r.height > 3 && s.visibility !== 'hidden' && Number(s.opacity) > 0.05; };
+  const docs = [document];
+  for (const f of document.querySelectorAll('iframe')) { try { if (f.contentDocument) docs.push(f.contentDocument); } catch { /* outro site */ } }
+  if (docs.some((d) => [...d.querySelectorAll('input[type="password"]')].some(ve))) return { ...g, where: 'login' };
+  if (${pronto ? 'true' : 'false'}) return { ...g, ok: true };
+  if (document.readyState === 'loading' || performance.now() < 4000 || !document.body || (!document.body.innerText.trim() && !document.querySelector('canvas, iframe, img'))) return { ...g, where: 'carregando' };
+  const re = new RegExp(${JSON.stringify(ENTRADA)}, 'i');
+  for (const d of docs) {
+    for (const e of d.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')) {
+      const t = String(e.value || e.textContent || '').replace(/\\s+/g, ' ').replace(/^[^\\p{L}]+|[^\\p{L}]+$/gu, '');
+      if (t.length < 60 && re.test(t) && ve(e)) return { ...g, where: 'entrada' };
+    }
+  }
+  return { ...g, ok: true };
+})()`;
+
+// Números dos jogos que passam pela leitura genérica. Só leem textos que o próprio jogo
+// escreve na página, sem clicar em nada. Cada leitor devolve:
+//   { ok: true, ... }          os números
+//   { dentro: true, where }    está no jogo, mas sem números agora ("where" diz por quê)
+//   { dentro: false }          ainda não entrou no jogo
+//   { where } ou null          não sabe dizer se entrou: vale a leitura genérica
+const NUM_TX = "const tx = (e, sel) => { const x = e && sel ? e.querySelector(sel) : e; return x ? x.textContent.replace(/\\s+/g, ' ').trim() : ''; };";
+const NUMEROS = {
+  // PokeHunt: a janela Hunt Analyzer existe na página mesmo fechada e o jogo a mantém em dia.
+  // Conta sem Premium: o jogo tranca a janela, então o app também não mostra os números.
+  pokehunt: `(() => { ${NUM_TX}
+    const w = document.querySelector('.hunt-analyzer-window');
+    if (!w) return { dentro: /\\/game(\\/|$)/.test(location.pathname) };
+    if (w.classList.contains('locked')) return { dentro: true, where: 'premium-pokehunt' };
+    const sessao = tx(w, '[data-timer="session"]');
+    if (!/[1-9]/.test(sessao)) return { dentro: true, where: 'sem-sessao' };
+    const v = (k) => tx(w, '[data-value="' + k + '"]') || tx(w, '[data-mini="' + k + '"]');
+    const drops = [...w.querySelectorAll('[data-items="loot"] .analyzer-item-row')].slice(0, 12)
+      .map((r) => ({ nome: tx(r, '.analyzer-item-name'), n: Number(tx(r, '.analyzer-item-count').replace(/\\D/g, '')) || 0 })).filter((x) => x.nome && x.n);
+    return { ok: true, sessao, proxNivel: tx(w, '[data-timer="next-level"]').replace(/^\\D*$/, ''), abates: v('kills'), xpH: v('experience-hour'),
+      ouroH: v('loot-hour'), gastoH: v('waste-hour'), saldo: v('balance'), saldoH: v('balance-hour'), drops };
+  })()`,
+  // Grand Line: a tela do "Modo light" do jogo, que o Eco liga. Fora dela o jogo não atualiza os textos.
+  grandline: `(() => { ${NUM_TX}
+    const r = document.querySelector('.gla-light');
+    if (!r) return null;
+    if (r.hidden) return { where: 'normal' };
+    const sessao = tx(r, '.gla-light-sessao');
+    if (!/\\d/.test(sessao)) return { dentro: true, where: 'sem-sessao' };
+    const m = (k) => tx(r, '.gla-light-media.' + k + ' b');
+    return { ok: true, sessao, ilha: tx(r, '.gla-light-ilha'), mapa: tx(r, '.gla-light-mapa'), nivel: tx(r, '.gla-light-conta-selo b'),
+      contaXpH: tx(r, '.gla-light-conta-progresso .gla-light-ritmo'), xpH: m('xp'), berriesH: m('berries'), abatesH: m('abates'), bausH: m('baus'), danoH: m('dano'),
+      equipe: [...r.querySelectorAll('.gla-light-personagem')].slice(0, 5).map((p) => ({ nome: tx(p, '.gla-light-nome'), nivel: tx(p, '.gla-light-nivel') })) };
+  })()`,
+  // Farm Ricochet: a barra de recursos de cima. O próprio jogo mostra o ganho por segundo.
+  farmricochet: `(() => { ${NUM_TX}
+    const casca = document.getElementById('game-shell');
+    if (!casca || !document.getElementById('hud-coins')) return null;
+    // Login, sessão tomada por outro aparelho, apelido e escolha de conta: a pessoa precisa ver a tela.
+    const aviso = ['auth-overlay', 'first-nickname-overlay', 'multiacc-overlay'].some((id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; });
+    if (casca.inert || aviso) return { dentro: false };
+    const rec = {};
+    for (const [k, id] of [['ouro', 'hud-coins'], ['planta', 'hud-wheat'], ['madeira', 'hud-wood'], ['pedra', 'hud-stone'], ['gemas', 'hud-gems']]) {
+      const e = document.getElementById(id); const cx = e && e.closest('.resource');
+      const s = (tx(cx, '.time-farm-rate').match(/([\\d.,]+)\\s*\\/s/) || [])[1] || '';
+      rec[k] = { total: tx(e), porS: s, cheio: !!cx && cx.classList.contains('is-warehouse-full') };
+    }
+    return { ok: true, nome: tx(document.getElementById('hud-player')), fase: tx(document.getElementById('hud-phase')), rec };
+  })()`,
+  // Valor Idle: a barra de cima, o placar da batalha e a fila de baús. O jogo fecha as
+  // variáveis dele de propósito; aqui só entram os textos que aparecem na tela.
+  valoridle: `(() => { ${NUM_TX}
+    const id = (x) => document.getElementById(x);
+    if (!id('wallet') || !id('hudStageWrap')) return null;
+    // Tela de entrada, jogo ainda carregando ou conta aberta em outro lugar.
+    if (id('title') || id('sessOut') || !document.querySelector('#wallet .cur')) return { dentro: false };
+    // "45,6M" -> 45600000; "passo" é o menor pedaço que esse texto consegue mostrar (100 mil).
+    const MAG = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+    const num = (t) => {
+      const m = /(-?[\\d.]+)(?:,(\\d+))?\\s*([A-Za-z]*)/.exec(t);
+      const i = m ? MAG.indexOf(m[3]) : -1;
+      if (i < 0) return { n: null, passo: 1 };
+      return { n: Number(m[1].replace(/\\./g, '') + '.' + (m[2] || '0')) * 1000 ** i, passo: 1000 ** i / 10 ** (m[2] || '').length };
+    };
+    const soneca = !!(id('sleepBtn') && id('sleepBtn').classList.contains('on'));
+    const lugar = id('hudStageWrap').getAttribute('aria-label') || '';
+    const f = /^MUNDO (\\d+) (.+?) · (.+?) · Fase (\\d+)/.exec(lugar);
+    const xp = num(tx(document.querySelector('#hudLive .xpm b'))).n;
+    const ouro = num(tx(document.querySelector('#wallet .cur.gold')));
+    const baus = [...document.querySelectorAll('#hudTray > *')].reduce((s, e) => s + Number((/: (\\d+) para abrir/.exec(e.title) || [])[1] || 0), 0);
+    return { ok: true, soneca, lugar: f ? f[2] : lugar, dif: f ? f[3] : '', fase: f ? 'M' + f[1] + '-F' + f[4] : '',
+      xpH: soneca || xp == null ? null : xp * 60, dps: soneca ? null : num(tx(document.querySelector('#hudLive > span:not(.xpm) b'))).n,
+      ouro: ouro.n, passo: ouro.passo, dia: num(tx(document.querySelector('#wallet .cur.dia'))).n, poder: num(tx(id('pbPow'))).n, baus };
+  })()`,
+};
+function numerosDe(p) {
+  const u = String(p.url || '');
+  if (gameKind(p) === 'grandline') return 'grandline';
+  if (gameKind(p)) return null;
+  if (p.gameId === 'pokehunt' || /pokehunt\.com\.br/.test(u)) return 'pokehunt';
+  if (p.gameId === 'farmricochet' || /farmricochet\.com/.test(u)) return 'farmricochet';
+  if (p.gameId === 'valoridle' || /valoridle\.com\.br/.test(u)) return 'valoridle';
+  return null;
+}
+
+// "ecoForcado": a pessoa pediu o Eco com um botão de entrar à vista. Cobre mesmo assim
+// (pode ser um botão do próprio jogo) e o cartão avisa que talvez falte entrar.
+async function lerGenerico(v, kind) {
+  const d = await v.wv.executeJavaScript(GEN_READ(!!v.jogoPronto && !v.ecoForcado)).catch(() => null);
+  if (!d) return null;
+  const jogo = numerosDe(v.p);
+  if (jogo && d.where !== 'login' && d.where !== 'carregando') {
+    const n = await v.wv.executeJavaScript(NUMEROS[jogo]).catch(() => null);
+    if (n && n.ok) {
+      v.resumo = { kind: jogo, d: n, t: Date.now() };
+      v.ecoForcado = false;
+      return n;
+    }
+    if (n && n.dentro === false) { d.ok = false; d.where = 'entrada'; d.fora = true; }
+    if (n && n.dentro) { d.ok = true; delete d.where; }
+    if (n && n.where && d.ok) d.aviso = n.where;
+  }
+  v.resumo = { kind, d, t: Date.now() };
+  v.ecoForcado = d.where === 'entrada' && !d.fora && !!v.ecoPedido;
+  return d;
+}
+
 const LEITORES = { tibidle: () => TIB_READ(null), pokemoon: () => MOON_READ(null), pokeidle: () => IDLE_READ, pokeafk: () => AFK_READ, huntera: () => HUNT_READ(null) };
 
 async function lerResumoJogo(v) {
-  const kind = gameKind(v.p);
-  if (!v.ready || !LEITORES[kind]) return null;
+  const kind = ecoKind(v.p);
+  if (!v.ready) return null;
+  // Pausada: a página não responde até retomar (esperar por ela travaria a leitura das outras).
+  if (v.p.cpu === 'frozen') return v.resumo || null;
+  if (GENERICOS.includes(kind)) { await lerGenerico(v, kind); return v.resumo || null; }
+  if (!LEITORES[kind]) return null;
   const d = await v.wv.executeJavaScript(LEITORES[kind]()).catch(() => null);
   // Leitura boa substitui; falha só aparece se ainda não tinha nada (ou se a conta saiu do Eco no PokeAFK).
   if (d && (d.ok || !v.resumo || !v.resumo.d.ok || d.where === 'normal')) v.resumo = { kind, d, t: Date.now() };

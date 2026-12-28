@@ -63,7 +63,13 @@ window.hud.onIdioma((lang) => {
   document.getElementById('fechar').title = L.fechar;
   const v = document.querySelector('.vazio'); if (v && !document.querySelector('.conta')) v.textContent = L.espera;
 });
-window.hud.onDados((d) => {
+// Com o mouse apertado a lista espera para ser refeita; senão o clique na conta se perde.
+let apertado = 0;
+let guardado = null;
+window.addEventListener('pointerdown', () => { apertado = Date.now(); }, true);
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => setTimeout(() => { apertado = 0; if (guardado) { const d = guardado; guardado = null; pintar(d); } }, 0), true);
+window.hud.onDados((d) => { if (apertado && Date.now() - apertado < 3000) guardado = d; else pintar(d); });
+function pintar(d) {
   if (d.cor && /^#[0-9a-f]{3,8}$/i.test(d.cor)) document.documentElement.style.setProperty('--acc', d.cor);
   const contas = Array.isArray(d.contas) ? d.contas : [];
   document.getElementById('resumo').textContent = d.titulo || '';
@@ -74,7 +80,7 @@ window.hud.onDados((d) => {
         ? `<div class="nums">${c.nums.map((n) => `<span>${esc(n[0])}<b>${esc(n[1])}</b></span>`).join('')}</div>`
         : `<div class="msg">${esc(c.msg || '')}</div>`}
     </div>`).join('') : `<div class="vazio">${esc(L.vazio)}</div>`;
-});
+}
 </script>
 </body>
 </html>

@@ -41,6 +41,7 @@ function avisosNaoLidos(a = avisosLer()) {
 }
 
 function avisosBadge() {
+  if (esperaClique('avisosBadge', avisosBadge)) return;
   const a = avisosLer();
   const n = avisosNaoLidos(a);
   const grave = a.lista.some((x) => x.t > a.vistos && x.grave);
@@ -56,6 +57,7 @@ const avisoHora = (t) => {
 };
 
 function avisosPintar() {
+  if (esperaClique('avisosPintar', avisosPintar)) return;
   const a = avisosLer();
   const lista = a.lista.filter((x) => !avisosFiltro || x.tipo === avisosFiltro);
   $('#avisos-filtros').innerHTML = [['', 'Todos'], ...Object.entries(AVISO_TIPOS).map(([k, v]) => [k, `${v.ico} ${v.nome}`])]

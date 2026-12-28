@@ -68,13 +68,15 @@ module.exports = async function selftest({ win, tray, quit }) {
 
     // Eco: só deixa o Chromium economizar quando o painel não está à vista.
     // Não usa mais o limitador do DevTools (que gastava mais CPU do que poupava).
+    const modo = (i, m) => ui(`setPanelCpu([...views.values()][${i}], '${m}'); true`);
     await click(1, 'cpu'); // eco
     await sleep(1000);
     check('Eco não usa o limitador do DevTools', !w2.debugger.isAttached());
     const ecoRuns = await w2.executeJavaScript('new Promise((r) => { let n = 0; const i = setInterval(() => n++, 50); setTimeout(() => { clearInterval(i); r(n); }, 1000); })');
     check('Eco mantém o jogo rodando', ecoRuns >= 1, `contador=${ecoRuns} em 1s`);
-    await click(1, 'cpu'); // pausado
-    await click(1, 'cpu'); // normal
+    // O botão do topo alterna Resumo / Ver jogo em todos os jogos; pausar é pelo cartão ou pelo seletor Modo.
+    await modo(1, 'frozen');
+    await modo(1, 'normal');
     await sleep(500);
     check('Volta ao normal solta o painel', !w2.debugger.isAttached());
 
@@ -94,7 +96,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     await sleep(400);
     const cpuEco = await ui('document.querySelectorAll(".panel")[0].dataset.cpu');
     check('Botão CPU → Eco', cpuEco === 'eco');
-    await click(0, 'cpu'); // pausado
+    await modo(0, 'frozen');
     await sleep(600);
     const overlay = await ui('!document.querySelectorAll(".panel")[0].querySelector(".overlay").hidden');
     check('Pausado mostra aviso', overlay);
@@ -170,7 +172,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     const side = async () => JSON.parse(await ui(`JSON.stringify({
       open: [...document.querySelectorAll("#open-games .game-row")].map(b => b.querySelector(".game-name").textContent + ":" + b.querySelector(".badge").textContent),
       catalog: [...document.querySelectorAll("#catalog-games .game-row")].map(b => b.dataset.game),
-      accounts: [...document.querySelectorAll("#open-games .nested .account-row .an")].map(e => e.textContent),
+      accounts: [...document.querySelectorAll("#abas .aba-nome")].map(e => e.textContent),
       onscreen: document.querySelectorAll(".panel:not(.offscreen)").length,
       total: document.querySelectorAll(".panel").length,
       title: document.getElementById("view-title").textContent
@@ -192,8 +194,8 @@ module.exports = async function selftest({ win, tray, quit }) {
     const afkUrl = await ui('document.querySelector(".panel:not(.offscreen) webview").getAttribute("src")');
     check('Endereço vem do catálogo (PokeAFK direto no jogo)', afkUrl === 'https://pokeafk.io/#jogar', afkUrl);
 
-    // "+ Outra conta deste jogo"
-    await ui('document.querySelector(".nested .add-same").click()');
+    // "+" no fim das abas: outra conta do mesmo jogo
+    await ui('document.getElementById("aba-mais").click()');
     await sleep(1500);
     s = await side();
     check('Outra conta do mesmo jogo', s.accounts.join() === 'Conta 1,Conta 2' && s.onscreen === 2 && s.open.includes('PokeAFK:2'));
@@ -201,9 +203,9 @@ module.exports = async function selftest({ win, tray, quit }) {
     check('Cada conta com login próprio', parts.length === 2 && parts[0] !== parts[1], parts.join(' / '));
     const cols = await ui('getComputedStyle(document.getElementById("grid")).gridTemplateColumns.split(" ").length');
     check('Layout automático 2 contas = 2 colunas', cols === 2, `${cols}`);
-    const nestedUnder = await ui(`(() => { const r = document.querySelector('#open-games .game-row.active');
-      return r && r.dataset.game === 'pokeafk' && r.nextElementSibling.classList.contains('nested'); })()`);
-    check('Contas aparecem logo abaixo do jogo selecionado', nestedUnder);
+    const abas = JSON.parse(await ui(`(() => { const a = document.getElementById('abas').getBoundingClientRect(); const g = document.getElementById('grid').getBoundingClientRect();
+      return JSON.stringify({ acima: a.height > 20 && a.bottom <= g.top + 1, naBarra: document.querySelectorAll('#sidebar .aba, #sidebar .nested').length }); })()`));
+    check('Contas aparecem em abas acima dos painéis, e não na barra', abas.acima && !abas.naBarra, JSON.stringify(abas));
 
     // Botão Votar: sem link abre o cadastro; com link abre janela com o login da conta
     const defVote = await ui('gameById("pokeafk") && gameById("pokeafk").voteUrl');
@@ -245,7 +247,8 @@ module.exports = async function selftest({ win, tray, quit }) {
     await sleep(600);
     s = await side();
     check('"Todas as contas" mostra tudo', s.onscreen === 6, `${s.onscreen}`);
-    check('Sem jogo escolhido, nenhuma lista de contas aberta', s.accounts.length === 0);
+    const icones = await ui('document.querySelectorAll("#abas .aba .game-icon").length');
+    check('Sem jogo escolhido, as abas mostram todas as contas com o ícone do jogo', s.accounts.length === 6 && icones === 6, `${s.accounts.length} contas, ${icones} ícones`);
     const allIcon = await ui('!!document.querySelector("#game-all .all-icon svg")');
     check('"Todas as contas" tem ícone', allIcon);
 
@@ -274,7 +277,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     await sleep(400);
     await shot('07-gerenciar');
     const manageRows = await ui('document.querySelectorAll("#manage-list .manage-row").length');
-    check('Gerenciar lista todos os jogos', manageRows === 10, `${manageRows}`);
+    check('Gerenciar lista todos os jogos', manageRows === 14, `${manageRows}`);
     await ui('document.getElementById("dlg-manage").close()');
 
     await ui('document.getElementById("btn-settings").click()');
@@ -285,7 +288,7 @@ module.exports = async function selftest({ win, tray, quit }) {
     // Config salva em disco
     await sleep(1200);
     const saved = JSON.parse(fs.readFileSync(path.join(require('electron').app.getPath('userData'), 'config.json'), 'utf8'));
-    check('Config salva no disco', saved.panels.length === 7 && saved.games.length === 10 && saved.panels[0].muted === true
+    check('Config salva no disco', saved.panels.length === 7 && saved.games.length === 14 && saved.panels[0].muted === true
       && saved.panels.every((p) => p.gameId), `${saved.panels.length} contas, ${saved.games.length} jogos`);
   } catch (err) {
     check('Erro inesperado', false, err.stack);

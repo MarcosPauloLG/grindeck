@@ -43,6 +43,7 @@
       <div id="catalog-games" class="game-list"></div>
     </div>
 
+    <button id="btn-mais" class="btn-mais" title="Adicionar conta ou jogo">+</button>
     <div class="side-bottom">
       <button id="btn-apoiar" class="btn wide apoiar" title="Apoiar o Grindeck (PIX ou cartão)">💜 Apoiar o Grindeck</button>
       <button id="btn-add-game" class="btn wide" title="Cadastrar um jogo uma vez só (nome e endereço)">+ Adicionar jogo</button>
@@ -63,7 +64,7 @@
       <label class="field-inline">Layout
         <select id="layout-select"></select>
       </label>
-      <label class="field-inline" title="Muda as contas do jogo selecionado (em Todas as contas, muda todas). Cada conta também tem o seu botão. Normal: jogos aparecendo como sempre. Eco: PokeAFK em economia de bateria, PokeIdle no modo Ultra e Idle Pokemoon com resumo no lugar da tela (gasta bem menos CPU; os jogos continuam rodando).">Modo
+      <label class="field-inline" title="Muda as contas do jogo selecionado (em Todas as contas, muda todas). Cada conta também tem o seu botão. Normal: jogos aparecendo como sempre. Eco: PokeAFK em economia de bateria e os outros jogos com resumo no lugar da tela (gasta bem menos CPU; os jogos continuam rodando).">Modo
         <select id="mode-select">
           <option value="normal">Normal</option>
           <option value="eco">Eco (pouca CPU)</option>
@@ -94,6 +95,17 @@
     </div>
 
     <section id="inicio" class="inicio" hidden></section>
+    <nav id="abas" class="abas" aria-label="Contas" hidden>
+      <button type="button" id="aba-todas" class="aba-todas" title="Ver todas as contas juntas"><span>Todas</span><b></b></button>
+      <div class="abas-lista"></div>
+      <button type="button" id="aba-mais" class="aba-mais" title="Abrir outra conta">+</button>
+    </nav>
+    <div id="espelho-aviso" class="espelho-aviso" role="note" hidden>
+      <b>⚠️ Espelho no PokeIdle</b>
+      <span>A regra nova do jogo (27/12/2026) ficou ambígua: ela proíbe programa que clique no lugar da pessoa, mas não cita o espelho. Pode dar suspensão ou banimento, então use por sua conta.</span>
+      <button type="button" class="btn" id="espelho-regra">Ver a regra</button>
+      <button type="button" class="btn" id="espelho-ok">Entendi</button>
+    </div>
     <div class="area-jogos">
       <aside id="lay-lado" class="lay-lado" hidden></aside>
       <main id="grid" class="grid"></main>
@@ -140,16 +152,51 @@
           <textarea name="kick" rows="7" spellcheck="false" placeholder="canal1&#10;canal2"></textarea>
         </label>
       </div>
+      <div id="lives-jogo" class="lives-jogo" hidden>
+        <label class="check"><input type="checkbox" name="canaisAuto"> <span>Usar também os streamers da lista do jogo <span class="muted">(os que você escreveu acima vêm primeiro)</span></span></label>
+        <div class="lj-topo"><span id="lives-jogo-info" class="muted"></span><button type="button" class="btn small" id="lives-jogo-ler">Ler agora</button></div>
+        <div class="two-col lj-colunas">
+          <div class="lj-col"><b>Twitch</b><div id="lives-jogo-twitch" class="lj-lista"></div></div>
+          <div class="lj-col"><b>Kick</b><div id="lives-jogo-kick" class="lj-lista"></div></div>
+        </div>
+      </div>
+      <div id="lives-escolha" hidden>
+        <h3>Qual boost resgatar</h3>
+        <div id="lives-escolha-ops" class="lj-boosts"></div>
+        <p class="hint">Marque um ou mais; com mais de um, o Grindeck reveza. O boost vai para a Mochila do jogo, e a hora só começa quando você usar.</p>
+      </div>
+      <div id="lives-prio">
       <h3>Prioridade dos bônus</h3>
-      <label class="check"><input type="checkbox" name="prioOn"> <span>Resgatar pela prioridade <span class="muted">(resgata o 1º até ter 24h; enquanto ele desce de 24h para 12h, resgata o 2º até 12h; com o 2º em 12h, vai o 3º até 12h. Quando o 1º cai abaixo de 12h, volta para ele. Bônus com menos de 1h passa na frente, para nenhum desligar. Tudo cheio: continua no 1º. No PokeIdle e no PokeAFK usa as horas do próprio jogo)</span></span></label>
+      <label class="check"><input type="checkbox" name="prioOn"> <span>Resgatar pela prioridade <span class="muted">(PokeIdle: o 1º fica sempre com 12h guardadas; com ele garantido, junta pontos para ligar o 2º e o 3º ao mesmo tempo. Na Kick, XP direto e uma Captura a cada 8h de XP. Outros jogos: resgata o 1º até ter 24h; enquanto ele desce de 24h para 12h, resgata o 2º até 12h; com o 2º em 12h, vai o 3º até 12h. Quando o 1º cai abaixo de 12h, volta para ele. Bônus com menos de 1h passa na frente, para nenhum desligar. Tudo cheio: continua no 1º. No PokeIdle, no PokeAFK e no Naruto usa as horas do próprio jogo)</span></span></label>
       <label class="check"><input type="checkbox" name="prioShared"> <span>Twitch e Kick dão o mesmo bônus no jogo <span class="muted">(soma as horas dos dois juntas; ex.: PokeAFK. Desmarcado: cada site tem as suas horas; ex.: PokeIdle)</span></span></label>
       <div class="two-col prio-cols">
         <div class="field">Ordem na Twitch<div id="prio-twitch"></div></div>
         <div class="field">Ordem na Kick<div id="prio-kick"></div></div>
       </div>
       <p class="hint">As horas de cada conta aparecem em "Mostrar lives" da conta.</p>
+      </div>
 
       <h3>Por conta</h3>
+      <div id="lives-vagas" class="lives-vagas">
+        <label class="check"><input type="checkbox" name="vagasAuto"> <span>Dividir as vagas da Twitch e da Kick sozinho <span class="muted">(para quem usa o mesmo login em mais de um jogo)</span></span></label>
+        <div class="vg-corpo">
+          <p class="vg-txt">A Twitch e a Kick só dão pontos em 2 lives por vez em cada login. O Grindeck escolhe quais jogos ficam com essas vagas.</p>
+          <h4 class="vg-site twitch">Na Twitch</h4>
+          <div class="vg-regras">
+            <div class="vg-regra"><b>Vaga 1: sempre do PokeIdle</b><span>Junta pontos para o XP ficar ligado o tempo todo.</span></div>
+            <div class="vg-regra"><b>Vaga 2: reveza</b><span>Fica com o outro jogo do login (ex.: Naruto) até todos os bônus dele terem 12h. Depois vai para o PokeIdle, que junta para Shiny e Captura. Quando algum bônus do outro jogo fica com menos de 6h, a vaga volta para ele.</span></div>
+            <div class="vg-regra"><b>Proteção do XP</b><span>Se o XP do PokeIdle ficar com menos de 3h, as 2 vagas vão para o PokeIdle até ele ter 6h.</span></div>
+          </div>
+          <h4 class="vg-site kick">Na Kick</h4>
+          <div class="vg-regras dois">
+            <div class="vg-regra"><b>As 2 vagas: do PokeIdle</b><span>Cada hora de XP custa 200 pontos, quase tudo o que as 2 vagas rendem juntas. Os outros jogos só entram quando falta canal do PokeIdle ao vivo.</span></div>
+            <div class="vg-regra"><b>XP e, junto, Captura</b><span>A cada 8h de XP, um canal junta 500 pontos para a Captura e o outro continua pagando o XP. A Captura liga com o XP ligado, e os dois valem ao mesmo tempo. Dá umas 19h de XP e perto de 2h de Captura por dia.</span></div>
+          </div>
+          <h4 id="lives-vagas-tit" hidden>Quem está com as vagas agora</h4>
+          <div id="lives-vagas-agora" class="vg-agora"></div>
+          <p class="hint">Nas colunas Twitch e Kick, o número é o máximo da conta, e 0 deixa a conta fora da divisão. O Farm Ricochet só entra quando sobra vaga.</p>
+        </div>
+      </div>
       <div class="lives-table-wrap">
         <table class="lives-table">
           <thead>
@@ -265,33 +312,6 @@
     <div id="rmt-body"></div>
   </dialog>
 
-  <dialog id="dlg-restock" class="wide">
-    <form method="dialog" id="form-restock">
-      <h2 id="restock-title">Compra automática</h2>
-      <p class="hint">Quando a conta tiver menos que o mínimo, compra na loja do PokeIdle até chegar no alvo (até 9.999 por vez, uma vez por minuto). Funciona com o jogo aberto, em Normal ou Eco.</p>
-      <label class="check"><input type="checkbox" name="on"> <span><b>Ligar a compra automática nesta conta</b></span></label>
-      <table class="restock-table">
-        <thead><tr><th></th><th>Item</th><th>Comprar quando tiver menos de</th><th>Até ter</th></tr></thead>
-        <tbody>
-          <tr><td><input type="checkbox" name="ballsOn"></td><td><b>Pokébola</b><select name="ballsId"></select></td><td><input type="number" name="ballsBelow" min="0" step="1"></td><td><input type="number" name="ballsKeep" min="1" step="1"></td></tr>
-          <tr><td><input type="checkbox" name="reviveOn"></td><td><b>Revive</b><select name="reviveId"></select></td><td><input type="number" name="reviveBelow" min="0" step="1"></td><td><input type="number" name="reviveKeep" min="1" step="1"></td></tr>
-          <tr><td><input type="checkbox" name="potionOn"></td><td><b>Potion</b><select name="potionId"></select></td><td><input type="number" name="potionBelow" min="0" step="1"></td><td><input type="number" name="potionKeep" min="1" step="1"></td></tr>
-        </tbody>
-      </table>
-      <label class="check"><input type="checkbox" name="potionFirst"> <span>Comprar Potion primeiro <span class="muted">(quando o ouro não der para tudo)</span></span></label>
-      <label class="field">Não gastar se o ouro ficar abaixo de
-        <input type="number" name="goldFloor" min="0" step="1000">
-      </label>
-      <p class="hint" id="restock-status"></p>
-      <div class="actions">
-        <button type="button" class="btn" id="restock-all" title="Salva estas opções em todas as contas do PokeIdle">Usar em todas do PokeIdle</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn" data-close>Cancelar</button>
-        <button type="submit" class="btn primary">Salvar</button>
-      </div>
-    </form>
-  </dialog>
-
   <dialog id="dlg-panel">
     <form method="dialog" id="form-panel">
       <h2 id="dlg-panel-title">Nova conta</h2>
@@ -328,6 +348,7 @@
       <label class="field">Link de votação <span class="muted">(opcional, usado pelo botão "Votar")</span>
         <input name="voteUrl" placeholder="https://...">
       </label>
+      <label class="check" id="dlg-game-eco"><input type="checkbox" name="economia" checked> <span><b>Economizar no Eco</b> <span class="muted">Em Eco ou fora da tela, o jogo desenha só 1 quadro por segundo. Se ele farmar menos assim, desmarque.</span></span></label>
       <p class="hint" id="dlg-game-hint">Você cadastra o endereço uma vez só. Depois é só clicar no jogo para abrir contas.</p>
       <div class="actions">
         <button type="button" class="btn" data-close>Cancelar</button>
@@ -387,6 +408,7 @@
             <div class="cfg-rot">Tema</div>
             <div class="tema-opcoes" id="tema-opcoes">
               <label class="tema-op grindeck"><input type="radio" name="tema" value="grindeck"><i></i><b>⚙️ Grindeck</b></label>
+              <label class="tema-op preto"><input type="radio" name="tema" value="preto"><i></i><b>⬛ Preto</b></label>
               <label class="tema-op lua"><input type="radio" name="tema" value="lua"><i></i><b>🌙 Noite de Lua</b></label>
               <label class="tema-op pokedex"><input type="radio" name="tema" value="pokedex"><i></i><b>🔴 Pokédex Vermelha</b></label>
               <label class="tema-op floresta"><input type="radio" name="tema" value="floresta"><i></i><b>🌿 Floresta Safari</b></label>
@@ -428,9 +450,10 @@
           </div>
           <div class="cfg-grupo">
             <div class="cfg-rot">Economia de CPU</div>
-            <label class="check"><input type="checkbox" name="gameLite"> <span><b>Modo leve dos jogos nas contas em Eco</b> <span class="muted">PokeAFK em economia de bateria, PokeIdle no Ultra, Idle Pokemoon com a tela coberta e um resumo no lugar. O jogo continua rodando; contas em Normal ficam com a tela completa.</span></span></label>
+            <label class="check"><input type="checkbox" name="gameLite"> <span><b>Modo leve dos jogos nas contas em Eco</b> <span class="muted">PokeAFK em economia de bateria e os outros jogos com a tela coberta e um resumo no lugar. O jogo continua rodando; contas em Normal ficam com a tela completa.</span></span></label>
             <label class="check"><input type="checkbox" name="ecoWhenHidden"> <span><b>Eco com a janela escondida</b> <span class="muted">Todas as contas em eco quando a janela estiver escondida ou minimizada.</span></span></label>
             <label class="check"><input type="checkbox" name="ecoOffscreen"> <span><b>Eco fora da tela</b> <span class="muted">Painéis que não estão na tela (outro jogo ou outra página) ficam em eco.</span></span></label>
+            <label class="check"><input type="checkbox" name="ramAuto"> <span><b>Devolver a memória parada</b> <span class="muted">Contas fora da tela devolvem ao Windows a RAM que não estão usando. O jogo continua rodando.</span></span></label>
             <label class="field cfg-range"><span><b>Força do modo eco</b> <b class="cfg-val" id="eco-rate-label">4×</b> <span class="muted">mais lento</span></span>
               <input type="range" name="ecoRate" min="2" max="20" step="1">
             </label>
@@ -648,14 +671,17 @@
   <div id="popover" class="popover" hidden></div>
   <div id="toast" class="toast" hidden></div>
 
+  <script src="cliques.js"></script>
   <script src="app.js"></script>
+  <script src="abas.js"></script>
   <script src="lives.js"></script>
   <script src="eco.js"></script>
   <script src="preco.js"></script>
   <script src="bonusbank.js"></script>
   <script src="bonusjogo.js"></script>
+  <script src="livesjogo.js"></script>
+  <script src="vagas.js"></script>
   <script src="gamelite.js"></script>
-  <script src="restock.js"></script>
   <script src="hunts.js"></script>
   <script src="hmcombo.js"></script>
   <script src="rmt.js"></script>
@@ -679,8 +705,8 @@
   <script src="indique.js"></script>
   <script src="extensions-ui.js"></script>
   <script src="celular.js"></script>
-  <script src="motor.js"></script>
   <script src="uso.js"></script>
   <script src="navtrava.js"></script>
+  <script src="loginfora.js"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@ module.exports = async function ({ win, quit }) {
   await sleep(800);
   const t = await ui(`document.getElementById('obj-painel').innerText`);
   check(/Ferramentas/.test(t) && /Objetivos/.test(t), 'Aba lateral abre em Ferramentas, com a aba Objetivos');
-  check(/Sem navegador/i.test(t) && /Guia de hunt/i.test(t), 'PokeIdle: contas com motor e Guia de hunt');
+  check(!/Sem navegador/i.test(t) && /Guia de hunt/i.test(t), 'PokeIdle: Guia de hunt, sem o modo "sem navegador"');
   check(/^[\s\S]*Rota 12[\s\S]*Cerulean Cave/.test(t) && !/Safari Zone/.test(t), 'Guia ordena por XP/h e esconde caçada com pouco tempo medido');
   await ui(`document.querySelector('[data-fr-ordem="ouro"]').click(); true`); await sleep(300);
   check(/Cerulean Cave[\s\S]*Rota 12/.test(await ui(`document.getElementById('obj-painel').innerText`)), 'Ordem por ouro/h troca a lista');
@@ -20,6 +20,8 @@ module.exports = async function ({ win, quit }) {
   check(await ui(`accountsOf(${JSON.stringify(gid)}).every((p) => p.cpu === 'frozen')`) === true, 'Pausar tudo pausa as contas do jogo');
   await ui(`document.querySelector('[data-preset="jogar"]').click(); true`); await sleep(800);
   check(await ui(`accountsOf(${JSON.stringify(gid)}).every((p) => p.cpu === 'normal')`) === true, 'Jogar volta ao normal');
+  await ui(`document.querySelector('[data-preset="afk"]').click(); true`); await sleep(800);
+  check(await ui(`accountsOf(${JSON.stringify(gid)}).every((p) => p.cpu === 'eco' && p.muted && !views.get(p.id).unloaded)`) === true, 'AFK noite: PokeIdle em Eco e mudo, com o jogo aberto');
   await ui(`document.querySelector('[data-oa-modo="obj"]').click(); true`); await sleep(300);
   check(/Diários/.test(await ui(`document.getElementById('obj-painel').innerText`)), 'Aba Objetivos continua funcionando');
   console.log(`RESULTADO: ${ok}/${n} passaram`); quit();

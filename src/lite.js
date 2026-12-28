@@ -78,6 +78,7 @@ function twitchWatcher(key, partition, channel) {
       const stream = d.user && d.user.stream;
       Object.assign(w.state, {
         loggedIn: true,
+        login: d.currentUser.login || '',
         points: enabled,
         balance: cp ? cp.balance : null,
         claimId: cp && cp.availableClaim ? cp.availableClaim.id : null,

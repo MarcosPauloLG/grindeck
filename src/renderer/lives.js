@@ -1,6 +1,7 @@
 'use strict';
 
-/* global cfg, api, $, gameById, accountsOf, save, toast, ICONS */
+/* global cfg, api, $, gameById, accountsOf, save, toast, ICONS, canaisDe, canaisParaConferir, vinculoFalta, dividirVagas, vagaDividida, vagaFora, abrirVagas, salvarVagas,
+   abrirLivesJogo, salvarLivesJogo, startLivesJogo */
 
 // ---------------------------------------------------------------------------
 // Lives da Twitch e da Kick
@@ -69,11 +70,12 @@ const LIVES_OPC = [
   { id: 'bau', nome: 'Pegar baú sozinho', desc: 'Clica no baú de pontos da Twitch quando ele aparece e resgata o baú diário da Kick' },
   { id: 'leve', nome: 'Lives em modo leve', desc: 'Assiste sem vídeo (mais leve que 160p); sempre ligado', fixo: true },
   { id: 'simult', nome: 'Lives ao mesmo tempo', desc: 'Desligado: só 1 live por site em cada conta' },
+  { id: 'vagas', nome: 'Dividir as vagas da Twitch e da Kick', desc: 'Mesmo login em vários jogos: o XP do PokeIdle vem sempre primeiro nos dois sites' },
   { id: 'bonus', nome: 'Resgatar bônus do jogo', desc: 'Troca os pontos pelo prêmio escolhido em cada conta' },
 ];
 function livesOpc() {
   const o = (cfg && cfg.settings && cfg.settings.livesOpc) || {};
-  return { farm: o.farm !== false, bau: o.bau !== false, leve: true, simult: o.simult !== false, bonus: o.bonus !== false };
+  return { farm: o.farm !== false, bau: o.bau !== false, leve: true, simult: o.simult !== false, vagas: o.vagas !== false, bonus: o.bonus !== false };
 }
 function livesOpcMudar(id, on) {
   if (!LIVES_OPC.some((x) => x.id === id && !x.fixo)) return;
@@ -100,11 +102,13 @@ function loginSource(p) {
 const livesPartition = (p) => loginSource(p).partition;
 const accountLabel = (p) => { const g = gameById(p.gameId); return g ? `${g.name} · ${p.name}` : p.name; };
 
-// Bônus de 1 hora de cada jogo (nomes como aparecem nas recompensas da Twitch e da Kick).
-// O primeiro de cada lista é o preferido (XP).
+// Bônus de cada jogo (nomes como aparecem nas recompensas da Twitch e da Kick; 1h por resgate,
+// menos no Naruto, que dá 5h). O primeiro de cada lista é o preferido (XP).
+// O Farm Ricochet não entra aqui: lá a pessoa escolhe o boost (livesjogo.js).
 const BONUS_1H = {
   pokeafk: ['pokeAFK +10% XP · 1h', 'pokeAFK +10% Drop · 1h', 'pokeAFK +10% Captura · 1h'],
-  pokeidle: ['Bônus +15% XP PokeIdle', 'Bônus de +15% Capture Boost', 'Bônus de +15% Shiny Boost'],
+  pokeidle: ['Bônus +15% XP PokeIdle', 'Bônus de +15% Shiny Boost', 'Bônus de +15% Capture Boost'],
+  narutoidle: ['Naruto Idle: +10% de XP por 5 h', 'Naruto Idle: +10% de Selamento por 5 h', 'Naruto Idle: +10% de Desperto por 5 h'],
 };
 const bonusListOf = (g) => (g && (BONUS_1H[g.id] || BONUS_1H[Object.keys(BONUS_1H).find((k) => (g.url || '').includes(k))])) || [];
 
@@ -418,7 +422,7 @@ function openLive(p, site, channel) {
     key, p, site, channel, el, wv: null, partition: livesPartition(p),
     ready: false, wcId: null, busy: false,
     loggedIn: null, points: null, balance: null, balanceText: '', claimId: null,
-    lastChest: 0, note: 'conectando…', blockedUntil: 0, cost: 0, rewardsAt: 0,
+    lastChest: 0, note: 'conectando…', blockedUntil: 0, cost: 0, rewardsAt: 0, premios: null, espera: 0,
   };
   liveViews.set(key, lv);
   log(`${p.name}: começou a assistir ${channel} (${SITE_NAME[site]}, modo leve)`);
@@ -512,25 +516,35 @@ async function refreshLives() {
       if (!opc.farm || !p.lives || !p.lives.on || !g) continue;
       for (const site of SITES) if (p.lives[site] > 0) g.liveChannels[site].forEach((c) => want[site].add(c));
     }
+    // Depois dos canais escritos, os da lista do próprio jogo (livesjogo.js).
+    for (const p of cfg.panels) {
+      const g = gameById(p.gameId);
+      if (!opc.farm || !p.lives || !p.lives.on || !g) continue;
+      for (const site of SITES) if (p.lives[site] > 0) canaisParaConferir(g, site).forEach((c) => want[site].add(c));
+    }
     if (want.twitch.size || want.kick.size) {
       const st = await api.livesStatus({ twitch: [...want.twitch], kick: [...want.kick] }).catch(() => null);
       if (st) liveStatus = st;
     }
 
     const keep = new Set();
+    const noSite = { twitch: [], kick: [] };
     for (const p of cfg.panels) {
       const g = gameById(p.gameId);
       if (!opc.farm || !p.lives || !p.lives.on || !g) continue;
       for (const site of SITES) {
         const isOn = (c) => liveStatus[site][c] === true
           || (liveStatus[site][c] == null && liveViews.has(liveKey(p.id, site, c))); // sem resposta: mantém
-        g.liveChannels[site].filter(isOn).slice(0, limite(p, site)).forEach((c) => keep.add(liveKey(p.id, site, c)));
+        const vivos = canaisDe(g, site).filter(isOn);
+        noSite[site].push({ p, canais: vivos, max: limite(p, site) });
       }
     }
+    // A Twitch e a Kick só dão pontos em 2 lives por login: escolhe de quais jogos (vagas.js).
+    for (const site of SITES) for (const [id, canais] of dividirVagas(noSite[site], opc.vagas, site)) canais.forEach((c) => keep.add(liveKey(id, site, c)));
     for (const lv of [...liveViews.values()]) {
       if (!keep.has(lv.key)) {
         const off = liveStatus[lv.site][lv.channel] === false;
-        closeLive(lv, !opc.farm ? 'farm de pontos desligado' : off ? 'a live acabou' : 'saiu da lista ou passou do limite');
+        closeLive(lv, !opc.farm ? 'farm de pontos desligado' : off ? 'a live acabou' : vagaDividida(lv.p, lv.site) ? `a vaga da ${SITE_NAME[lv.site]} mudou` : 'saiu da lista ou passou do limite');
       }
     }
     for (const key of keep) {
@@ -556,6 +570,7 @@ async function stateTick() {
     const s = all[lv.key];
     if (!s) continue;
     lv.loggedIn = s.loggedIn;
+    lv.login = s.login || '';
     lv.points = s.points;
     lv.balance = s.balance;
     lv.balanceText = s.balance != null ? s.balance.toLocaleString('pt-BR') : '';
@@ -677,29 +692,41 @@ async function claimKickDaily(lv) {
   for (const o of liveViews.values()) if (o.p.id === lv.p.id && o.site === 'kick') { o.kickDaily = lv.kickDaily; renderLive(o); }
 }
 
+// Prêmios e preços do canal pela API (sem página), a cada 30 min; se falhar, tenta de novo em 5.
+async function lerPremios(lv) {
+  if (Date.now() - lv.rewardsAt <= REWARDS_EVERY || Date.now() < (lv.rewardsTry || 0)) return;
+  lv.rewardsTry = Date.now() + 5 * 60 * 1000;
+  const list = await api.liteRewards(lv.key).catch(() => []);
+  if (!list.length) return;
+  lv.rewardsAt = Date.now();
+  lv.premios = list.filter((r) => r.ok);
+}
+
 // Precisa resgatar agora? Confere tudo sem abrir página.
 async function redeemDue(lv) {
   if (!livesOpc().bonus) return false;
   const L = lv.p.lives;
+  await lerPremios(lv);
   const titles = redeemTitles(lv);
   if (!titles.length) { if (lv.prioWhy) lv.lastRedeemMsg = lv.prioWhy; return false; }
+  const falta = vinculoFalta(lv, titles);
+  if (falta) { lv.lastRedeemMsg = falta; return false; }
   const g = gameById(lv.p.gameId);
   const gap = ((g && g.livesGap) || 10) * 60 * 1000;
   if (Date.now() - (L.lastRedeem[lv.site] || 0) < gap || Date.now() < lv.blockedUntil || redeemLocks.has(`${lv.p.id}|${lv.site}`)) return false;
-  // Preço dos prêmios pela API (sem página), na Twitch e na Kick.
-  if (Date.now() - lv.rewardsAt > REWARDS_EVERY) {
-    const list = await api.liteRewards(lv.key).catch(() => []);
-    if (list.length) {
-      lv.rewardsAt = Date.now();
-      const found = pickReward(list.filter((r) => r.ok), titles);
-      lv.cost = found ? found.c.cost : 0;
-      if (found) rememberCost(lv, found.t, found.c.cost);
-      if (!found) {
-        lv.lastRedeemMsg = 'prêmio não encontrado ou pausado neste canal';
-        lv.blockedUntil = Date.now() + RETRY_AFTER_FAIL;
-        return false;
-      }
+  if (lv.premios) {
+    const found = pickReward(lv.premios, titles);
+    if (!found) {
+      lv.lastRedeemMsg = 'prêmio não encontrado ou pausado neste canal';
+      lv.blockedUntil = Date.now() + RETRY_AFTER_FAIL;
+      return false;
     }
+    if (lv.cost !== found.c.cost) { lv.cost = found.c.cost; rememberCost(lv, found.t, found.c.cost); }
+  }
+  // PokeIdle: espera dar para ligar Shiny e Captura juntos.
+  if (lv.espera) {
+    lv.lastRedeemMsg = `juntando para Shiny e Captura juntos (${lv.balance} de ${lv.espera})`;
+    return false;
   }
   if (!lv.cost) lv.cost = knownCost(lv, titles);
   // Preço ainda desconhecido (Kick): só uma conta por canal abre a página para descobrir.
@@ -719,7 +746,7 @@ async function redeemDue(lv) {
 async function doRedeem(lv) {
   const L = lv.p.lives;
   const titles = redeemTitles(lv);
-  if (!titles.length) return;
+  if (!titles.length || lv.espera) return;
   const lock = `${lv.p.id}|${lv.site}`;
   if (redeemLocks.has(lock)) return;
   redeemLocks.add(lock);
@@ -746,6 +773,8 @@ async function doRedeem(lv) {
       toast(`${lv.p.name}: resgatou "${r.name || r.title}" em ${lv.channel}`);
     } else if (r) {
       lv.lastRedeemMsg = r.reason;
+      // Pausado ou em espera: lê os prêmios de novo, para escolher outro enquanto isso.
+      if (r.wait && /pausado|em espera/.test(r.reason || '')) { lv.rewardsAt = 0; lv.rewardsTry = 0; }
       // Página lenta: tenta de novo no próximo minuto, sem registrar. Erro só depois de 5 seguidas.
       const soft = /não abriu|não respondeu|não apareceram|ainda está abrindo|never sent|destroyed|navigat|travou/i.test(r.reason || '');
       lv.softFails = soft ? (lv.softFails || 0) + 1 : 0;
@@ -814,18 +843,20 @@ function renderLayer() {
   $('#lives-title').textContent = `Lives de ${p.name}${g ? ` (${g.name})` : ''}`;
   const mine = livesOfPanel(p.id);
   const src = loginSource(p);
-  $('#lives-sub').textContent = [mine.length ? `${mine.length} aberta(s)` : '', src !== p ? `login da Twitch/Kick de ${accountLabel(src)}` : ''].filter(Boolean).join(' · ');
+  $('#lives-sub').textContent = [mine.length ? `${mine.length} aberta(s)` : '', src !== p ? `login da Twitch/Kick de ${accountLabel(src)}` : '', ...SITES.map((s) => (vagaFora(p, s) ? `${SITE_NAME[s]}: ${vagaFora(p, s)}` : ''))].filter(Boolean).join(' · ');
   renderBank(p);
   const empty = $('#lives-empty');
   empty.hidden = mine.length > 0;
   if (!mine.length) {
     const L = p.lives;
-    const total = g ? g.liveChannels.twitch.length + g.liveChannels.kick.length : 0;
+    const total = g ? canaisDe(g, 'twitch').length + canaisDe(g, 'kick').length : 0;
     empty.textContent = !L.on
       ? 'As lives estão desligadas para esta conta. Ligue em "Lives" no topo (com o jogo selecionado).'
       : !total
         ? 'Nenhum canal cadastrado para este jogo. Cadastre em "Lives" no topo.'
-        : 'Nenhum canal da lista está ao vivo agora. O Grindeck confere a cada 2 minutos.';
+        : vagaFora(p) || vagaFora(p, 'kick')
+          ? 'As vagas de live deste login estão com outro jogo agora. Veja quem está com elas em "Lives" no topo.'
+          : 'Nenhum canal da lista está ao vivo agora. O Grindeck confere a cada 2 minutos.';
   }
 }
 
@@ -892,6 +923,8 @@ function openLivesConfig(gameId) {
   form.twitch.value = g.liveChannels.twitch.join('\n');
   form.kick.value = g.liveChannels.kick.join('\n');
   form.gap.value = g.livesGap || 10;
+  abrirLivesJogo(g);
+  abrirVagas(g);
   const rows = accountsOf(g.id).map((p) => {
     const L = p.lives;
     const tr = document.createElement('tr');
@@ -947,6 +980,7 @@ function openLivesConfig(gameId) {
 }
 
 function startLives() {
+  startLivesJogo();
   $('#btn-lives').addEventListener('click', () => openLivesConfig(cfg.selectedGame));
   $('#lives-close').addEventListener('click', hideLives);
   $('#lives-login-twitch').addEventListener('click', () => {
@@ -968,7 +1002,7 @@ function startLives() {
 
   $('#lives-check-now').addEventListener('click', async () => {
     // Recarrega as lives desta conta (pega o login novo) e confere tudo.
-    for (const lv of livesOfPanel(livesShownFor)) { lv.blockedUntil = 0; lv.rewardsAt = 0; await api.liteRefresh(lv.key).catch(() => {}); }
+    for (const lv of livesOfPanel(livesShownFor)) { lv.blockedUntil = 0; lv.rewardsAt = 0; lv.rewardsTry = 0; await api.liteRefresh(lv.key).catch(() => {}); }
     await refreshLives();
     stateTick();
     toast('Conferindo as lives…');
@@ -989,7 +1023,9 @@ function startLives() {
     g.liveChannels = { twitch: cleanList(form.twitch.value), kick: cleanList(form.kick.value) };
     g.livesGap = Math.min(Math.max(parseInt(form.gap.value, 10) || 10, 1), 1440);
     const prioList = (site) => [0, 1, 2].map((i) => rewardValue($(`#prio-${site}`), `prio${i}`)).filter(Boolean);
-    g.bonusPrio = sanitizePrio({ on: form.prioOn.checked, shared: form.prioShared.checked, twitch: prioList('twitch'), kick: prioList('kick') }, g);
+    salvarLivesJogo(g);
+    salvarVagas();
+    mudarPrio(g, sanitizePrio({ v: 2, pronto: true, on: form.prioOn.checked, shared: form.prioShared.checked, twitch: prioList('twitch'), kick: prioList('kick') }, g));
     for (const tr of document.querySelectorAll('#lives-accounts tr[data-id]')) {
       const p = cfg.panels.find((x) => x.id === tr.dataset.id);
       if (!p) continue;

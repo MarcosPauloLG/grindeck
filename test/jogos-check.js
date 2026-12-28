@@ -17,7 +17,11 @@ module.exports = async function ({ win, quit }) {
     } else if (caso === 'removido') {
       ok(!tem('huntera'), `Huntera removido não volta (${ids})`);
     } else {
-      ok(['pokeafk', 'pokeidle', 'pokemoon', 'tibidle', 'grandline', 'huntera'].every(tem), `app novo: todos os jogos (${ids})`);
+      ok(['pokeafk', 'pokeidle', 'pokemoon', 'tibidle', 'grandline', 'huntera', 'narutoidle'].every(tem), `app novo: todos os jogos (${ids})`);
+    }
+    if (caso === 'novo') {
+      const lim = await win.webContents.executeJavaScript(`(() => { const p = cfg.panels, a = aviso; let t = ''; aviso = (k, x) => { t = x; }; const com = (n) => { cfg.panels = Array.from({ length: n }, () => ({ gameId: 'narutoidle' })); return limiteDoJogo('narutoidle'); }; const r = [com(3), com(4), t]; cfg.panels = p; aviso = a; return r.join(' | '); })()`, true);
+      ok(/^true \| false \| Na regra do Naruto Idle Online só pode ter 4 contas/.test(lim), `limite do Naruto: ${lim}`);
     }
     ok(/huntera/.test(seeded), `lista de oferecidos salva (${seeded})`);
     const g = await win.webContents.executeJavaScript('JSON.stringify(gameById("huntera") || null)', true);

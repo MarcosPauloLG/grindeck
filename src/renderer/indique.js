@@ -14,6 +14,9 @@ const REF_LINKS = [
   { gameId: 'pokeafk', url: 'https://pokeafk.io/r/25c859b85c' },
   { gameId: 'pokemoon', url: 'https://idlepokemoon.com.br/login?ref=HSBRPXC' },
   { gameId: 'grandline', url: 'https://grandline.idleverse.online/play?ref=CXRX-PTAQ' },
+  { gameId: 'valoridle', url: 'https://valoridle.com.br/?ref=QVQLGEY' },
+  { gameId: 'pokehunt', url: 'https://pokehunt.com.br/?r=LoboMarz' },
+  { gameId: 'narutoidle', url: 'https://narutoidleonline.com/?ref=lobomarz' },
 ];
 
 // O jogo pode ter sido removido da barra lateral: volta com os dados do catálogo.

@@ -1,0 +1,32 @@
+'use strict';
+// Conferência do pacote da Ronin (.crx) sem internet: monta pacotes falsos com uma chave de teste.
+const crypto = require('crypto');
+const Module = require('module');
+const carregar = Module._load;
+Module._load = function (n, ...r) { return n === 'electron' ? {} : carregar.call(this, n, ...r); };
+const ronin = require('../src/ronin');
+const res = [];
+const check = (n, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? `  (${d})` : ''}`); };
+const vi = (n) => { const o = []; do { o.push((n & 127) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n); return Buffer.from(o); };
+const campo = (n, b) => Buffer.concat([vi(n * 8 + 2), vi(b.length), b]);
+const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+const par = () => { const k = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); const der = k.publicKey.export({ type: 'spki', format: 'der' }); return { k, der, id: ronin.idDaChave(der) }; };
+const crx = ({ dono, assina = dono, zip = Buffer.from('PK-conteudo') }) => {
+  const idBin = crypto.createHash('sha256').update(dono.der).digest().subarray(0, 16);
+  const sd = campo(1, idBin);
+  const ass = crypto.sign('sha256', Buffer.concat([Buffer.from('CRX3 SignedData\0', 'latin1'), u32(sd.length), sd, zip]), assina.k.privateKey);
+  const cab = Buffer.concat([campo(2, Buffer.concat([campo(1, assina.der), campo(2, ass)])), campo(10000, sd)]);
+  return Buffer.concat([Buffer.from('Cr24'), u32(3), u32(cab.length), cab, zip]);
+};
+const recusa = (b, id) => { try { ronin.conferirPacote(b, id); return ''; } catch (e) { return e.message; } };
+const a = par(); const b = par();
+check('A chave guardada é a do id oficial', ronin.idDaChave(Buffer.from(ronin.CHAVE, 'base64')) === ronin.ID);
+const bom = crx({ dono: a });
+check('Aceita pacote assinado pela dona', recusa(bom, a.id) === '', recusa(bom, a.id));
+const mexido = Buffer.from(bom); mexido[mexido.length - 1] ^= 1;
+check('Recusa conteúdo alterado', recusa(mexido, a.id) !== '', recusa(mexido, a.id));
+check('Recusa assinatura de outra chave', recusa(crx({ dono: a, assina: b }), a.id) !== '');
+check('Recusa pacote de outra extensão', recusa(crx({ dono: b }), a.id) !== '', recusa(crx({ dono: b }), a.id));
+check('Recusa pacote cortado', recusa(bom.subarray(0, 60), a.id) !== '');
+check('Recusa zip sem assinatura', recusa(Buffer.from('PK\x03\x04 qualquer coisa aqui'), a.id) !== '');
+console.log(`RESULTADO: ${res.filter(Boolean).length}/${res.length} passaram`);

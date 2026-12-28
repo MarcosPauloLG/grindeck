@@ -13,11 +13,11 @@ module.exports = async function ({ win, quit }) {
     await sleep(5000);
     await ui(`document.getElementById('dlg-novidades').open && document.getElementById('dlg-novidades').close(); true`);
     const links = await ui(`REF_LINKS.map((r) => r.gameId + ' ' + r.url).join(' | ')`);
-    check('Quatro links, cada um no seu jogo', /pokeidle https:\/\/pokeidle\.io\/\?ref=U82MTFW/.test(links) && /pokeafk https:\/\/pokeafk\.io\/r\/25c859b85c/.test(links) && /pokemoon https:\/\/idlepokemoon\.com\.br\/login\?ref=HSBRPXC/.test(links) && /grandline https:\/\/grandline\.idleverse\.online\/play\?ref=CXRX-PTAQ/.test(links), links);
+    check('Sete links, cada um no seu jogo', /pokeidle https:\/\/pokeidle\.io\/\?ref=U82MTFW/.test(links) && /pokeafk https:\/\/pokeafk\.io\/r\/25c859b85c/.test(links) && /pokemoon https:\/\/idlepokemoon\.com\.br\/login\?ref=HSBRPXC/.test(links) && /grandline https:\/\/grandline\.idleverse\.online\/play\?ref=CXRX-PTAQ/.test(links) && /valoridle https:\/\/valoridle\.com\.br\/\?ref=QVQLGEY/.test(links) && /pokehunt https:\/\/pokehunt\.com\.br\/\?r=LoboMarz/.test(links) && /narutoidle https:\/\/narutoidleonline\.com\/\?ref=lobomarz/.test(links) && !/farmricochet/.test(links), links);
     await ui(`REF_LINKS[0].url = 'https://example.com/?ref=teste'; true`);
     await ui(`document.getElementById('btn-settings').click(); true`); await sleep(500);
     await ui(`document.querySelector('.cfg-tab[data-sec="indique"]').click(); true`); await sleep(400);
-    check('Aba Criar conta mostra os 4 jogos', await ui(`document.querySelectorAll('#ref-lista .ref-item').length`) === 4);
+    check('Aba Criar conta mostra os 7 jogos', await ui(`document.querySelectorAll('#ref-lista .ref-item').length`) === 7);
     check('Só uma seção visível', await ui(`[...document.querySelectorAll('.cfg-sec')].filter((s) => getComputedStyle(s).display !== 'none').length`) === 1);
     await foto('ref.png');
     // PIX: saiu da barra lateral e fica em Configurações → Apoiar.

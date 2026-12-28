@@ -43,7 +43,6 @@ module.exports = async function ({ win, quit }) {
   await ui(`openHunts('pokeidle', 'a1'); true`); await sleep(1500); await add('cacadas'); await fechar();
   await ui(`precoAbrir(); true`); await add('preco'); await fechar();
   await ui(`openRmt(); true`); await add('rmt'); await fechar();
-  await ui(`openRestock(views.get('a1')); true`); await add('restock'); await fechar();
   await ui(`abrirAvisos(); true`); await add('avisos'); await fechar();
   await ui(`openPanelDialog(); true`); await add('nova conta'); await fechar();
   await ui(`openPanelDialog(cfg.panels[0]); true`); await add('editar conta'); await fechar();

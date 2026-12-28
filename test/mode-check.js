@@ -34,7 +34,6 @@ module.exports = async function modeCheck({ win, quit }) {
     const st = await R(`Promise.all([...views.values()].map(async (v) => {
       const k = gameKind(v.p);
       const q = k === 'pokeafk' ? "(JSON.parse(localStorage.getItem('pokeafk.ui.settings')||'{}').perf)"
-        : k === 'pokeidle' ? "(localStorage.getItem('cfg-ultra') + '/' + localStorage.getItem('cfg-economia') + ' telaUltra=' + !!document.querySelector('#ultra[aria-hidden=false]'))"
         : k === 'pokemoon' ? "(location.pathname + ' leve=' + localStorage.getItem('pmi_cfg_leve'))" : "''";
       const r = v.p.cpu === 'frozen' ? 'pausado' : v.ready ? await v.wv.executeJavaScript(q).catch((e) => 'erro ' + e.message) : 'não pronto';
       const box = v.el.querySelector('.game-summary');

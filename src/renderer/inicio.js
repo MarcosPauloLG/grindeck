@@ -2,7 +2,7 @@
 
 /* global cfg, views, $, esc, gameById, gameIcon, statusOf, liveViews, SITE_NAME, rmtHora, brl,
    avisosNaoLidos, abrirAvisos, short, fmt, selectGame, focusPanel, layout, save, api,
-   lerResumoJogo, ultimaMetrica, objLer, dropIcone, refreshLives, livesOpc, LIVES_OPC */
+   lerResumoJogo, ecoLivre, ultimaMetrica, objLer, dropIcone, refreshLives, livesOpc, LIVES_OPC */
 
 // ---------------------------------------------------------------------------
 // Início: tudo numa tela só.
@@ -101,21 +101,75 @@ const chipsDrops = (lista, max = 6) => (lista && lista.length
   ? `<div class="ini-drops">${lista.slice(0, max).map((x) => `<span class="ini-drop" title="${esc(x.nome)}">${x.ico ? `<img src="${esc(x.ico)}" alt="">` : `<i>${typeof dropIcone === 'function' ? dropIcone(x.nome) : '📦'}</i>`}<b>${short(x.n)}</b></span>`).join('')}${lista.length > max ? `<span class="ini-drop mais">+${lista.length - max}</span>` : ''}</div>`
   : '');
 
+// Está no jogo, mas sem números para mostrar.
+const AVISO_NUMEROS = {
+  normal: 'Ponha a conta em Eco para ver o relatório da sessão',
+  'sem-sessao': 'Comece uma caçada para ver o resumo',
+  'premium-pokehunt': 'O Hunt Analyzer do PokeHunt precisa do Premium',
+};
+
 function numerosDoJogo(v) {
   const r = v.resumo;
   if (!r || !r.d || !r.d.ok) {
     const onde = r && r.d && r.d.where;
     const msg = !v.ready ? 'Abrindo o jogo…'
-      : onde === 'normal' ? 'Ponha a conta em Eco para ver o relatório da sessão'
-        : onde === 'sem-sessao' ? 'Comece uma caçada para ver o resumo'
+      : AVISO_NUMEROS[onde] ? AVISO_NUMEROS[onde]
           : onde === 'antes-play' ? 'Clique em Play no jogo para ver o resumo'
           : onde === 'sem-analyzer' ? 'Abra o Hunt Analyzer no jogo para ver o resumo'
           : onde === 'premium' ? 'O Hunt Analyzer do Huntera precisa do Premium'
           : onde === 'login' ? 'Faça o login: clique em "Ver jogo"'
+          : onde === 'entrada' ? 'Parece que falta entrar no jogo: clique em "Ver jogo"'
           : r ? 'Entre no jogo para ver o resumo' : 'Lendo o jogo…';
     return `<div class="ini-sub muted">${msg}</div>`;
   }
   const d = r.d;
+  if (d.generico) return `<div class="ini-sub${AVISO_NUMEROS[d.aviso] ? ' muted' : ''}">${esc(AVISO_NUMEROS[d.aviso] || d.titulo || '')}</div>`;
+  if (r.kind === 'pokehunt') {
+    return `<div class="ini-sub"><span>Caçando</span></div>
+      <div class="ini-nums">
+        ${item('Sessão', d.sessao)}
+        ${item('Próx. nível', d.proxNivel || '—')}
+        ${item('Ouro/h', curto(d.ouroH))}
+        ${item('Gasto/h', curto(d.gastoH))}
+        ${item('Abates', curto(d.abates))}
+        ${item('Saldo', curto(d.saldo))}
+      </div>${chipsDrops(d.drops)}`;
+  }
+  if (r.kind === 'grandline') {
+    return `<div class="ini-sub"><span>Caçando</span>${d.mapa ? ` · <span>${esc(d.mapa)}</span>` : ''}</div>
+      <div class="ini-nums">
+        ${item('Sessão', d.sessao)}
+        ${item('Nível', d.nivel || '—')}
+        ${item('Ilha', d.ilha || '—')}
+        ${item('XP conta/h', curto(d.contaXpH))}
+        ${item('Baús/h', curto(d.bausH))}
+        ${item('Dano/h', curto(d.danoH))}
+      </div>${d.equipe && d.equipe.length ? `<div class="ini-caps">${d.equipe.map((c) => `<span>${esc(c.nome)} <small>${esc(c.nivel)}</small></span>`).join('')}</div>` : ''}`;
+  }
+  if (r.kind === 'valoridle') {
+    return `<div class="ini-sub">${[d.soneca ? 'Modo soneca' : '', d.lugar].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(' · ')}</div>
+      <div class="ini-nums">
+        ${item('Dificuldade', d.dif || '—')}
+        ${item('Fase', d.fase || '—')}
+        ${item('Poder', short(d.poder))}
+        ${item('Ouro', short(d.ouro))}
+        ${item('Diamantes', short(d.dia))}
+        ${item('Baús', short(d.baus))}
+      </div>`;
+  }
+  if (r.kind === 'farmricochet') {
+    const h = (k) => { const x = porHoraFarm(v, k); return x == null ? '—' : short(x); };
+    const cheios = FARM_REC.filter(([k]) => d.rec[k] && d.rec[k].cheio);
+    return `<div class="ini-sub">${esc([d.nome, d.fase].filter(Boolean).join(' · '))}</div>
+      <div class="ini-nums">
+        ${item('Ouro', curto(d.rec.ouro.total))}
+        ${item('Planta', curto(d.rec.planta.total))}
+        ${item('Madeira', curto(d.rec.madeira.total))}
+        ${item('Pedra', curto(d.rec.pedra.total))}
+        ${item('Pedra/h', h('pedra'))}
+        ${item('Gemas', curto(d.rec.gemas.total))}
+      </div>${cheios.length ? `<div class="ini-tag">📦 <span>Armazém cheio:</span> ${cheios.map(([, rot]) => `<span>${rot}</span>`).join(', ')}</div>` : ''}`;
+  }
   if (r.kind === 'pokemoon') {
     const rmt = typeof rmtHora === 'function' ? rmtHora(d.goldHour) : null;
     const drops = (d.loot || []).map((x) => ({ nome: x.name, n: x.count }));
@@ -196,23 +250,63 @@ function segundos(t) {
 function numDe(x) {
   if (typeof x === 'number') return Number.isFinite(x) ? x : null;
   if (typeof x !== 'string') return null;
-  const m = x.replace(/[^\d.,+\-a-zA-Z]/g, '').replace(/^[a-zA-Z]+/, '').match(/^[+]?(-?[\d.,]+)(k|mil|m|mi|mm|b|bi)?/i);
+  const m = x.replace(/[^\d.,+\-a-zA-Z]/g, '').replace(/^[a-zA-Z]+/, '').match(/^[+]?(-?[\d.,]+)(kk|k|mil|mm|mi|m|bi|b)?/i);
   if (!m) return null;
   let n = m[1];
   if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(n)) n = n.replace(/\./g, '');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(n)) n = n.replace(/\./g, '');
   else n = n.replace(/,/g, '');
   const v = parseFloat(n);
   if (!Number.isFinite(v)) return null;
-  const mult = { k: 1e3, mil: 1e3, m: 1e6, mi: 1e6, mm: 1e6, b: 1e9, bi: 1e9 }[(m[2] || '').toLowerCase()] || 1;
+  const mult = { k: 1e3, kk: 1e6, mil: 1e3, m: 1e6, mi: 1e6, mm: 1e6, b: 1e9, bi: 1e9 }[(m[2] || '').toLowerCase()] || 1;
   return v * mult;
 }
 
-// As três medidas de cada jogo: XP/h, lucro/h e uma terceira.
+const curto = (x) => { const n = numDe(x); return n == null ? '—' : short(n); };
+
+// Ganho por hora medido pelo app, para o jogo que só mostra o total: soma o que subiu
+// nos últimos 30 min (gastar não conta como perda). Só responde depois de 2 min.
+const ganhos = new Map(); // "conta:recurso" -> [{ t, soma, total }]
+function anotarGanho(chave, total) {
+  if (total == null) return;
+  const h = ganhos.get(chave) || [];
+  const u = h[h.length - 1];
+  h.push({ t: Date.now(), total, soma: u ? u.soma + Math.max(0, total - u.total) : 0 });
+  while (h.length > 2 && Date.now() - h[0].t > 1800000) h.shift();
+  ganhos.set(chave, h);
+}
+// "passo": o jogo mostra o total arredondado (45,6M anda de 100 mil em 100 mil). Espera juntar
+// uns pulos desses, ou 15 min, para um pulo só não virar um ganho enorme.
+function ganhoHora(chave, passo = 0) {
+  const h = ganhos.get(chave) || [];
+  const ms = h.length > 1 ? h[h.length - 1].t - h[0].t : 0;
+  const soma = ms ? h[h.length - 1].soma - h[0].soma : 0;
+  return ms >= 120000 && (soma >= passo * 5 || ms >= 900000) ? soma * 3600000 / ms : null;
+}
+
+// Farm Ricochet: vale o ganho por segundo que o jogo mostra; sem ele, o medido pelo app.
+const FARM_REC = [['ouro', 'Ouro'], ['planta', 'Planta'], ['madeira', 'Madeira'], ['pedra', 'Pedra']];
+function porHoraFarm(v, k) {
+  const s = numDe(v.resumo.d.rec[k].porS);
+  return s ? s * 3600 : ganhoHora(`${v.p.id}:${k}`);
+}
+
+// As três medidas de cada jogo: XP/h, lucro/h e uma terceira ("xpRot" troca o nome da primeira).
 function medidasDoJogo(v) {
   const r = v && v.resumo;
   if (!r || !r.d || !r.d.ok) return null;
   const d = r.d;
+  if (r.kind === 'pokehunt') {
+    const seg = segundos(d.sessao); const ab = numDe(d.abates);
+    return { xp: numDe(d.xpH), gold: numDe(d.saldoH), goldRot: 'Saldo/h', terc: seg > 60 && ab != null ? ab * 3600 / seg : null, tercRot: 'Abates/h' };
+  }
+  if (r.kind === 'grandline') return { xp: numDe(d.xpH), gold: numDe(d.berriesH), goldRot: 'Berries/h', terc: numDe(d.abatesH), tercRot: 'Abates/h' };
+  if (r.kind === 'valoridle') {
+    return { xp: d.xpH, gold: d.soneca ? null : ganhoHora(`${v.p.id}:ouro`, d.passo), goldRot: 'Ouro/h', terc: d.dps, tercRot: 'DPS' };
+  }
+  if (r.kind === 'farmricochet') {
+    return { xp: porHoraFarm(v, 'planta'), xpRot: 'Planta/h', gold: porHoraFarm(v, 'ouro'), goldRot: 'Ouro/h', terc: porHoraFarm(v, 'madeira'), tercRot: 'Madeira/h' };
+  }
   if (r.kind === 'pokemoon') {
     return { xp: numDe(d.xpHour), gold: numDe(d.goldHour), goldRot: 'Saldo/h', terc: d.secs > 60 ? numDe(d.kills) * 3600 / d.secs : null, tercRot: 'Abates/h' };
   }
@@ -236,7 +330,34 @@ function medidasDoJogo(v) {
   return null;
 }
 
+// Jogo sem leitura de números: guarda o uso do PC da conta para as curvas do cartão.
+const histPc = new Map(); // id da conta -> [{ t, cpu, mem }]
+const usoDaConta = (v) => (v && v.wcId != null && ultimaMetrica ? ultimaMetrica.byWc[v.wcId] || null : null);
+function guardarUso(p, v) {
+  const m = usoDaConta(v);
+  if (!m) return;
+  const h = histPc.get(p.id) || [];
+  if (h.length && Date.now() - h[h.length - 1].t < 4500) return;
+  h.push({ t: Date.now(), cpu: m.cpu, mem: m.memMB });
+  if (h.length > HIST_MAX) h.splice(0, h.length - HIST_MAX);
+  histPc.set(p.id, h);
+}
+const tempoAberta = (v) => (v && v.abertaEm ? hm(Date.now() - v.abertaEm) : '—');
+function quadrosPc(p, v) {
+  const m = usoDaConta(v);
+  const h = histPc.get(p.id) || [];
+  const q = (cls, rot, val, svg) => `<div class="ini-tile ${cls}"><small>${rot}</small><b>${val}</b>${svg}</div>`;
+  return `<div class="ini-tiles">${q('xp', 'CPU', m ? `${m.cpu.toFixed(1).replace('.', ',')}%` : '—', curva(h.map((x) => x.cpu), 5))}${q('gold', 'Memória', m ? memTxt(m.memMB) : '—', curva(h.map((x) => x.mem), Math.max(1, ...h.map((x) => x.mem)) * 1.3))}${q('cap', 'Tempo aberto', tempoAberta(v), v.abertaEm ? `<small>desde ${horaCurta(v.abertaEm)}</small>` : '')}</div>`;
+}
+
 function guardarAmostra(p, v) {
+  if (v && v.resumo && v.resumo.d && v.resumo.d.generico) { guardarUso(p, v); return; }
+  if (v && v.resumo && v.resumo.d.ok && v.resumo.t !== v.ganhoLido) {
+    v.ganhoLido = v.resumo.t;
+    const d = v.resumo.d;
+    if (v.resumo.kind === 'farmricochet') for (const [k] of FARM_REC) anotarGanho(`${p.id}:${k}`, numDe(d.rec[k].total));
+    if (v.resumo.kind === 'valoridle') anotarGanho(`${p.id}:ouro`, d.ouro);
+  }
   const md = medidasDoJogo(v);
   if (!md || (md.xp == null && md.gold == null)) return;
   const h = histContas.get(p.id) || [];
@@ -246,11 +367,12 @@ function guardarAmostra(p, v) {
   histContas.set(p.id, h);
 }
 
-// Curva suave em SVG (100 x 34, estica na largura do quadro).
-function curva(vals) {
+// Curva suave em SVG (100 x 34, estica na largura do quadro). Com "topo", a escala começa
+// no zero e vai pelo menos até ele (uso do PC: variação pequena não parece um pico).
+function curva(vals, topo = 0) {
   const pts = vals.filter((x) => Number.isFinite(x));
   if (pts.length < 2) return '<svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="M0,30 L100,30" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="2 3" fill="none" vector-effect="non-scaling-stroke"/></svg>';
-  const mn = Math.min(...pts); const mx = Math.max(...pts); const sp = (mx - mn) || Math.abs(mx) * 0.01 || 1;
+  const mn = topo ? 0 : Math.min(...pts); const mx = Math.max(topo, ...pts); const sp = (mx - mn) || Math.abs(mx) * 0.01 || 1;
   const xy = pts.map((y, i) => [(i / (pts.length - 1)) * 100, 31 - ((y - mn) / sp) * 26]);
   let d = `M${xy[0][0].toFixed(1)},${xy[0][1].toFixed(1)}`;
   for (let i = 1; i < xy.length; i++) {
@@ -261,6 +383,7 @@ function curva(vals) {
 }
 
 function quadrosHtml(p, v) {
+  if (v && v.resumo && v.resumo.d && v.resumo.d.generico) return v.resumo.d.ok || v.resumo.d.where === 'entrada' ? quadrosPc(p, v) : '';
   const md = medidasDoJogo(v);
   if (!md) return '';
   const h = histContas.get(p.id) || [];
@@ -277,7 +400,7 @@ function quadrosHtml(p, v) {
   };
   const val = (x, pct) => (x == null ? '—' : pct ? `${x.toFixed(1).replace('.', ',')}%` : short(x));
   const q = (cls, rot, k, pct) => `<div class="ini-tile ${cls}"><small>${rot}</small><b>${val(md[k], pct)}${varia(k)}</b>${curva(h.map((x) => x[k]))}</div>`;
-  return `<div class="ini-tiles">${q('xp', 'XP/h', 'xp')}${q('gold', md.goldRot, 'gold')}${md.tercRot ? q('cap', md.tercRot, 'terc', md.pct) : '<div></div>'}</div>`;
+  return `<div class="ini-tiles">${q('xp', md.xpRot || 'XP/h', 'xp')}${q('gold', md.goldRot, 'gold')}${md.tercRot ? q('cap', md.tercRot, 'terc', md.pct) : '<div></div>'}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -377,7 +500,7 @@ function ecoCartaoHtml(v) {
       </div>
       <div class="ini-sec-tit eco-evt-tit">Eventos recentes</div>
       ${eventosHtml(p.id, 6)}
-      <small class="eco-pe">O jogo continua rodando; a tela quase não desenha. Atualiza a cada 5 s.</small>
+      <small class="eco-pe">${ecoLivre(p) ? 'Economia desligada neste jogo: ele roda na velocidade normal atrás deste cartão.' : 'O jogo continua rodando; a tela quase não desenha. Atualiza a cada 5 s.'}</small>
     </div>`;
 }
 
@@ -511,6 +634,7 @@ function opcoesLivesHtml() {
 // ---------------------------------------------------------------------------
 
 function renderInicio() {
+  if (esperaClique('renderInicio', renderInicio)) return;
   const box = $('#inicio');
   if (!box) return;
   box.hidden = !inicioAtivo();

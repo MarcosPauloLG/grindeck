@@ -10,16 +10,17 @@
 // ("26d 21h", "2h 23m"); o parado diz "1h por resgate".
 //
 // O Grindeck lê esse texto na página da conta, como quem olha a tela:
-//   1. Se a janela já está na página (você abriu), só lê.
-//   2. Se não está, abre pelo botão da barra do jogo, lê e fecha no X.
-//      Só clica nesses dois botões (nunca nos cartões) e não abre se você
-//      estiver usando aquela conta naquele momento.
-// Nada vai para servidor nenhum: as horas só substituem a conta que o
-// banco de horas fazia sozinho.
+//   - PokeIdle: só lê quando você abre a janela. O Grindeck não clica nem abre
+//     nada: o jogo proíbe automação de fora (termos de 2026-12-27, seção 5).
+//     No resto do tempo, o banco soma as horas pelos resgates que ele mesmo faz.
+//   - PokeAFK: se a janela não está aberta, abre pelo botão do jogo, lê e fecha
+//     no X (nunca clica nos cartões, nem se você estiver usando a conta).
+// Nada vai para servidor nenhum: as horas só substituem a conta do banco de horas.
 // ---------------------------------------------------------------------------
 
-const BJ_CADA = 20 * 60 * 1000; // lê cada conta a cada 20 min
+const BJ_CADA = 20 * 60 * 1000; // PokeAFK: abre a janela a cada 20 min
 const BJ_PRIMEIRA = 45 * 1000; // primeira leitura depois que a conta abre
+const BJ_ESPERA = 3 * 60 * 1000; // resgate novo: tempo até o jogo mostrar as horas
 const BJ_JOGOS = ['pokeidle', 'pokeafk'];
 
 // Lê os cartões que estiverem na página. Devolve { twitch: {...}, kick: {...} }
@@ -65,43 +66,11 @@ const BJ_LER_CARTOES = `
   return out;
 `;
 
-const BJ_SCRIPT = (abrir) => `(async () => {
+// PokeIdle: só leitura, sem nenhum clique.
+const BJ_IDLE = `(() => {
   if (!/(^|\\.)pokeidle\\.io$/.test(location.hostname)) return { ok: false, where: 'site' };
   const ler = () => { ${BJ_LER_CARTOES} };
-  const out = ler();
-  if (!${abrir ? 'true' : 'false'}) return { ok: true, lido: out, abriu: [] };
-  // Não abre nada se você estiver mexendo nessa conta agora.
-  if (document.hasFocus() && Date.now() - (window.__miUltimoToque || 0) < 120000) return { ok: true, lido: out, abriu: [], emUso: true };
-  const norm = (s) => String(s || '').replace(/\\s+/g, ' ').trim();
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-  const abriu = [];
-  const botoes = { twitch: /^b[oô]nus twitch$/i, kick: /^(kick ao vivo|b[oô]nus na kick|b[oô]nus kick)$/i };
-  for (const site of ['twitch', 'kick']) {
-    if (out[site] && Object.keys(out[site]).length === 3) continue;
-    if (document.querySelector('[role="dialog"], dialog[open]') && !out[site]) {
-      // Alguma outra janela do jogo aberta: não mexe.
-      const aberta = [...document.querySelectorAll('[role="dialog"], dialog[open]')].some((d) => d.offsetParent || d.getClientRects().length);
-      if (aberta) continue;
-    }
-    const btn = [...document.querySelectorAll('button, a, [role="button"], li, div')]
-      .filter((e) => botoes[site].test(norm(e.textContent)) && (e.offsetParent || e.getClientRects().length))
-      .sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
-    if (!btn) continue;
-    btn.click();
-    let r = null;
-    for (let i = 0; i < 20; i++) { await espera(150); r = ler(); if (r[site] && Object.keys(r[site]).length) break; }
-    if (r && r[site]) { out[site] = r[site]; abriu.push(site); }
-    // Fecha: botão "×" da janela; se não achar, Esc.
-    const titulo = site === 'twitch' ? /^b[oô]nus twitch$/i : /^b[oô]nus na kick$/i;
-    const cab = [...document.querySelectorAll('h1,h2,h3,h4,div,span,strong')].find((e) => e !== btn && !btn.contains(e) && titulo.test(norm(e.textContent)) && e.children.length <= 1 && (e.offsetParent || e.getClientRects().length));
-    let janela = cab;
-    for (let i = 0; janela && i < 6 && !janela.querySelector('button'); i++) janela = janela.parentElement;
-    const fechar = janela && [...janela.querySelectorAll('button')].find((b) => /^(×|✕|✖|x)$/i.test(norm(b.textContent)) || /fechar|close/i.test((b.getAttribute('aria-label') || '') + (b.title || '')));
-    if (fechar) fechar.click();
-    else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
-    await espera(250);
-  }
-  return { ok: true, lido: out, abriu };
+  return { ok: true, lido: ler() };
 })()`;
 
 // PokeAFK: a janela "Bônus de live" (a mesma pela Twitch e pela Kick, um banco
@@ -173,20 +142,19 @@ const BJ_ESCUTA = `(() => {
 
 async function lerBonusJogo(v, abrir = true) {
   if (!v || !v.ready || !BJ_JOGOS.includes(gameKind(v.p)) || v.p.cpu === 'frozen') return null;
-  await v.wv.executeJavaScript(BJ_ESCUTA).catch(() => {});
   if (gameKind(v.p) === 'pokeafk') {
+    await v.wv.executeJavaScript(BJ_ESCUTA).catch(() => {});
     const r = await v.wv.executeJavaScript(BJ_AFK(abrir)).catch(() => null);
     if (!r || !r.ok) return r;
     // Um banco só no jogo: grava pela Twitch (o banco do PokeAFK é o mesmo para a Kick).
-    if (r.lido) bonusDoJogo(v.p, 'twitch', r.lido);
+    if (r.lido) bonusDoJogo(v.p, 'twitch', r.lido, BJ_ESPERA);
     if (abrir || r.lido) v.bjEm = Date.now();
     v.bjUltimo = r;
     return r;
   }
-  const r = await v.wv.executeJavaScript(BJ_SCRIPT(abrir)).catch(() => null);
+  const r = await v.wv.executeJavaScript(BJ_IDLE).catch(() => null);
   if (!r || !r.ok) return r;
-  for (const site of ['twitch', 'kick']) if (r.lido[site] && Object.keys(r.lido[site]).length) bonusDoJogo(v.p, site, r.lido[site]);
-  if (abrir || (r.lido.twitch && r.lido.kick)) v.bjEm = Date.now();
+  for (const site of ['twitch', 'kick']) if (r.lido[site] && Object.keys(r.lido[site]).length) bonusDoJogo(v.p, site, r.lido[site], BJ_ESPERA);
   v.bjUltimo = r;
   return r;
 }
@@ -196,7 +164,7 @@ function bonusJogoTick() {
   for (const v of views.values()) {
     if (!v.ready || !BJ_JOGOS.includes(gameKind(v.p))) continue;
     if (!v.bjDesde) v.bjDesde = agora;
-    // Sempre lê o que já está na tela (sem clicar); abre a janela só a cada 20 min.
+    // Sempre lê o que já está na tela (sem clicar); no PokeAFK, abre a janela a cada 20 min.
     const vez = !v.bjEm ? agora - v.bjDesde >= BJ_PRIMEIRA : agora - v.bjEm >= BJ_CADA;
     lerBonusJogo(v, vez).catch(() => {});
   }

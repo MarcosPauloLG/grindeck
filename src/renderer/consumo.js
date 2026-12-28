@@ -33,6 +33,7 @@ function consumoTopHtml() {
 }
 
 function consumoAtualizar() {
+  if (esperaClique('consumoAtualizar', consumoAtualizar)) return;
   if (!consumoAberto) return;
   const corpo = $('#consumo-corpo');
   if (!corpo || typeof monitorHtml !== 'function') return;

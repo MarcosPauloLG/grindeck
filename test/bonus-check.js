@@ -21,7 +21,7 @@ module.exports = async function bonusCheck({ win, quit }) {
     // Contas: a1 = PokeAFK, b2 = PokeIdle (ver run da config no .ps1)
     const H = 3600 * 1000;
     const setRem = (id, key, hours) => ui(`(() => { const p = cfg.panels.find((x) => x.id === '${id}'); const pool = poolOf(p, '${key}', 3);
-      ${JSON.stringify(hours)}.forEach((h, i) => { if (h != null) pool.until[i] = Date.now() + h * ${H}; }); return true; })()`);
+      ${JSON.stringify(hours)}.forEach((h, i) => { if (h != null) pool.until[i] = Date.now() + h * ${H} + (h ? 800 : 0); }); return true; })()`);
     const pick = (id, site) => ui(`(() => { const c = chooseBonus(cfg.panels.find((x) => x.id === '${id}'), '${site}'); return c && c.titles.length ? shortBonus(c.titles[0]) : (c ? 'nenhum: ' + c.why : 'sem prioridade'); })()`);
 
     check('PokeAFK começa com XP → Drop → Captura', await ui(`JSON.stringify(sanitizePrio(gameById('pokeafk').bonusPrio, gameById('pokeafk')).twitch)`) === JSON.stringify(['pokeAFK +10% XP · 1h', 'pokeAFK +10% Drop · 1h', 'pokeAFK +10% Captura · 1h']));

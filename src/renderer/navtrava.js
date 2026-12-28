@@ -34,6 +34,9 @@ api.onNavBloqueado(({ token, conta, jogo, host, podePermitir, janelaNova }) => {
   setTimeout(fechar, 25000);
 });
 
+// Link de fora clicado no jogo: abriu no navegador da pessoa (src/linkfora.js).
+api.onLinkFora(({ conta, host, navegador }) => toast(`${host} aberto no ${navegador}, no perfil de ${conta}. Entre uma vez e o login fica salvo.`));
+
 async function travaPintar() {
   const ul = document.getElementById('trava-lista');
   if (!ul) return;
