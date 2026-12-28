@@ -24,7 +24,7 @@ module.exports = async function ({ win, quit }) {
   const pag = (id, js) => ui(`views.get('${id}').wv.executeJavaScript(${JSON.stringify(js)})`);
   // Clica no centro de um botão da Conta 1 (posição real na tela dela).
   const clicarBotao = async (id, bid) => {
-    const [x, y] = await pag(id, `(() => { const r = document.getElementById('${bid}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const [x, y] = await pag(id, `(() => { const e = document.getElementById('${bid}'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     const z = await ui(`views.get('${id}').wv.getZoomFactor()`);
     await ui(`(() => { const wv = views.get('${id}').wv; wv.focus(); for (const type of ['mouseDown','mouseUp']) wv.sendInputEvent({ type, x: ${Math.round(x * z)}, y: ${Math.round(y * z)}, button: 'left', clickCount: 1 }); return true; })()`);
   };

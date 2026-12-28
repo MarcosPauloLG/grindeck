@@ -60,7 +60,7 @@ module.exports = async function ({ win, quit }) {
     c = await cartao('n2');
     check('PokeHunt sem Premium: avisa e mostra o uso do PC', await cobre('n2') && /CPU.*Memória.*precisa do Premium/.test(c) && !/1,23 mi/.test(c), c.slice(0, 160));
     check('Aviso do Premium aparece no cartão pequeno', await ui(`views.get('n2').el.querySelector('.eco-cartao .ini-sub').getClientRects().length > 0`));
-    const corte = await ui(`['n1','n4','n5'].flatMap((id) => [...views.get(id).el.querySelectorAll('.eco-cartao .ini-num b')]).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent).join()`);
+    const corte = await ui(`['n1','n4','n5'].flatMap((id) => [...views.get(id).el.querySelectorAll('.eco-cartao .ini-num b, .eco-cartao .ini-tile b')]).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent).join()`);
     check('Números inteiros no cartão pequeno, sem cortar', corte === '', corte);
     check('PokeHunt na escolha do personagem: não cobre', !(await cobre('n3')));
     await pag('n1', `document.querySelector('[data-timer="session"]').textContent = '00:00:00'; 1`);
